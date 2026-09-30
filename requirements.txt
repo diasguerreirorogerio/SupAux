@@ -11,21 +11,18 @@ python-dotenv>=1.0
 pydantic>=2.6
 pydantic-settings>=2.2
 
-# --- Orquestração de IA (fase 2) -----------------------------
-langchain>=0.3
-langchain-core>=0.3
-langchain-community>=0.3
-langchain-text-splitters>=0.3
-langgraph>=0.2
-langchain-anthropic>=0.3   # Provedor LLM padrão (trocável)
+# --- Orquestração de IA -------------------------------------
+langchain>=1.0
+langchain-core>=1.0
+langchain-community>=0.4
+langchain-text-splitters>=1.0
+langgraph>=1.0
+langchain-openai>=1.0      # LLM (chat) + embeddings da OpenAI
 
 # --- RAG: vetorização de documentos locais (fase 2) ----------
-langchain-chroma>=0.1      # Vector store local, embutido no app
+langchain-chroma>=1.0      # Vector store local, embutido no app
 pypdf>=4.0                 # Leitura de manuais em PDF
 python-docx>=1.1           # Leitura de .docx
-# Embeddings locais (sem custo por token). Pesado: ~1GB com torch.
-langchain-huggingface>=0.1
-sentence-transformers>=2.7
 
 # --- Banco de dados PostgreSQL (fase 2) ----------------------
 psycopg[binary]>=3.1

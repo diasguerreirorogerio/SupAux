@@ -17,6 +17,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from dotenv import load_dotenv
 from PyQt6.QtCore import QStandardPaths
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
@@ -136,6 +137,7 @@ def main() -> int:
         return 0
 
     os.chdir(PROJECT_ROOT)  # caminhos relativos (ex.: data/knowledge_base) estáveis
+    load_dotenv(PROJECT_ROOT / ".env")  # OPENAI_API_KEY e demais segredos
 
     app = QApplication(sys.argv)
     app.setOrganizationName(ORG_NAME)
@@ -154,7 +156,7 @@ def main() -> int:
         return 0
 
     log.info("Iniciando SupAux (log: %s)", log_file)
-    tray = TrayApp(app, build_agent())
+    tray = TrayApp(app, build_agent())  # sem chave OpenAI: backend de teste
     _server = start_instance_server(tray)  # noqa: F841 - mantém o servidor vivo
     tray.start()
     if opts.show:

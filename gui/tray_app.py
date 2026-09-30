@@ -7,7 +7,7 @@ from PyQt6.QtCore import QObject, pyqtSlot
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 
-from core.agent import SupportAgent
+from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, AppSettings
 from gui import theme
 from gui.chat_window import ChatWindow
@@ -105,9 +105,13 @@ class TrayApp(QObject):
         self._settings_dialog = SettingsDialog(self.settings, parent)
         try:
             if self._settings_dialog.exec() == QDialog.DialogCode.Accepted:
-                self.settings = self._settings_dialog.result_settings()
+                old, self.settings = self.settings, self._settings_dialog.result_settings()
                 self.settings.save()
                 self._apply_hotkey()
+                if (old.llm_model, old.llm_temperature) != (
+                    self.settings.llm_model, self.settings.llm_temperature
+                ):
+                    self.chat.set_agent(build_agent(self.settings))
                 log.info("Configurações salvas.")
         finally:
             self._settings_dialog.deleteLater()

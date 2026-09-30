@@ -76,17 +76,20 @@ class SettingsDialog(QDialog):
         w = QWidget()
         form = QFormLayout(w)
         self.llm_provider = QComboBox()
-        self.llm_provider.addItems(["anthropic", "openai", "ollama"])
+        self.llm_provider.addItems(["openai"])
         self.llm_provider.setCurrentText(s.llm_provider)
         self.llm_model = QLineEdit(s.llm_model)
         self.llm_temperature = QDoubleSpinBox(
             minimum=0.0, maximum=1.0, singleStep=0.1, value=s.llm_temperature
         )
         self.kb_dir = QLineEdit(s.knowledge_base_dir)
+        self.embedding_model = QLineEdit(s.embedding_model)
         form.addRow("Provedor:", self.llm_provider)
         form.addRow("Modelo:", self.llm_model)
         form.addRow("Temperatura:", self.llm_temperature)
         form.addRow("Pasta da base de conhecimento:", self.kb_dir)
+        form.addRow("Modelo de embeddings:", self.embedding_model)
+        form.addRow(_hint("A chave da OpenAI (OPENAI_API_KEY) é lida do arquivo .env."))
         return w
 
     def _db_tab(self) -> QWidget:
@@ -132,9 +135,10 @@ class SettingsDialog(QDialog):
             hotkey_enabled=self.hotkey_enabled.isChecked(),
             show_tray_notifications=self.notifications.isChecked(),
             llm_provider=self.llm_provider.currentText(),
-            llm_model=self.llm_model.text().strip(),
+            llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),
             knowledge_base_dir=self.kb_dir.text().strip(),
+            embedding_model=self.embedding_model.text().strip() or AppSettings.embedding_model,
             pg_host=self.pg_host.text().strip(),
             pg_port=self.pg_port.value(),
             pg_database=self.pg_database.text().strip(),

@@ -59,6 +59,10 @@ class AgentWorker(QObject):
     def reset(self) -> None:
         self._agent.reset()
 
+    @pyqtSlot(object)
+    def set_agent(self, agent: SupportAgent) -> None:
+        self._agent = agent
+
 
 # --------------------------------------------------------------------------- #
 # Widgets auxiliares
@@ -157,6 +161,7 @@ class ChatWindow(QWidget):
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str)
     _reset_request = pyqtSignal()
+    _agent_changed = pyqtSignal(object)
 
     DEFAULT_SIZE = QSize(420, 620)
 
@@ -257,6 +262,7 @@ class ChatWindow(QWidget):
         self._worker.moveToThread(self._thread)
         self._request.connect(self._worker.process)
         self._reset_request.connect(self._worker.reset)
+        self._agent_changed.connect(self._worker.set_agent)
         self._worker.response_ready.connect(self._on_response)
         self._worker.error.connect(self._on_error)
         self._thread.finished.connect(self._worker.deleteLater)
@@ -276,6 +282,12 @@ class ChatWindow(QWidget):
         self.add_message(text, "user")
         self._set_busy(True)
         self._request.emit(text)
+
+    def set_agent(self, agent: SupportAgent) -> None:
+        """Troca o backend (ex.: após mudar o modelo). Aplicado na thread do worker,
+        depois de qualquer mensagem em andamento; a conversa recomeça do zero."""
+        self._agent_changed.emit(agent)
+        self.add_message("_Configurações aplicadas. Nova conversa iniciada._", "bot")
 
     def add_message(self, text: str, role: str) -> None:
         bubble = MessageBubble(text, role)

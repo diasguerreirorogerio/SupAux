@@ -22,11 +22,12 @@ class AppSettings:
     hotkey_enabled: bool = True
     show_tray_notifications: bool = True
     # LLM
-    llm_provider: str = "anthropic"
-    llm_model: str = "claude-sonnet-5-5"
+    llm_provider: str = "openai"
+    llm_model: str = "gpt-4.1-mini"
     llm_temperature: float = 0.1
     # RAG
     knowledge_base_dir: str = "data/knowledge_base"
+    embedding_model: str = "text-embedding-3-small"
     # Banco de dados
     pg_host: str = "localhost"
     pg_port: int = 5432

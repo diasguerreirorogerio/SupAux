@@ -6,19 +6,23 @@ e abre um chat com um agente de IA de suporte técnico.
 ## Status
 
 - [x] **Fase 1 — Interface:** bandeja, menu de contexto, chat, configurações, atalho global
-- [ ] **Fase 2 — Backend:** agente LangGraph, RAG, tool PostgreSQL read-only, tool de e-mail
+- [x] **Agente OpenAI:** LangChain `create_agent` (LangGraph) com memória da conversa
+- [ ] **Tools:** RAG, PostgreSQL read-only, e-mail
 
-Na fase 1 o chat responde com um backend de teste (`core/agent.py::EchoAgent`),
-que simula a latência do LLM. Digite `/erro` para ver como uma falha aparece.
+Sem `OPENAI_API_KEY` configurada, o chat usa um backend de teste
+(`core/agent.py::EchoAgent`) e avisa isso na resposta.
 
 ## Instalação
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/macOS: source .venv/bin/activate)
-pip install PyQt6 pynput        # suficiente para testar a interface (fase 1)
-# pip install -r requirements.txt   # dependências completas (fase 2)
+pip install -r requirements.txt
+copy .env.example .env          # Linux/macOS: cp .env.example .env
 ```
+
+Edite o `.env` e preencha `OPENAI_API_KEY=sk-...`. O modelo (padrão `gpt-4.1-mini`)
+e a temperatura podem ser trocados em **Configurações → IA / RAG**, sem reiniciar.
 
 ## Execução
 
@@ -48,7 +52,7 @@ Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 ```
 main.py                 Ponto de entrada: segundo plano, instância única, logging
 SupAux.pyw              Atalho Windows (sem console)
-core/agent.py           Contrato SupportAgent + backend de teste (LLM na fase 2)
+core/agent.py           Agente OpenAI (LangChain/LangGraph) + backend de teste
 core/config.py          Preferências persistentes (QSettings), sem segredos
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
