@@ -2,29 +2,45 @@
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSlot
-from PyQt6.QtGui import QAction
+from PyQt6.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, pyqtSlot
+from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 
 from core import autostart
 from core.agent import SupportAgent, build_agent
-from core.config import APP_DISPLAY_NAME, AppSettings
+from core.config import APP_DISPLAY_NAME, APP_NAME, ORG_NAME, AppSettings
 from gui import theme
 from gui.chat_window import ChatWindow
 from gui.hotkey import GlobalHotkey, pretty_hotkey
 from gui.settings_dialog import SettingsDialog
+from gui.setup_wizard import ApiKeyDialog
 from rag.ingestion import import_files
 
 log = logging.getLogger(__name__)
+
+ONBOARDING_KEY = "onboarding/api_key_offered"
+
+
+def log_dir() -> Path:
+    return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+
+
+def _open_folder(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve())))
 
 
 class TrayApp(QObject):
     """Controlador da aplicação em segundo plano."""
 
-    def __init__(self, app: QApplication, agent: SupportAgent) -> None:
+    def __init__(self, app: QApplication, agent: SupportAgent,
+                 env_path: Path = Path(".env")) -> None:
         super().__init__(app)
         self.app = app
+        self.env_path = env_path
         self.settings = AppSettings.load()
         self._settings_dialog: SettingsDialog | None = None
         self._hide_hint_shown = False
@@ -60,14 +76,28 @@ class TrayApp(QObject):
         settings_action = QAction("Configurações", menu)
         settings_action.triggered.connect(self.open_settings)
 
+        api_key_action = QAction("Configurar chave da OpenAI…", menu)
+        api_key_action.triggered.connect(self.open_api_key_dialog)
+
+        folders = QMenu("Abrir pasta", menu)
+        folders.addAction("Documentos da base de conhecimento",
+                          lambda: _open_folder(Path(self.settings.knowledge_base_dir)))
+        folders.addAction("Consultas salvas", lambda: _open_folder(Path("data/consultas")))
+        folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
+        folders.addAction("Logs", lambda: _open_folder(log_dir()))
+
         quit_action = QAction("Sair", menu)
         quit_action.triggered.connect(self.quit)
 
         menu.addAction(self.open_action)
         menu.addAction(reindex_action)
+        menu.addMenu(folders)
+        menu.addSeparator()
         menu.addAction(settings_action)
+        menu.addAction(api_key_action)
         menu.addSeparator()
         menu.addAction(quit_action)
+        self._folders_menu = folders  # referência: submenus sem pai Python são coletados
         return menu
 
     def _apply_hotkey(self) -> None:
@@ -87,6 +117,25 @@ class TrayApp(QObject):
             # Sem bandeja (alguns ambientes Linux): ainda assim abre o chat
             log.warning("Bandeja do sistema indisponível; exibindo a janela diretamente.")
             self.chat.show_and_raise()
+        if self.should_offer_setup():
+            QTimer.singleShot(600, self.open_api_key_dialog)
+
+    def should_offer_setup(self) -> bool:
+        """Primeiro uso: sem chave e o usuário ainda não escolheu 'Usar sem IA'."""
+        if os.environ.get("OPENAI_API_KEY"):
+            return False
+        return not QSettings(ORG_NAME, APP_NAME).value(ONBOARDING_KEY, False, type=bool)
+
+    @pyqtSlot()
+    def open_api_key_dialog(self) -> None:
+        parent = self.chat if self.chat.isVisible() else None
+        dialog = ApiKeyDialog(self.env_path, self.settings, parent)
+        dialog.exec()
+        QSettings(ORG_NAME, APP_NAME).setValue(ONBOARDING_KEY, True)  # não insiste de novo
+        if dialog.saved:
+            self.chat.set_agent(build_agent(self.settings))  # IA passa a valer na hora
+            self.chat.show_and_raise()
+        dialog.deleteLater()
 
     # ------------------------------ slots -------------------------------- #
     @pyqtSlot(QSystemTrayIcon.ActivationReason)

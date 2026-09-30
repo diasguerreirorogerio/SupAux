@@ -28,6 +28,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Aviso na bandeja quando a resposta fica pronta com a janela escondida
 - [x] Citações clicáveis (abrem o documento original) e `/fontes`
 - [x] Busca offline entende plural/singular ("licenças" encontra "licença")
+- [x] Instalador `instalar.bat` + atalhos, e assistente de primeiro uso para a chave da OpenAI
 
 ## Online × offline
 
@@ -104,6 +105,21 @@ Todas passam pela mesma validação read-only. Já vêm prontas: `sessoes_lentas
 
 ## Instalação
 
+### Windows (recomendado)
+
+1. Instale o [Python 3.12](https://www.python.org/downloads/) marcando **"Add python.exe to PATH"**.
+2. Baixe o projeto (**Code → Download ZIP** no GitHub, ou `git clone`) e extraia, por exemplo em `C:\SupAux`.
+3. Dê **duplo clique em `instalar.bat`**. Ele cria o ambiente `.venv`, instala as
+   dependências, gera o `.env` e cria o atalho **SupAux** na área de trabalho e no menu Iniciar.
+4. Abra pelo atalho. Na primeira vez, o SupAux pede a **chave da OpenAI**, com botão
+   *Testar*. A chave fica só no `.env` local. É opcional: sem ela o app funciona em modo offline.
+
+O `instalar.bat` é o mesmo script que o CI roda no Windows a cada PR. Para trocar a
+chave depois, use o menu da bandeja → **Configurar chave da OpenAI…**. Banco e SMTP
+ficam em **Configurações**.
+
+### Manual (Windows, Linux ou macOS)
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/macOS: source .venv/bin/activate)
@@ -119,7 +135,7 @@ O modelo (padrão `gpt-4.1-mini`) pode ser trocado sem reiniciar.
 | Comando | Comportamento |
 |---|---|
 | `python main.py` | Libera o terminal na hora e segue rodando na bandeja |
-| `pythonw main.py` ou duplo clique em `SupAux.pyw` | Windows, sem janela de console |
+| Atalho **SupAux**, `pythonw main.py` ou duplo clique em `SupAux.pyw` | Windows, sem janela de console (o `.pyw` usa o `.venv` automaticamente) |
 | `python main.py --foreground` | Fica preso ao terminal, com logs no console (debug) |
 | `python main.py --show` | Já abre o chat ao iniciar |
 
@@ -183,6 +199,7 @@ core/config.py          Preferências persistentes (QSettings), sem segredos
 core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
 core/autostart.py       Início automático (registro do Windows / XDG no Linux)
 core/usage.py           Contagem de tokens (sessão e mês)
+core/envfile.py         Gravação pontual no .env (assistente de primeiro uso)
 core/privacy.py         Mascaramento de dados pessoais (LGPD)
 core/summary.py         Resumo do atendimento (com IA e sem IA)
 core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
@@ -191,6 +208,7 @@ gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
 gui/hotkey.py           Atalho global de teclado (pynput)
 gui/theme.py            Tema escuro (QSS) + ícone desenhado via QPainter
+gui/setup_wizard.py     Assistente de primeiro uso (chave da OpenAI)
 gui/background.py       Execução de tarefas bloqueantes fora da thread da GUI
 tools/database_tools.py Validação SQL read-only + execução segura no PostgreSQL
 tools/email_tools.py    SMTP com validação, domínios permitidos e confirmação
@@ -199,6 +217,8 @@ rag/ingestion.py        Ingestão incremental, chunking, cache de embeddings
 rag/retrieval.py        Busca híbrida BM25 + vetores (RRF)
 data/knowledge_base/    Manuais, notas de versão e scripts SQL a indexar
 scripts/build_exe.py    Build do executável (PyInstaller)
+instalar.bat            Instalador para Windows (venv, dependências, .env, atalhos)
+scripts/criar_atalho.ps1  Atalhos na área de trabalho e no menu Iniciar
 tests/                  pytest (SQL, RAG, agente, e-mail, GUI, PostgreSQL real)
 .github/workflows/      CI
 ```

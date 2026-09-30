@@ -167,7 +167,7 @@ def main() -> int:
         return 0
 
     log.info("Iniciando SupAux (log: %s)", log_file)
-    tray = TrayApp(app, build_agent())  # sem chave OpenAI: backend de teste
+    tray = TrayApp(app, build_agent(), env_path=PROJECT_ROOT / ".env")  # sem chave: modo offline
     tray.instance_server = start_instance_server(tray)  # referência mantém o servidor vivo
     tray.start()
     if opts.show:

@@ -17,13 +17,15 @@ from tools import database_tools as db
 Result = tuple[bool, str]
 
 
-def check_openai(settings: AppSettings) -> Result:
-    if not os.environ.get("OPENAI_API_KEY"):
+def check_openai(settings: AppSettings, api_key: str | None = None) -> Result:
+    """Testa a chave informada (assistente de primeiro uso) ou a do .env/ambiente."""
+    api_key = api_key or os.environ.get("OPENAI_API_KEY")
+    if not api_key:
         return False, "OPENAI_API_KEY não encontrada no arquivo .env."
     try:
         import openai
 
-        client = openai.OpenAI(timeout=20, max_retries=0)
+        client = openai.OpenAI(api_key=api_key, timeout=20, max_retries=0)
         # Uma geração mínima é o único jeito de detectar conta sem crédito
         client.chat.completions.create(
             model=settings.llm_model,
