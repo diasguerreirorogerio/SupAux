@@ -42,7 +42,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Ícone da bandeja mostra o status: verde = IA online, amarelo = modo offline
 - [x] `/exportar`: último resultado do banco em planilha Excel (.xlsx) ou CSV
 - [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja
-- [x] "Perguntar sobre o texto copiado" no menu da bandeja
+- [x] "Perguntar sobre o texto copiado" no menu da bandeja e no atalho `Ctrl+Alt+Space`
+- [x] Resposta que resolveu vira artigo na base (clique direito → Salvar na base)
+- [x] `/salvar-consulta`: o último `/sql` vira consulta salva da equipe
 
 ## Online × offline
 
@@ -70,6 +72,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
 | `/fontes` | Lista os documentos da base, com links para abrir |
+| `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
@@ -159,6 +162,23 @@ pela IA), `/exportar` salva o resultado em Excel e `/exportar csv` em CSV (separ
 por `;`, abre direto no Excel em português). Os arquivos ficam em
 `data/exportacoes/` e a resposta traz um link para abrir. A planilha tem os
 valores completos (sem mascarar), porque não sai do computador.
+
+### Transformar um `/sql` em consulta salva
+
+Acertou uma consulta com `/sql` (ou a IA montou uma que funcionou)? Use
+`/salvar-consulta pedidos_travados Pedidos parados há mais de 1 dia` e ela vira
+`data/consultas/pedidos_travados.sql`, pronta para `/rodar pedidos_travados`.
+Para pedir valores na hora, edite o arquivo e troque o valor fixo por
+`:parametro`. Para compartilhar com a equipe, copie o arquivo para a pasta da
+equipe.
+
+## Aprender com os atendimentos
+
+Quando uma resposta resolver o problema, clique com o botão direito nela →
+**Salvar na base de conhecimento…**, confirme o título e pronto: ela vira um
+artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
+nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
+reais da equipe, não só os manuais.
 
 ## Lembretes
 
@@ -255,8 +275,9 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Duplo clique** no ícone da bandeja: abre o chat (perto do relógio).
 - **Botão direito** no ícone: *Abrir Chat*, *Configurações*, *Sair*.
 - **Perguntar sobre o texto copiado:** copie um erro, log ou e-mail do cliente
-  (Ctrl+C) e use este item do menu da bandeja: o chat abre com o texto já citado,
-  é só completar a pergunta.
+  (Ctrl+C) e use este item do menu da bandeja ou o atalho `Ctrl+Alt+Space`: o chat
+  abre com o texto já citado, é só completar a pergunta. O atalho muda em
+  Configurações → Geral (vazio = desligado).
 - **Bolinha no ícone:** verde = IA online; amarela = modo offline (sem chave,
   sem crédito ou sem rede). Passe o mouse no ícone para ver o motivo.
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
@@ -301,6 +322,7 @@ core/db_profiles.py     Perfis de banco (Produção, Homologação...)
 core/templates.py       Modelos de resposta ao cliente (data/modelos)
 core/export.py          Exportação do último resultado para .xlsx/.csv (/exportar)
 core/reminders.py       Lembretes (/lembrar, /lembretes) em data/lembretes.json
+core/solutions.py       Salvar resposta na base e /salvar-consulta
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

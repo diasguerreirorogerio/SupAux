@@ -78,6 +78,10 @@ class SettingsDialog(QDialog):
         )
         form.addRow(self.hotkey_enabled)
         form.addRow("Atalho:", self.hotkey)
+        self.clipboard_hotkey = QLineEdit(s.clipboard_hotkey)
+        self.clipboard_hotkey.setToolTip("Copie um erro (Ctrl+C) e use este atalho para "
+                                         "perguntar ao SupAux sobre ele")
+        form.addRow("Perguntar sobre o texto copiado:", self.clipboard_hotkey)
         form.addRow(_hint("Formato: <ctrl>+<shift>+<space>, <ctrl>+<alt>+s, <cmd>+j …"))
         form.addRow(self.notifications)
         self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
@@ -317,6 +321,7 @@ class SettingsDialog(QDialog):
         return AppSettings(
             hotkey=self.hotkey.text().strip() or AppSettings.hotkey,
             hotkey_enabled=self.hotkey_enabled.isChecked(),
+            clipboard_hotkey=self.clipboard_hotkey.text().strip(),
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
             auto_reindex=self.auto_reindex.isChecked(),

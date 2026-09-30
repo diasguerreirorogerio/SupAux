@@ -219,6 +219,7 @@ class MessageBubble(QWidget):
     """Uma mensagem (usuário, bot ou erro) com horário e, nas respostas, 👍/👎."""
 
     rated = pyqtSignal(bool)  # True = 👍
+    save_requested = pyqtSignal()  # "Salvar na base de conhecimento"
 
     MAX_WIDTH_RATIO = 0.78
 
@@ -282,6 +283,9 @@ class MessageBubble(QWidget):
             menu.addAction("Copiar seleção",
                            lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
         menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        if self.question is not None:  # resposta de verdade (não aviso nem comando)
+            menu.addSeparator()
+            menu.addAction("Salvar na base de conhecimento…", self.save_requested.emit)
         menu.exec(self.label.mapToGlobal(pos))
 
     def copy_to_clipboard(self) -> None:
@@ -403,6 +407,7 @@ class ChatWindow(QWidget):
     files_dropped = pyqtSignal(list)  # caminhos soltos na janela -> base de conhecimento
     response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
     zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
+    save_solution_requested = pyqtSignal(str, str)  # (pergunta, resposta) -> base
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
@@ -647,6 +652,8 @@ class ChatWindow(QWidget):
         if question and not question.startswith("/"):  # avalia respostas, não comandos
             bubble.enable_feedback(question)
             bubble.rated.connect(lambda positive, b=bubble: self._on_rated(b, positive))
+            bubble.save_requested.connect(
+                lambda b=bubble: self.save_solution_requested.emit(b.question or "", b.raw_text))
         if not self.isVisible() or self.isMinimized():
             self.response_ready_hidden.emit(text)
 

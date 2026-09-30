@@ -8,11 +8,14 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QSettings, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot
 from PyQt6.QtGui import QAction, QDesktopServices
-from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox, QSystemTrayIcon
+from PyQt6.QtWidgets import (
+    QApplication, QDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
+)
 
 from core import autostart
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
+from core.solutions import save_solution
 from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, ORG_NAME, AppSettings
 from gui import theme
@@ -70,6 +73,7 @@ class TrayApp(QObject):
         self.chat.files_dropped.connect(self.import_documents)
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
         self.chat.zoom_requested.connect(self.zoom)
+        self.chat.save_solution_requested.connect(self.save_solution)
         self._online: bool | None = None  # status refletido no ícone da bandeja
 
         # Reindexação automática: compara uma "assinatura" barata da pasta
@@ -97,6 +101,8 @@ class TrayApp(QObject):
 
         self.hotkey = GlobalHotkey(self)
         self.hotkey.activated.connect(self.chat.toggle_visibility)
+        self.clip_hotkey = GlobalHotkey(self)
+        self.clip_hotkey.activated.connect(self.ask_about_clipboard)
         self._apply_hotkey()
 
     # ------------------------------ setup -------------------------------- #
@@ -155,8 +161,12 @@ class TrayApp(QObject):
 
     def _apply_hotkey(self) -> None:
         self.hotkey.unregister()
+        self.clip_hotkey.unregister()
         if self.settings.hotkey_enabled:
             self.hotkey.register(self.settings.hotkey)
+            clip = self.settings.clipboard_hotkey.strip()
+            if clip and clip != self.settings.hotkey:  # vazio = sem atalho do texto copiado
+                self.clip_hotkey.register(clip)
         self._update_tooltip()
 
     def _update_tooltip(self) -> None:
@@ -165,6 +175,8 @@ class TrayApp(QObject):
             tooltip += f"\n{self._status_text}"
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
+        if getattr(self, "clip_hotkey", None) and self.clip_hotkey.combination:
+            tooltip += f"\nTexto copiado: {pretty_hotkey(self.clip_hotkey.combination)}"
         self.tray.setToolTip(tooltip)
 
     def _on_online_changed(self, online: bool, text: str) -> None:
@@ -327,6 +339,27 @@ class TrayApp(QObject):
             text = text[:MAX_CLIPBOARD_CHARS] + "\n[…texto cortado…]"
         self.chat.ask_about(text)
 
+    @pyqtSlot(str, str)
+    def save_solution(self, question: str, answer: str) -> None:
+        """Resposta que resolveu vira artigo na base (<base>/solucoes/*.md) e é indexada."""
+        first_line = " ".join(question.split())
+        default = first_line if len(first_line) <= 80 else first_line[:77] + "…"
+        title, ok = QInputDialog.getText(
+            self.chat, "Salvar na base de conhecimento",
+            "Título do artigo (usado na busca e na citação):", text=default)
+        if not ok or not title.strip():
+            return
+        try:
+            path = save_solution(self.settings.knowledge_base_dir, title, question, answer)
+        except OSError as exc:
+            self.chat.add_message(f"⚠ Não foi possível salvar na base: {exc}", "error")
+            return
+        self.chat.add_message(
+            f"📚 Salvo na base como [{path.name}]({path.resolve().as_uri()}). "
+            "Já entra nas próximas buscas.", "bot")
+        self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        self.chat.refresh_knowledge_base()  # na fila do worker, sem mensagem extra
+
     @pyqtSlot()
     def check_reminders(self) -> None:
         now = datetime.now()
@@ -351,12 +384,13 @@ class TrayApp(QObject):
     def quit(self) -> None:
         log.info("Encerrando SupAux.")
         self.hotkey.unregister()
+        self.clip_hotkey.unregister()
         self.tray.hide()
         self.chat.shutdown()
         self.app.quit()
 
 
-_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "show_tray_notifications",
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "show_tray_notifications",
                    "theme", "font_size", "auto_reindex"}
 
 
