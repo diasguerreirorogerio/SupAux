@@ -47,7 +47,7 @@ def test_settings_dialog_keeps_theme_and_font(app):
 
     settings = AppSettings(theme="claro", font_size=13, auto_reindex=False)
     dialog = SettingsDialog(settings)
-    assert dialog.result_settings() == settings
+    assert dialog.result_settings() == _with_profiles(settings)
     dialog.deleteLater()
 
 
@@ -123,3 +123,14 @@ def test_history_command(workdir, no_openai_key):
     assert "pergunta sobre licença" in report and "](file://" in report
     # as duas conversas (mesmo segundo) ficaram em arquivos separados
     assert len(list((workdir / "data" / "conversas").glob("*.md"))) == 2
+
+
+def _with_profiles(settings):
+    """O diálogo sempre grava a lista de perfis (mesmo com um só): normaliza o esperado."""
+    import dataclasses
+
+    from core.db_profiles import load_profiles, store_profiles
+
+    expected = dataclasses.replace(settings)
+    store_profiles(expected, load_profiles(settings), settings.active_db_profile)
+    return expected

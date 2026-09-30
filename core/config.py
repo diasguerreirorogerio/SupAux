@@ -13,6 +13,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
+APP_VERSION = "0.8.0"
 
 
 @dataclass
@@ -40,6 +41,9 @@ class AppSettings:
     pg_user: str = "readonly_user"
     pg_statement_timeout_ms: int = 5000
     pg_max_rows: int = 200
+    # Perfis (Produção, Homologação...): os pg_* acima espelham o perfil ativo
+    db_profiles_json: str = ""
+    active_db_profile: str = "Padrão"
     # E-mail
     smtp_host: str = ""
     smtp_port: int = 587

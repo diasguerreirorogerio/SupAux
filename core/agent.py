@@ -22,7 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
-from core.config import AppSettings
+from core.config import APP_VERSION, AppSettings
+from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
 from core.history import history_report
 from core.privacy import mask_sensitive
@@ -79,6 +80,7 @@ HELP_TEXT = """\
 | `/resumo` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) |
 | `/enviar-resumo <dest>` | Envia o resumo por e-mail, com o histórico em anexo |
 | `/fontes` | Lista os documentos da base (clique para abrir) |
+| `/banco [perfil]` | Lista os bancos configurados ou troca o banco ativo |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/status` | Mostra o estado da IA, base e configurações |
@@ -320,6 +322,8 @@ class HybridAgent:
             return feedback_report()
         if cmd == "/fontes":
             return self._sources_report()
+        if cmd == "/banco":
+            return self._switch_database(arg)
         if cmd == "/historico":
             return history_report(HISTORY_DIR, arg, current=self._history_file)
         if cmd == "/consultas":
@@ -384,6 +388,27 @@ class HybridAgent:
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
 
+    def _switch_database(self, name: str) -> str:
+        """/banco lista os perfis; /banco <nome> troca o banco ativo (e grava a escolha)."""
+        profiles = load_profiles(self.settings)
+        if name:
+            chosen = find_profile(profiles, name)
+            if chosen is None:
+                return (f"Perfil `{name}` não encontrado. Perfis: "
+                        + ", ".join(f"`{p.name}`" for p in profiles)
+                        + ". Crie outros em Configurações → Banco de dados.")
+            store_profiles(self.settings, profiles, chosen.name)
+            self.settings.save()
+            self.db_cfg = db.DbConfig.from_settings(self.settings)
+            return (f"🗄 Banco ativo: **{chosen.name}** "
+                    f"({chosen.user}@{chosen.host}:{chosen.port}/{chosen.database}).")
+        lines = ["| Perfil | Conexão | Senha no .env |", "|---|---|---|"]
+        for p in profiles:
+            mark = " ✅" if p.name == self.settings.active_db_profile else ""
+            lines.append(f"| **{p.name}**{mark} | {p.user}@{p.host}:{p.port}/{p.database} "
+                         f"| `{password_env_var(p.name)}` (ou `PG_PASSWORD`) |")
+        return "\n".join(lines) + "\n\nTrocar: `/banco <nome do perfil>`."
+
     def _sources_report(self) -> str:
         self.kb.ensure_loaded()
         counts: dict[str, int] = {}
@@ -416,10 +441,13 @@ class HybridAgent:
         text, online = self.status()
         kb = self.kb
         lines = [
+            f"- **SupAux:** versão {APP_VERSION}",
             f"- **IA:** {'🟢' if online else '🟠'} {text}",
             f"- **Base de conhecimento:** {len({c.source for c in kb.chunks})} arquivo(s), "
             f"{len(kb.chunks)} trecho(s); busca {'híbrida (semântica + palavras-chave)' if kb.has_vectors else 'por palavras-chave'}",
-            f"- **PostgreSQL:** {self.db_cfg.user}@{self.db_cfg.host}:{self.db_cfg.port}/{self.db_cfg.database}"
+            f"- **PostgreSQL:** perfil **{self.settings.active_db_profile}** — "
+            f"{self.db_cfg.user}@{self.db_cfg.host}:{self.db_cfg.port}/{self.db_cfg.database} "
+            "(`/banco` para trocar)"
             if not os.environ.get("PG_DSN") else "- **PostgreSQL:** via PG_DSN (.env)",
             f"- **SMTP:** {self.smtp_cfg.host or 'não configurado'}",
             f"- **Tokens OpenAI nesta sessão:** {self.usage.session.describe()}",
