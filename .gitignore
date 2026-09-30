@@ -12,6 +12,7 @@ data/exportacoes/
 data/lembretes.json
 data/monitores.json
 data/notas/
+data/glossario.txt
 data/knowledge_base/*
 !data/knowledge_base/exemplos/
 *.log

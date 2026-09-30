@@ -54,6 +54,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] "Reescrever para o cliente": resposta técnica vira texto simples e cordial (IA)
 - [x] `/hoje`: painel do dia com atendimentos, lembretes, monitores e avaliações
 - [x] Backup dos dados em .zip pelo menu da bandeja (sem o .env)
+- [x] Glossário de sinônimos na busca (NF = nota fiscal), local e da equipe
+- [x] `/frequentes`: perguntas que mais se repetem, candidatas a documento na base
+- [x] 📌 Fixar o chat sempre por cima das outras janelas
 
 ## Online × offline
 
@@ -91,6 +94,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
 | `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
+| `/frequentes` | Perguntas que mais se repetem nos últimos 30 dias |
+| `/glossario` | Sinônimos usados na busca (ex.: NF = nota fiscal) |
+| `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
@@ -202,6 +208,19 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Glossário e perguntas frequentes
+
+A busca entende o jargão da equipe pelo glossário `data/glossario.txt` (criado
+com exemplos na primeira execução): uma linha por grupo de termos equivalentes,
+como `nf = nota fiscal = nfe` ou `bd = banco de dados`. Pesquisar "erro na NF"
+também encontra documentos que só falam em "nota fiscal". Edite o arquivo ou use
+`/sinonimo pdv = frente de caixa`; `/glossario` mostra o que vale. Com a pasta
+da equipe configurada, `<pasta>/glossario.txt` também é usado.
+
+`/frequentes` agrupa as perguntas parecidas feitas nos últimos 30 dias (pelo
+histórico de conversas) e mostra as que mais se repetem, marcando as que já
+receberam 👎. São as melhores candidatas a virar documento ou solução na base.
 
 ## Reescrever para o cliente
 
@@ -358,6 +377,8 @@ O CI (GitHub Actions) faz isso automaticamente.
   (Ctrl+C) e use este item do menu da bandeja ou o atalho `Ctrl+Alt+Space`: o chat
   abre com o texto já citado, é só completar a pergunta. O atalho muda em
   Configurações → Geral (vazio = desligado).
+- **📌 no topo do chat:** mantém a janela por cima das outras (útil ao lado do
+  sistema do cliente). A escolha fica memorizada.
 - **Não perturbe** (menu da bandeja): por 30 min, 1 h ou até amanhã às 8h, os
   lembretes, monitores e avisos não aparecem na tela; tudo continua indo para o
   chat e, ao terminar, um aviso diz quantos ficaram esperando.
@@ -411,6 +432,7 @@ core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
 core/report.py          Relatório do mês (/relatorio)
 core/notes.py           Notas por cliente (/nota, /cliente)
 core/backup.py          Backup dos dados em .zip (sem o .env)
+rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

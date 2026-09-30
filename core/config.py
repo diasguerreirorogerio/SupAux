@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.15.0"
+APP_VERSION = "0.16.0"
 
 
 @dataclass
@@ -29,6 +29,7 @@ class AppSettings:
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
     theme: str = "escuro"      # "escuro" ou "claro"
     font_size: int = 10        # pt; Ctrl+/Ctrl- no chat
+    chat_on_top: bool = False  # 📌 janela do chat sempre por cima das outras
     # LLM
     llm_provider: str = "openai"
     llm_model: str = "gpt-4.1-mini"
@@ -75,7 +76,7 @@ class AppSettings:
 
 # Preferências pessoais de cada analista: não vão para o arquivo da equipe
 PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
-                             "font_size", "show_tray_notifications"})
+                             "font_size", "show_tray_notifications", "chat_on_top"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

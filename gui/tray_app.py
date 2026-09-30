@@ -77,6 +77,8 @@ class TrayApp(QObject):
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
         self.chat.zoom_requested.connect(self.zoom)
         self.chat.save_solution_requested.connect(self.save_solution)
+        self.chat.set_on_top(self.settings.chat_on_top)
+        self.chat.on_top_changed.connect(self._save_on_top)
         self._online: bool | None = None  # status refletido no ícone da bandeja
         self._dnd_until: datetime | None = None  # "Não perturbe": segura os avisos até lá
         self._dnd_missed = 0
@@ -400,6 +402,13 @@ class TrayApp(QObject):
             text = text[:MAX_CLIPBOARD_CHARS] + "\n[…texto cortado…]"
         self.chat.ask_about(text)
 
+    @pyqtSlot(bool)
+    def _save_on_top(self, on: bool) -> None:
+        settings = AppSettings.load()  # relê: não sobrescreve o que mudou em outro lugar
+        settings.chat_on_top = on
+        settings.save()
+        self.settings.chat_on_top = on
+
     @pyqtSlot(str, str)
     def save_solution(self, question: str, answer: str) -> None:
         """Resposta que resolveu vira artigo na base (<base>/solucoes/*.md) e é indexada."""
@@ -487,7 +496,7 @@ class TrayApp(QObject):
         self.app.quit()
 
 
-_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "show_tray_notifications",
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "chat_on_top", "show_tray_notifications",
                    "theme", "font_size", "auto_reindex"}
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from core.feedback import FEEDBACK_FILE, load_feedback
@@ -149,4 +149,58 @@ def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
         else:
             status = f"🔴 {m.last_rows} linha(s)" if m.last_rows else "🟢 vazio"
         lines.append(f"- `{m.name}` (a cada {m.interval_min} min): {status}")
+    return "\n".join(lines)
+
+
+def _question_tokens(question: str) -> frozenset:
+    from rag.retrieval import tokenize  # import tardio: report não depende da busca no import
+
+    return frozenset(t for t in tokenize(question) if len(t) > 2)
+
+
+def frequent_questions(history_dir: Path, now: datetime, days: int = 30,
+                       feedback_file: Path = FEEDBACK_FILE, top: int = 10) -> str:
+    """Agrupa perguntas parecidas dos últimos `days` dias (`/frequentes`)."""
+    since = (now - timedelta(days=days)).strftime("%Y-%m-%d")
+    files = sorted(history_dir.glob("*.md")) if history_dir.exists() else []
+    questions: list[tuple[str, frozenset]] = []
+    for path in files:
+        if path.name[:10] < since:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for msg in _USER_MSG.findall(text):
+            msg = " ".join(msg.split())
+            if msg and not msg.startswith("/"):
+                tokens = _question_tokens(msg)
+                if tokens:
+                    questions.append((msg, tokens))
+
+    groups: list[dict] = []  # agrupamento guloso por similaridade (Jaccard)
+    for msg, tokens in questions:
+        for group in groups:
+            inter = len(tokens & group["tokens"])
+            if inter and inter / len(tokens | group["tokens"]) >= 0.5:
+                group["count"] += 1  # compara sempre com a 1ª pergunta do grupo
+                break
+        else:
+            groups.append({"example": msg, "tokens": tokens, "count": 1})
+    repeated = sorted((g for g in groups if g["count"] >= 2), key=lambda g: -g["count"])[:top]
+    if not repeated:
+        return (f"Nenhuma pergunta repetida nos últimos {days} dias "
+                f"({len(questions)} pergunta(s) analisada(s) no histórico).")
+
+    negatives = [_question_tokens(str(e.get("pergunta", ""))) for e in load_feedback(feedback_file)
+                 if e.get("avaliacao") == "negativa"]
+    lines = [f"**Perguntas mais frequentes — últimos {days} dias** "
+             f"({len(questions)} analisada(s)):", "",
+             "| Vezes | Exemplo | 👎 |", "|---|---|---|"]
+    for g in repeated:
+        bad = any(n and len(n & g["tokens"]) / len(n | g["tokens"]) >= 0.5 for n in negatives)
+        example = g["example"] if len(g["example"]) <= 100 else g["example"][:100] + "…"
+        lines.append(f"| {g['count']} | {example.replace('|', '/')} | {'sim' if bad else ''} |")
+    lines += ["", "Perguntas repetidas (principalmente as com 👎) são ótimas candidatas a um "
+              "documento ou solução na base de conhecimento."]
     return "\n".join(lines)

@@ -377,6 +377,7 @@ class SettingsDialog(QDialog):
             auto_reindex=self.auto_reindex.isChecked(),
             theme=self.theme_combo.currentData(),
             font_size=self.font_size.value(),
+            chat_on_top=self._settings.chat_on_top,  # alterado pelo 📌 do chat, não aqui
             llm_provider=self.llm_provider.currentText(),
             llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),
