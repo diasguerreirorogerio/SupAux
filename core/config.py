@@ -13,7 +13,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.10.0"
 
 
 @dataclass
@@ -33,6 +33,7 @@ class AppSettings:
     mask_personal_data: bool = True  # LGPD: mascara CPF, e-mail etc. antes de enviar à IA
     # RAG
     knowledge_base_dir: str = "data/knowledge_base"
+    team_folder: str = ""  # pasta de rede da equipe: <pasta>/consultas e <pasta>/modelos
     embedding_model: str = "text-embedding-3-small"
     # Banco de dados
     pg_host: str = "localhost"

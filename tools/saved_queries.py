@@ -29,17 +29,33 @@ class SavedQuery:
     description: str
     sql: str
     params: list[str]
+    origin: str = "local"  # "local" ou "equipe" (pasta compartilhada)
 
     def usage(self) -> str:
         args = " ".join(f"{p}=…" for p in self.params)
         return f"/rodar {self.name}" + (f" {args}" if args else "")
 
 
-def load_saved_queries(directory: Path = QUERIES_DIR) -> dict[str, SavedQuery]:
+def load_saved_queries(directory: Path = QUERIES_DIR,
+                       team_dir: Path | None = None) -> dict[str, SavedQuery]:
+    """Consultas da equipe (pasta compartilhada) + locais; mesmo nome: vale a local."""
     queries: dict[str, SavedQuery] = {}
-    if not directory.exists():
+    if team_dir is not None:
+        queries.update(_load_dir(team_dir, "equipe"))
+    queries.update(_load_dir(directory, "local"))
+    return dict(sorted(queries.items()))
+
+
+def _load_dir(directory: Path, origin: str) -> dict[str, SavedQuery]:
+    queries: dict[str, SavedQuery] = {}
+    try:
+        if not directory.exists():
+            return queries
+        paths = sorted(directory.rglob("*.sql"))
+    except OSError as exc:  # pasta de rede indisponível: segue só com as locais
+        log.warning("Pasta de consultas inacessível (%s): %s", directory, exc)
         return queries
-    for path in sorted(directory.rglob("*.sql")):
+    for path in paths:
         try:
             sql = path.read_text(encoding="utf-8-sig").strip()
             description = ""
@@ -52,7 +68,7 @@ def load_saved_queries(directory: Path = QUERIES_DIR) -> dict[str, SavedQuery]:
         except (OSError, db.QueryRejected) as exc:
             log.warning("Consulta salva ignorada (%s): %s", path.name, exc)
             continue
-        queries[path.stem] = SavedQuery(path.stem, description, sql, params)
+        queries[path.stem] = SavedQuery(path.stem, description, sql, params, origin)
     return queries
 
 
@@ -62,7 +78,10 @@ def format_catalog(queries: dict[str, SavedQuery]) -> str:
                 "(a primeira linha `-- comentário` vira a descrição; parâmetros como `:nome`).")
     lines = ["| Consulta | Descrição | Como usar |", "|---|---|---|"]
     for q in queries.values():
-        lines.append(f"| `{q.name}` | {q.description or '—'} | `{q.usage()}` |")
+        team = " 👥" if q.origin == "equipe" else ""
+        lines.append(f"| `{q.name}`{team} | {q.description or '—'} | `{q.usage()}` |")
+    if any(q.origin == "equipe" for q in queries.values()):
+        lines.append("\n👥 = compartilhada pela equipe")
     return "\n".join(lines)
 
 

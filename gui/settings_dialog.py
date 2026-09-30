@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QInputDialog,
@@ -120,7 +121,12 @@ class SettingsDialog(QDialog):
             "Mascarar dados pessoais enviados à IA (CPF, CNPJ, e-mail, telefone, cartão)",
             checked=s.mask_personal_data)
         form.addRow(self.mask_personal_data)
-        form.addRow("Pasta da base de conhecimento:", self.kb_dir)
+        form.addRow("Pasta da base de conhecimento:", self._folder_row(self.kb_dir))
+        self.team_folder = QLineEdit(s.team_folder)
+        self.team_folder.setPlaceholderText(r"opcional, ex.: \\servidor\suporte\supaux")
+        form.addRow("Pasta compartilhada da equipe:", self._folder_row(self.team_folder))
+        form.addRow(_hint("Consultas em <pasta>/consultas e modelos em <pasta>/modelos são somados "
+                          "aos locais (se o nome repetir, vale o local)."))
         form.addRow("Modelo de embeddings:", self.embedding_model)
         form.addRow(_hint("A chave da OpenAI (OPENAI_API_KEY) é lida do arquivo .env."))
         form.addRow(self._check_row(diagnostics.check_openai, "Testar OpenAI"))
@@ -167,6 +173,23 @@ class SettingsDialog(QDialog):
         form.addRow(self._check_row(diagnostics.check_postgres, "Testar conexão"))
         self._show_profile(self._profiles[self._profile_index])
         return w
+
+    def _folder_row(self, line_edit: QLineEdit) -> QWidget:
+        """Campo de pasta com botão Procurar…"""
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        browse = QPushButton("Procurar…")
+
+        def pick() -> None:
+            folder = QFileDialog.getExistingDirectory(self, "Escolher pasta", line_edit.text())
+            if folder:
+                line_edit.setText(folder)
+
+        browse.clicked.connect(pick)
+        layout.addWidget(line_edit, 1)
+        layout.addWidget(browse)
+        return row
 
     # ------------------------- perfis de banco --------------------------- #
     def _show_profile(self, p: DbProfile) -> None:
@@ -304,6 +327,7 @@ class SettingsDialog(QDialog):
             llm_temperature=self.llm_temperature.value(),
             mask_personal_data=self.mask_personal_data.isChecked(),
             knowledge_base_dir=self.kb_dir.text().strip(),
+            team_folder=self.team_folder.text().strip(),
             embedding_model=self.embedding_model.text().strip() or AppSettings.embedding_model,
             pg_host=self.pg_host.text().strip(),
             pg_port=self.pg_port.value(),

@@ -402,6 +402,7 @@ class ChatWindow(QWidget):
     files_dropped = pyqtSignal(list)  # caminhos soltos na janela -> base de conhecimento
     response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
     zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
+    online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
     _reset_request = pyqtSignal()
@@ -735,6 +736,7 @@ class ChatWindow(QWidget):
     @pyqtSlot(str, bool)
     def _on_status_changed(self, text: str, online: bool) -> None:
         self._status_text, self._online = text, online
+        self.online_changed.emit(online, text)
         if not self._busy:
             self._show_idle_status()
 
