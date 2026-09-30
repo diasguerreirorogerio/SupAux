@@ -103,3 +103,50 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
         lines += ["", "Veja em `/feedback` as perguntas mal respondidas: são candidatas a "
                   "novos documentos ou soluções na base."]
     return "\n".join(lines)
+
+
+def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
+                 feedback_file: Path = FEEDBACK_FILE, reminders=None, monitors=None) -> str:
+    """Painel do dia (`/hoje`): atendimentos, lembretes, monitores e avaliações."""
+    day = f"{now:%Y-%m-%d}"
+    conversations = sorted(history_dir.glob(f"{day}_*.md")) if history_dir.exists() else []
+    questions = 0
+    for path in conversations:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        questions += sum(1 for m in _USER_MSG.findall(text) if m.strip() and not m.strip().startswith("/"))
+    feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(day)]
+    good = sum(e.get("avaliacao") == "positiva" for e in feedback)
+
+    lines = [f"## Hoje, {now:%d/%m/%Y}", "",
+             f"- **Atendimentos:** {len(conversations)} conversa(s), {questions} pergunta(s)",
+             f"- **Avaliações:** 👍 {good} · 👎 {len(feedback) - good}" if feedback
+             else "- **Avaliações:** nenhuma ainda"]
+
+    pending = reminders.pending() if reminders is not None else []
+    today_items = [r for r in pending if r.due.date() == now.date()]
+    later = len(pending) - len(today_items)
+    lines += ["", "**⏰ Lembretes de hoje**"]
+    if today_items:
+        lines += [f"- {r.due:%H:%M} — {r.text}" + (" *(atrasado)*" if r.due < now else "")
+                  for r in today_items]
+    else:
+        lines.append("- nenhum")
+    if later:
+        lines.append(f"- *e mais {later} para os próximos dias (`/lembretes`)*")
+
+    items = monitors.load() if monitors is not None else []
+    lines += ["", "**🔔 Monitores**"]
+    if not items:
+        lines.append("- nenhum ativo (`/monitorar <consulta> 5m`)")
+    for m in items:
+        if m.last_error:
+            status = f"⚠ {m.last_error[:80]}"
+        elif not m.last_run:
+            status = "aguardando a primeira execução"
+        else:
+            status = f"🔴 {m.last_rows} linha(s)" if m.last_rows else "🟢 vazio"
+        lines.append(f"- `{m.name}` (a cada {m.interval_min} min): {status}")
+    return "\n".join(lines)

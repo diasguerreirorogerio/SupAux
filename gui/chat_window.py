@@ -231,6 +231,7 @@ class MessageBubble(QWidget):
 
     rated = pyqtSignal(bool)  # True = 👍
     save_requested = pyqtSignal()  # "Salvar na base de conhecimento"
+    rewrite_requested = pyqtSignal()  # "Reescrever para o cliente"
 
     MAX_WIDTH_RATIO = 0.78
 
@@ -294,6 +295,8 @@ class MessageBubble(QWidget):
             menu.addAction("Copiar seleção",
                            lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
         menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        if self.role == "bot":
+            menu.addAction("Reescrever para o cliente", self.rewrite_requested.emit)
         if self.question is not None:  # resposta de verdade (não aviso nem comando)
             menu.addSeparator()
             menu.addAction("Salvar na base de conhecimento…", self.save_requested.emit)
@@ -626,12 +629,27 @@ class ChatWindow(QWidget):
         self._agent_changed.emit(agent)
         self.add_message("*Configurações aplicadas. Nova conversa iniciada.*", "bot")
 
+    def run_command(self, command: str, display: str) -> None:
+        """Envia `command` ao agente mostrando só `display` como mensagem do usuário."""
+        if self._busy:
+            self.add_message("*Aguarde a resposta atual terminar e tente de novo.*", "bot")
+            return
+        self._last_question = command
+        self.add_message(display, "user")
+        self._set_busy(True)
+        self._request.emit(command, [])
+
+    def rewrite_for_client(self, text: str) -> None:
+        self.run_command(f"/para-cliente {text}", "✉ Reescrever a resposta para o cliente")
+
     def add_message(self, text: str, role: str) -> MessageBubble:
         bubble = MessageBubble(text, role)
         bubble.update_max_width(self.scroll.viewport().width())
         # Insere antes do indicador de "digitando"
         self.messages_layout.insertWidget(self.messages_layout.count() - 1, bubble)
         self._bubbles.append(bubble)
+        if role == "bot":
+            bubble.rewrite_requested.connect(lambda b=bubble: self.rewrite_for_client(b.raw_text))
         return bubble
 
     @pyqtSlot()
