@@ -112,6 +112,7 @@ class AgentWorker(QObject):
     partial = pyqtSignal(str)                 # texto parcial da resposta (streaming)
     status_changed = pyqtSignal(str, bool)    # (texto, online?)
     confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
+    alert = pyqtSignal(str)                   # aviso de monitor (/monitorar)
 
     STREAM_MIN_INTERVAL_S = 0.06  # ~16 atualizações/s: fluido sem sobrecarregar o Markdown
 
@@ -188,6 +189,16 @@ class AgentWorker(QObject):
                     self.notice.emit(text)
         except Exception:  # noqa: BLE001 - tenta de novo na próxima mudança
             log.exception("Falha na reindexação automática")
+
+    @pyqtSlot()
+    def check_monitors(self) -> None:
+        """Roda os monitores vencidos (/monitorar); cada aviso vira mensagem + bandeja."""
+        try:
+            if hasattr(self._agent, "run_due_monitors"):
+                for text in self._agent.run_due_monitors():
+                    self.alert.emit(text)
+        except Exception:  # noqa: BLE001 - tenta de novo no próximo ciclo
+            log.exception("Falha ao rodar os monitores")
 
     @pyqtSlot(str, object)
     def process(self, message: str, images: list | None = None) -> None:
@@ -408,12 +419,14 @@ class ChatWindow(QWidget):
     response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
     zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
     save_solution_requested = pyqtSignal(str, str)  # (pergunta, resposta) -> base
+    alert_raised = pyqtSignal(str)  # aviso de monitor -> notificação na bandeja
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
     _reset_request = pyqtSignal()
     _warmup_request = pyqtSignal()
     _refresh_request = pyqtSignal()
+    _monitor_request = pyqtSignal()
     _agent_changed = pyqtSignal(object)
 
     DEFAULT_SIZE = QSize(420, 620)
@@ -542,6 +555,8 @@ class ChatWindow(QWidget):
         self._reset_request.connect(self._worker.reset)
         self._warmup_request.connect(self._worker.warmup)
         self._refresh_request.connect(self._worker.refresh_knowledge_base)
+        self._monitor_request.connect(self._worker.check_monitors)
+        self._worker.alert.connect(self._on_alert)
         self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
         self._worker.status_changed.connect(self._on_status_changed)
         self._worker.progress.connect(self._on_progress)
@@ -781,6 +796,16 @@ class ChatWindow(QWidget):
     def refresh_knowledge_base(self) -> None:
         """Pede ao worker uma reindexação silenciosa (fica na fila atrás de uma resposta)."""
         self._refresh_request.emit()
+
+    def check_monitors(self) -> None:
+        """Pede ao worker para rodar os monitores (não compete com uma resposta em curso)."""
+        if not self._busy:
+            self._monitor_request.emit()
+
+    @pyqtSlot(str)
+    def _on_alert(self, text: str) -> None:
+        self.add_message(text, "bot")
+        self.alert_raised.emit(text)
 
     def reindex(self) -> None:
         """Reindexa a base de conhecimento (menu da bandeja)."""

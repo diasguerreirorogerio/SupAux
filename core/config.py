@@ -6,14 +6,16 @@ aqui: eles vêm exclusivamente do arquivo .env / variáveis de ambiente.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+import json
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
 
 from PyQt6.QtCore import QSettings
 
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.12.0"
+APP_VERSION = "0.13.0"
 
 
 @dataclass
@@ -69,6 +71,47 @@ class AppSettings:
         for f in fields(self):
             qs.setValue(f.name, getattr(self, f.name))
         qs.sync()
+
+
+# Preferências pessoais de cada analista: não vão para o arquivo da equipe
+PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
+                             "font_size", "show_tray_notifications"})
+EXPORT_TAG = "SupAux-configuracoes"
+
+
+def export_settings(settings: AppSettings, path: Path) -> int:
+    """Grava as configurações da equipe em JSON (sem senhas: elas ficam no .env)."""
+    data = {k: v for k, v in asdict(settings).items() if k not in PERSONAL_FIELDS}
+    payload = {"formato": EXPORT_TAG, "versao": APP_VERSION, "configuracoes": data}
+    Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return len(data)
+
+
+def import_settings(path: Path, base: AppSettings) -> tuple[AppSettings, list[str]]:
+    """Aplica um arquivo exportado sobre `base`. Devolve (novas configurações, campos alterados).
+
+    Campos desconhecidos e preferências pessoais são ignorados; valores com tipo
+    errado mantêm o atual. Levanta ValueError se o arquivo não for do SupAux."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"não foi possível ler o arquivo: {exc}") from exc
+    if not isinstance(payload, dict) or payload.get("formato") != EXPORT_TAG \
+            or not isinstance(payload.get("configuracoes"), dict):
+        raise ValueError("o arquivo não é uma exportação de configurações do SupAux")
+    current = asdict(base)
+    changed = []
+    for f in fields(AppSettings):
+        if f.name in PERSONAL_FIELDS or f.name not in payload["configuracoes"]:
+            continue
+        default = current[f.name]
+        value = _coerce(payload["configuracoes"][f.name], type(default))
+        if not isinstance(value, type(default)):
+            continue
+        if value != default:
+            current[f.name] = value
+            changed.append(f.name)
+    return AppSettings(**current), changed
 
 
 def _coerce(raw, target: type):

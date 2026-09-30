@@ -1,6 +1,8 @@
 """Diálogo de configurações (preferências não sensíveis)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -23,7 +25,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core import autostart, diagnostics
-from core.config import AppSettings
+from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
 from gui.background import run_in_background
@@ -56,6 +58,13 @@ class SettingsDialog(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        export_btn = buttons.addButton("Exportar…", QDialogButtonBox.ButtonRole.ResetRole)
+        export_btn.setToolTip("Salva as configurações da equipe num arquivo (sem senhas)")
+        export_btn.clicked.connect(self.export_to_file)
+        import_btn = buttons.addButton("Importar…", QDialogButtonBox.ButtonRole.ResetRole)
+        import_btn.setToolTip("Aplica um arquivo exportado por outro analista")
+        import_btn.clicked.connect(self.import_from_file)
+        self._imported: AppSettings | None = None
 
         layout = QVBoxLayout(self)
         layout.addWidget(tabs)
@@ -309,7 +318,48 @@ class SettingsDialog(QDialog):
         return w
 
     # ----------------------------- resultado ----------------------------- #
+    def export_to_file(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar configurações", "supaux_configuracoes.json", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            count = export_settings(self.result_settings(), Path(path))
+        except OSError as exc:
+            QMessageBox.warning(self, "Exportar configurações", f"Não foi possível salvar: {exc}")
+            return
+        QMessageBox.information(
+            self, "Exportar configurações",
+            f"{count} configurações exportadas para:\n{path}\n\n"
+            "Senhas e chaves não vão no arquivo: cada analista mantém as suas no .env. "
+            "Atalhos, tema e fonte também ficam de fora (são pessoais).")
+
+    def import_from_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Importar configurações", "", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            new, changed = import_settings(Path(path), self.result_settings())
+        except ValueError as exc:
+            QMessageBox.warning(self, "Importar configurações", f"Arquivo inválido: {exc}")
+            return
+        if not changed:
+            QMessageBox.information(self, "Importar configurações",
+                                    "O arquivo tem as mesmas configurações que as atuais.")
+            return
+        answer = QMessageBox.question(
+            self, "Importar configurações",
+            f"Aplicar {len(changed)} configuração(ões) do arquivo?\n\n"
+            + ", ".join(changed[:12]) + ("…" if len(changed) > 12 else "")
+            + "\n\nAs senhas continuam as do seu .env.")
+        if answer == QMessageBox.StandardButton.Yes:
+            self._imported = new
+            self.accept()
+
     def result_settings(self) -> AppSettings:
+        if self._imported is not None:
+            return self._imported
         settings = self._form_settings()
         # os campos pg_* passam a refletir o perfil selecionado, que vira o ativo
         self._store_fields()

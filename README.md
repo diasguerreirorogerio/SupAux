@@ -45,6 +45,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] "Perguntar sobre o texto copiado" no menu da bandeja e no atalho `Ctrl+Alt+Space`
 - [x] Resposta que resolveu vira artigo na base (clique direito → Salvar na base)
 - [x] `/salvar-consulta`: o último `/sql` vira consulta salva da equipe
+- [x] Monitores: consulta salva roda sozinha e avisa na bandeja (`/monitorar bloqueios 5m`)
+- [x] `/relatorio [mês]`: atendimentos, avaliações, consultas e uso da IA no mês
+- [x] Exportar/importar configurações da equipe (sem senhas)
 
 ## Online × offline
 
@@ -72,6 +75,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
 | `/fontes` | Lista os documentos da base, com links para abrir |
+| `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
+| `/monitores [parar nome]` | Lista ou para os monitores |
+| `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
@@ -179,6 +185,32 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Monitores
+
+Um monitor roda uma consulta salva de tempos em tempos e avisa na bandeja quando
+algo aparece, por exemplo `/monitorar bloqueios 5m` ou
+`/monitorar sessoes_lentas 10m minutos=5`. O aviso vem quando a consulta passa a
+retornar linhas ou quando o resultado muda (com as primeiras linhas no chat), e
+de novo quando volta a ficar vazia. Tudo passa pela mesma validação read-only;
+se o banco estiver fora do ar, o monitor registra o problema sem encher a tela
+de avisos. `/monitores` mostra a situação de cada um e `/monitores parar
+bloqueios` desliga. Ficam em `data/monitores.json` (até 10 monitores).
+
+## Relatório do mês
+
+`/relatorio` resume o mês atual (`/relatorio anterior`, `/relatorio 09/2026` ou
+`/relatorio setembro` para outros): atendimentos, perguntas, comandos e
+consultas mais usados, avaliações 👍/👎, soluções salvas na base e tokens
+consumidos. Usa só os dados locais (histórico, avaliações e uso da IA).
+
+## Configurações da equipe
+
+Em Configurações, **Exportar…** salva um arquivo `.json` com as configurações
+(banco e perfis, pasta da equipe, IA, e-mail, domínios permitidos…). O colega
+usa **Importar…**, confere a lista do que muda e confirma. Senhas e chaves não
+vão no arquivo (continuam no `.env` de cada um), e atalhos, tema e fonte ficam
+de fora por serem pessoais.
 
 ## Lembretes
 
@@ -298,7 +330,7 @@ O CI (GitHub Actions) faz isso automaticamente.
 Dados locais (fora do git): `data/feedback.jsonl`, `data/conversas/` (uma conversa por arquivo `.md`,
 pode ser desligado em Configurações), `data/usage.json` (tokens por mês) e
 `data/index/` (índice da base), `data/exportacoes/` (planilhas exportadas) e
-`data/lembretes.json` (lembretes pendentes).
+`data/lembretes.json` (lembretes pendentes) e `data/monitores.json` (monitores).
 
 Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 `~/.local/share/SupAux/SupAux/supaux.log` (Linux).
@@ -323,6 +355,8 @@ core/templates.py       Modelos de resposta ao cliente (data/modelos)
 core/export.py          Exportação do último resultado para .xlsx/.csv (/exportar)
 core/reminders.py       Lembretes (/lembrar, /lembretes) em data/lembretes.json
 core/solutions.py       Salvar resposta na base e /salvar-consulta
+core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
+core/report.py          Relatório do mês (/relatorio)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

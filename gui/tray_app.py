@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 ONBOARDING_KEY = "onboarding/api_key_offered"
 KB_POLL_INTERVAL_MS = 15_000
 REMINDER_POLL_INTERVAL_MS = 20_000
+MONITOR_POLL_INTERVAL_MS = 60_000
 MAX_CLIPBOARD_CHARS = 4000
 
 
@@ -89,6 +90,12 @@ class TrayApp(QObject):
         self._reminder_timer.timeout.connect(self.check_reminders)
         self._reminder_timer.start()
         QTimer.singleShot(3000, self.check_reminders)  # os que venceram com o app fechado
+
+        # Monitores (/monitorar): o worker do chat roda as consultas vencidas
+        self.chat.alert_raised.connect(self._on_monitor_alert)
+        self._monitor_timer = QTimer(self, interval=MONITOR_POLL_INTERVAL_MS)
+        self._monitor_timer.timeout.connect(self.chat.check_monitors)
+        self._monitor_timer.start()
 
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
@@ -373,6 +380,14 @@ class TrayApp(QObject):
                                       QSystemTrayIcon.MessageIcon.Information, 15000)
             else:
                 self.chat.show_and_raise()
+
+    @pyqtSlot(str)
+    def _on_monitor_alert(self, text: str) -> None:
+        """Monitor encontrou algo: avisa sempre (foi pedido explicitamente com /monitorar)."""
+        first = text.split("\n", 1)[0].replace("*", "").replace("`", "")
+        if self.tray.isVisible():
+            self.tray.showMessage("🔔 Monitor - SupAux", first,
+                                  QSystemTrayIcon.MessageIcon.Warning, 15000)
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible():
