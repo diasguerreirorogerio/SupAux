@@ -56,6 +56,7 @@ def test_tray_save_solution(app, workdir, monkeypatch):
 
     stub = type("Stub", (), {})()
     stub.chat = FakeChat()
+    stub._kb_folders_signature = lambda: frozenset()
     stub.settings = AppSettings(knowledge_base_dir=str(workdir / "data" / "knowledge_base"))
     asked = {}
 

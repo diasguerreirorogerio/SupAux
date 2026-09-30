@@ -202,6 +202,7 @@ def test_tray_shows_due_reminders(app, workdir):
     store.add(datetime.now() + timedelta(hours=1), "mais tarde")
     stub = type("Stub", (), {})()
     stub.chat, stub.tray, stub.reminders = FakeChat(), FakeTray(), store
+    stub.do_not_disturb = lambda: False
     tray_app.TrayApp.check_reminders(stub)
     assert len(added) == 1 and "ligar para o cliente" in added[0] and "era para" in added[0]
     assert shown and "ligar para o cliente" in shown[0]

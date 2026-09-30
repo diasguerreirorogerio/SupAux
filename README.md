@@ -48,6 +48,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Monitores: consulta salva roda sozinha e avisa na bandeja (`/monitorar bloqueios 5m`)
 - [x] `/relatorio [mês]`: atendimentos, avaliações, consultas e uso da IA no mês
 - [x] Exportar/importar configurações da equipe (sem senhas)
+- [x] Base de conhecimento da equipe: documentos em `<pasta da equipe>/base` entram na busca de todos
+- [x] Notas por cliente (`/nota`, `/cliente`), também consultadas pela IA
+- [x] "Não perturbe" no menu da bandeja (segura os avisos por 30 min, 1 h ou até amanhã)
 
 ## Online × offline
 
@@ -75,6 +78,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
 | `/fontes` | Lista os documentos da base, com links para abrir |
+| `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente |
+| `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
@@ -161,6 +166,13 @@ mesmo nome, vale o local; se a pasta de rede estiver fora do ar, o SupAux segue
 só com os arquivos locais. A pasta abre pelo menu da bandeja → *Abrir pasta* →
 *Pasta da equipe*.
 
+Documentos em `<pasta>/base` (manuais, procedimentos, soluções da equipe, em
+qualquer formato aceito) entram na base de conhecimento de todos, citados com 👥
+(ex.: `👥 procedimentos/certificado.md`) e com link para abrir. Mudanças nessa
+pasta também são reindexadas sozinhas. Se a rede cair, a busca continua com a
+última cópia indexada. Para compartilhar uma solução salva com o botão direito,
+mova o arquivo de `data/knowledge_base/solucoes/` para `<pasta>/base/`.
+
 ### Exportar para planilha
 
 Depois de qualquer consulta (`/sql`, `/rodar`, `/tabelas` ou uma consulta feita
@@ -185,6 +197,15 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Notas por cliente
+
+`/nota Padaria Silva | trocou o certificado digital em 01/10` registra uma nota
+(com data e hora) em `data/notas/padaria_silva.md`, que também pode ser editado
+à mão. `/cliente Padaria Silva` mostra as notas (as mais recentes primeiro) e as
+conversas anteriores que citam o cliente; `/cliente` lista todos. Com a IA
+online, ela consulta as notas quando você cita um cliente (dados pessoais
+mascarados, como sempre).
 
 ## Monitores
 
@@ -310,6 +331,9 @@ O CI (GitHub Actions) faz isso automaticamente.
   (Ctrl+C) e use este item do menu da bandeja ou o atalho `Ctrl+Alt+Space`: o chat
   abre com o texto já citado, é só completar a pergunta. O atalho muda em
   Configurações → Geral (vazio = desligado).
+- **Não perturbe** (menu da bandeja): por 30 min, 1 h ou até amanhã às 8h, os
+  lembretes, monitores e avisos não aparecem na tela; tudo continua indo para o
+  chat e, ao terminar, um aviso diz quantos ficaram esperando.
 - **Bolinha no ícone:** verde = IA online; amarela = modo offline (sem chave,
   sem crédito ou sem rede). Passe o mouse no ícone para ver o motivo.
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
@@ -330,7 +354,8 @@ O CI (GitHub Actions) faz isso automaticamente.
 Dados locais (fora do git): `data/feedback.jsonl`, `data/conversas/` (uma conversa por arquivo `.md`,
 pode ser desligado em Configurações), `data/usage.json` (tokens por mês) e
 `data/index/` (índice da base), `data/exportacoes/` (planilhas exportadas) e
-`data/lembretes.json` (lembretes pendentes) e `data/monitores.json` (monitores).
+`data/lembretes.json` (lembretes pendentes), `data/monitores.json` (monitores) e
+`data/notas/` (notas por cliente).
 
 Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 `~/.local/share/SupAux/SupAux/supaux.log` (Linux).
@@ -357,6 +382,7 @@ core/reminders.py       Lembretes (/lembrar, /lembretes) em data/lembretes.json
 core/solutions.py       Salvar resposta na base e /salvar-consulta
 core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
 core/report.py          Relatório do mês (/relatorio)
+core/notes.py           Notas por cliente (/nota, /cliente)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

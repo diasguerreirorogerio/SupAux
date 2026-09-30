@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
-from core import export, monitors, reminders, report, solutions
+from core import export, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
@@ -31,8 +31,8 @@ from core.privacy import mask_sensitive
 from core import templates
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
-from rag.ingestion import describe_error
-from rag.retrieval import KnowledgeBase, SearchResult, format_results, tokenize
+from rag.ingestion import describe_error, resolve_source
+from rag.retrieval import KnowledgeBase, SearchResult, display_source, format_results, tokenize
 from tools import database_tools as db
 from tools import email_tools as mail
 from tools import saved_queries as saved
@@ -61,6 +61,8 @@ Ferramentas:
   não tente reconstruí-los; oriente o analista a consultar o dado localmente.
 - Documentos em `solucoes/` são casos já resolvidos pela equipe: quando um deles
   se aplicar, cite-o e siga a solução registrada.
+- consultar_cliente: quando o usuário citar um cliente, veja as notas da equipe
+  sobre ele antes de responder.
 - criar_lembrete: quando o usuário pedir para ser lembrado de algo (ex.: retornar
   ao cliente em 30 minutos).
 - Resultados do banco podem ser salvos em planilha com o comando `/exportar`;
@@ -97,6 +99,8 @@ HELP_TEXT = """\
 | `/modelo <nome> [campo=valor ...]` | Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`) |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o banco ativo |
 | `/exportar [xlsx\\|csv]` | Salva o último resultado do banco em planilha |
+| `/nota <cliente> \\| <texto>` | Registra uma nota sobre o cliente |
+| `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/relatorio [mês]` | Relatório do mês: atendimentos, avaliações, consultas e uso da IA |
@@ -171,8 +175,9 @@ class HybridAgent:
         else:
             self._llm_problem = "sem chave OpenAI (.env)"
 
+        team_kb = self._team_dir("base")
         self.kb = KnowledgeBase(settings.knowledge_base_dir, embed_docs, embed_query,
-                                settings.embedding_model)
+                                settings.embedding_model, str(team_kb) if team_kb else None)
 
     # ------------------------------ estado ------------------------------- #
     @property
@@ -329,7 +334,7 @@ class HybridAgent:
             return ("Não encontrei nada sobre isso na base de conhecimento. "
                     "Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
         return ("Encontrei estes trechos na base de conhecimento:\n\n"
-                + _format_for_user(results, text, self.settings.knowledge_base_dir))
+                + _format_for_user(results, text, self._source_path))
 
     # ---------------------------- comandos ------------------------------- #
     def _handle_command(self, text: str) -> str:
@@ -343,7 +348,7 @@ class HybridAgent:
             results = self.kb.search(arg, k=5)
             if not results:
                 return "Nenhum trecho encontrado."
-            return _format_for_user(results, arg, self.settings.knowledge_base_dir)
+            return _format_for_user(results, arg, self._source_path)
         if cmd == "/resumo":
             self._progress("Resumindo o atendimento")
             return self._summarize()
@@ -384,6 +389,10 @@ class HybridAgent:
                 return f"⚠ {exc}"
             return report.monthly_report(key, HISTORY_DIR,
                                          kb_dir=Path(self.settings.knowledge_base_dir))
+        if cmd == "/nota":
+            return notes.add_note(arg)
+        if cmd == "/cliente":
+            return self._client_report(arg)
         if cmd == "/monitorar":
             return monitors.create(self.monitors, arg, self._queries())
         if cmd == "/monitores":
@@ -485,6 +494,15 @@ class HybridAgent:
         return db.DbConfig(p.host, p.port, p.database, p.user, p.statement_timeout_ms,
                            p.max_rows, password_env=password_env_var(p.name), profile=p.name)
 
+    def _client_report(self, name: str) -> str:
+        if not name:
+            return notes.clients_catalog()
+        text = notes.notes_text(name)
+        history = history_report(HISTORY_DIR, name, current=self._history_file)
+        if not text:
+            text = f"Nenhuma nota para **{name}**. Registre com `/nota {name} | texto`."
+        return text + "\n\n" + history
+
     def run_due_monitors(self) -> list[str]:
         """Chamado pelo worker (a pedido da bandeja): executa os monitores vencidos."""
         return monitors.run_due(self.monitors, self.db_cfg, self._queries())
@@ -534,6 +552,9 @@ class HybridAgent:
                          f"| `{password_env_var(p.name)}` (ou `PG_PASSWORD`) |")
         return "\n".join(lines) + "\n\nTrocar: `/banco <nome do perfil>`."
 
+    def _source_path(self, source: str) -> Path:
+        return resolve_source(source, self.settings.knowledge_base_dir, self.kb.team_dir)
+
     def _sources_report(self) -> str:
         self.kb.ensure_loaded()
         counts: dict[str, int] = {}
@@ -546,7 +567,7 @@ class HybridAgent:
                  f"(busca {'híbrida' if self.kb.has_vectors else 'por palavras-chave'}). "
                  "Clique para abrir:", "", "| Documento | Trechos |", "|---|---|"]
         for source, n in sorted(counts.items()):
-            lines.append(f"| {_source_link(self.settings.knowledge_base_dir, source)} | {n} |")
+            lines.append(f"| {_source_link(self._source_path(source), display_source(source))} | {n} |")
         return "\n".join(lines)
 
     def _send_log(self, recipients: str, subject: str | None = None, note: str = "") -> str:
@@ -709,6 +730,13 @@ class HybridAgent:
                                               agent._queries(), keep=agent._keep(nome)))
 
         @tool
+        def consultar_cliente(nome: str) -> str:
+            """Notas que a equipe registrou sobre um cliente (histórico, particularidades,
+            soluções anteriores). Use quando o atendimento for de um cliente específico."""
+            text = notes.notes_text(nome)
+            return agent._for_llm(text) if text else f"Sem notas registradas para '{nome}'."
+
+        @tool
         def criar_lembrete(quando: str, texto: str) -> str:
             """Cria um lembrete para o analista (aviso na bandeja no horário). Use quando ele
             pedir "me lembre de...". `quando`: prazo como '30m', '2h', '1h30' ou horário '14:30'."""
@@ -728,7 +756,7 @@ class HybridAgent:
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
                 listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
-                descrever_tabela, consultar_banco, criar_lembrete, enviar_email]
+                descrever_tabela, consultar_banco, consultar_cliente, criar_lembrete, enviar_email]
 
 
 # --------------------------------------------------------------------------- #
@@ -787,14 +815,18 @@ def _relevant_excerpt(text: str, query: str, limit: int = OFFLINE_SNIPPET_CHARS)
     return prefix + excerpt
 
 
-def _source_link(kb_dir: str, source: str, label: str | None = None) -> str:
+def _source_link(path: Path, label: str) -> str:
     """Link Markdown que abre o documento original no programa padrão do sistema."""
-    path = (Path(kb_dir) / source).resolve()
-    text = (label or source).replace("[", "(").replace("]", ")")
-    return f"[{text}]({path.as_uri()})" if path.exists() else text
+    text = label.replace("[", "(").replace("]", ")")
+    try:
+        path = path.resolve()
+        return f"[{text}]({path.as_uri()})" if path.exists() else text
+    except OSError:  # pasta de rede fora do ar
+        return text
 
 
-def _format_for_user(results: list[SearchResult], query: str, kb_dir: str = "") -> str:
+def _format_for_user(results: list[SearchResult], query: str,
+                     resolve: Callable[[str], Path] | None = None) -> str:
     parts = []
     for n, r in enumerate(results, 1):
         text = _relevant_excerpt(r.chunk.text, query)
@@ -804,7 +836,7 @@ def _format_for_user(results: list[SearchResult], query: str, kb_dir: str = "") 
             # Títulos do documento viram negrito: dentro da citação ficariam enormes
             lines = (re.sub(r"^\s*#{1,6}\s+(.+)$", r"**\1**", line) for line in text.splitlines())
             body = "\n".join("> " + line if line.strip() else ">" for line in lines)
-        citation =_source_link(kb_dir, r.chunk.source, r.citation()) if kb_dir else r.citation()
+        citation = _source_link(resolve(r.chunk.source), r.citation()) if resolve else r.citation()
         parts.append(f"**[{n}] {citation}**\n\n{body}")
     return "\n\n".join(parts) + f"\n\n*Busca: {results[0].method}.*"
 
