@@ -24,6 +24,7 @@ from typing import Callable, Protocol
 
 from core.config import AppSettings
 from core.feedback import feedback_report
+from core.history import history_report
 from core.privacy import mask_sensitive
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
@@ -78,6 +79,7 @@ HELP_TEXT = """\
 | `/resumo` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) |
 | `/enviar-resumo <dest>` | Envia o resumo por e-mail, com o histórico em anexo |
 | `/fontes` | Lista os documentos da base (clique para abrir) |
+| `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/status` | Mostra o estado da IA, base e configurações |
 | `/online` | Tenta reconectar à OpenAI agora |
@@ -168,6 +170,22 @@ class HybridAgent:
         elif report.errors:
             notices.append("Alguns arquivos da base não puderam ser lidos:\n" + report.summary())
         return "\n\n".join(notices) or None
+
+    def refresh_knowledge_base(self) -> str | None:
+        """Reindexação automática: devolve um aviso só se algum documento mudou."""
+        report = self.kb.reindex()
+        if not (report.files_updated or report.files_removed or report.errors):
+            return None
+        parts = []
+        if report.files_updated:
+            parts.append(f"{report.files_updated} novo(s)/alterado(s)")
+        if report.files_removed:
+            parts.append(f"{report.files_removed} removido(s)")
+        text = "📚 *Base de conhecimento atualizada automaticamente"
+        text += (": " + ", ".join(parts) + ".*") if parts else ".*"
+        if report.errors:
+            text += "\n\n" + "\n".join(f"- ⚠ {e}" for e in report.errors[:5])
+        return text
 
     # ---------------------------- conversa ------------------------------- #
     def cancel(self) -> None:
@@ -302,6 +320,8 @@ class HybridAgent:
             return feedback_report()
         if cmd == "/fontes":
             return self._sources_report()
+        if cmd == "/historico":
+            return history_report(HISTORY_DIR, arg, current=self._history_file)
         if cmd == "/consultas":
             return saved.format_catalog(saved.load_saved_queries())
         if cmd == "/rodar":
@@ -428,7 +448,11 @@ class HybridAgent:
         try:
             if self._history_file is None:
                 HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-                self._history_file = HISTORY_DIR / f"{datetime.now():%Y-%m-%d_%H%M%S}.md"
+                stem = f"{datetime.now():%Y-%m-%d_%H%M%S}"
+                path, n = HISTORY_DIR / f"{stem}.md", 2
+                while path.exists():  # duas conversas no mesmo segundo não se misturam
+                    path, n = HISTORY_DIR / f"{stem}_{n}.md", n + 1
+                self._history_file = path
                 self._history_file.write_text(
                     f"# Atendimento SupAux — {datetime.now():%d/%m/%Y %H:%M}\n\n", encoding="utf-8")
             with self._history_file.open("a", encoding="utf-8") as fh:

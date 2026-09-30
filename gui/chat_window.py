@@ -147,6 +147,17 @@ class AgentWorker(QObject):
             self.error.emit(f"falha ao carregar a base de conhecimento: {exc}")
         self._emit_status()
 
+    @pyqtSlot()
+    def refresh_knowledge_base(self) -> None:
+        """Reindexação automática (pasta mudou): só avisa se algo entrou ou saiu."""
+        try:
+            if hasattr(self._agent, "refresh_knowledge_base"):
+                text = self._agent.refresh_knowledge_base()
+                if text:
+                    self.notice.emit(text)
+        except Exception:  # noqa: BLE001 - tenta de novo na próxima mudança
+            log.exception("Falha na reindexação automática")
+
     @pyqtSlot(str)
     def process(self, message: str) -> None:
         try:
@@ -343,10 +354,12 @@ class ChatWindow(QWidget):
     settings_requested = pyqtSignal()
     files_dropped = pyqtSignal(list)  # caminhos soltos na janela -> base de conhecimento
     response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
+    zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str)
     _reset_request = pyqtSignal()
     _warmup_request = pyqtSignal()
+    _refresh_request = pyqtSignal()
     _agent_changed = pyqtSignal(object)
 
     DEFAULT_SIZE = QSize(420, 620)
@@ -459,6 +472,7 @@ class ChatWindow(QWidget):
         self._request.connect(self._worker.process)
         self._reset_request.connect(self._worker.reset)
         self._warmup_request.connect(self._worker.warmup)
+        self._refresh_request.connect(self._worker.refresh_knowledge_base)
         self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
         self._worker.status_changed.connect(self._on_status_changed)
         self._worker.progress.connect(self._on_progress)
@@ -475,6 +489,8 @@ class ChatWindow(QWidget):
         QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
+        for keys, delta in (("Ctrl++", 1), ("Ctrl+=", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
+            QShortcut(QKeySequence(keys), self, activated=lambda d=delta: self.zoom_requested.emit(d))
 
     # ------------------------------ ações -------------------------------- #
     @pyqtSlot()
@@ -645,6 +661,14 @@ class ChatWindow(QWidget):
         box.setDefaultButton(send)
         box.exec()
         request.answer(box.clickedButton() is send)
+
+    @property
+    def is_busy(self) -> bool:
+        return self._busy
+
+    def refresh_knowledge_base(self) -> None:
+        """Pede ao worker uma reindexação silenciosa (fica na fila atrás de uma resposta)."""
+        self._refresh_request.emit()
 
     def reindex(self) -> None:
         """Reindexa a base de conhecimento (menu da bandeja)."""

@@ -22,6 +22,9 @@ class AppSettings:
     hotkey_enabled: bool = True
     show_tray_notifications: bool = True
     save_history: bool = True  # salva as conversas em data/conversas/
+    auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
+    theme: str = "escuro"      # "escuro" ou "claro"
+    font_size: int = 10        # pt; Ctrl+/Ctrl- no chat
     # LLM
     llm_provider: str = "openai"
     llm_model: str = "gpt-4.1-mini"

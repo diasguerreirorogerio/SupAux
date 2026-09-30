@@ -77,6 +77,18 @@ class SettingsDialog(QDialog):
         self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
                                       checked=s.save_history)
         form.addRow(self.save_history)
+        self.auto_reindex = QCheckBox("Atualizar a base sozinho quando a pasta de documentos mudar",
+                                      checked=s.auto_reindex)
+        form.addRow(self.auto_reindex)
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem("Escuro", "escuro")
+        self.theme_combo.addItem("Claro", "claro")
+        self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(s.theme)))
+        self.font_size = QSpinBox(minimum=theme.MIN_FONT_PT, maximum=theme.MAX_FONT_PT,
+                                  value=s.font_size, suffix=" pt")
+        form.addRow("Tema:", self.theme_combo)
+        form.addRow("Tamanho da fonte:", self.font_size)
+        form.addRow(_hint("No chat: Ctrl + / Ctrl − ajustam a fonte, Ctrl 0 volta ao padrão."))
         self.autostart = QCheckBox("Iniciar o SupAux junto com o sistema",
                                    checked=autostart.is_enabled())
         self.autostart.setEnabled(autostart.is_supported())
@@ -195,6 +207,9 @@ class SettingsDialog(QDialog):
             hotkey_enabled=self.hotkey_enabled.isChecked(),
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
+            auto_reindex=self.auto_reindex.isChecked(),
+            theme=self.theme_combo.currentData(),
+            font_size=self.font_size.value(),
             llm_provider=self.llm_provider.currentText(),
             llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),

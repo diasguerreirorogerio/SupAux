@@ -22,6 +22,20 @@ from rag.ingestion import import_files
 log = logging.getLogger(__name__)
 
 ONBOARDING_KEY = "onboarding/api_key_offered"
+KB_POLL_INTERVAL_MS = 15_000
+
+
+def _folder_signature(folder: Path) -> frozenset:
+    """(caminho, tamanho, mtime) de cada arquivo: muda ao adicionar/alterar/remover."""
+    items = []
+    try:
+        for path in folder.rglob("*"):
+            if path.is_file() and not path.name.startswith("."):
+                st = path.stat()
+                items.append((str(path), st.st_size, st.st_mtime_ns))
+    except OSError:
+        pass  # pasta sumiu/sem acesso: tratada como vazia
+    return frozenset(items)
 
 
 def log_dir() -> Path:
@@ -50,6 +64,14 @@ class TrayApp(QObject):
         self.chat.settings_requested.connect(self.open_settings)
         self.chat.files_dropped.connect(self.import_documents)
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
+        self.chat.zoom_requested.connect(self.zoom)
+
+        # Reindexação automática: compara uma "assinatura" barata da pasta
+        # (caminho, tamanho, data) periodicamente; a reindexação em si roda no worker.
+        self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        self._kb_timer = QTimer(self, interval=KB_POLL_INTERVAL_MS)
+        self._kb_timer.timeout.connect(self._check_knowledge_base)
+        self._kb_timer.start()
 
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
@@ -152,6 +174,25 @@ class TrayApp(QObject):
             self._hide_hint_shown = True
             self.notify("O SupAux continua ativo na bandeja. Use \"Sair\" no menu para encerrar.")
 
+    @pyqtSlot(int)
+    def zoom(self, delta: int) -> None:
+        """Ctrl+/Ctrl- no chat (delta 0 = tamanho padrão). Persiste a preferência."""
+        size = theme.DEFAULT_FONT_PT if delta == 0 else self.settings.font_size + delta
+        size = max(theme.MIN_FONT_PT, min(theme.MAX_FONT_PT, size))
+        if size != self.settings.font_size:
+            self.settings.font_size = size
+            self.settings.save()
+            theme.apply_theme(self.app, self.settings.theme, size)
+
+    @pyqtSlot()
+    def _check_knowledge_base(self) -> None:
+        if not self.settings.auto_reindex:
+            return
+        signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        if signature != self._kb_signature and not self.chat.is_busy:
+            self._kb_signature = signature
+            self.chat.refresh_knowledge_base()
+
     @pyqtSlot()
     def open_settings(self) -> None:
         if self._settings_dialog is not None:  # já aberto: só traz para frente
@@ -165,7 +206,9 @@ class TrayApp(QObject):
                 old, self.settings = self.settings, self._settings_dialog.result_settings()
                 self.settings.save()
                 self._apply_hotkey()
-                wanted = self._settings_dialog.autostart.isChecked()
+                if (old.theme, old.font_size) != (self.settings.theme, self.settings.font_size):
+                    theme.apply_theme(self.app, self.settings.theme, self.settings.font_size)
+                wanted =self._settings_dialog.autostart.isChecked()
                 if autostart.is_supported() and wanted != autostart.is_enabled():
                     if not autostart.set_enabled(wanted):
                         self.notify("Não foi possível alterar o início automático (veja o log).")
@@ -198,6 +241,8 @@ class TrayApp(QObject):
             self.chat.add_message(
                 f"📥 {len(copied)} documento(s) adicionado(s) à base: "
                 + ", ".join(f"`{c}`" for c in copied[:10]), "bot")
+            # a reindexação explícita abaixo já cobre a mudança: evita repetir no automático
+            self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
             self.chat.reindex()
 
     def notify(self, message: str) -> None:
@@ -215,7 +260,8 @@ class TrayApp(QObject):
         self.app.quit()
 
 
-_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "show_tray_notifications"}
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "show_tray_notifications",
+                   "theme", "font_size", "auto_reindex"}
 
 
 def _agent_fields(settings: AppSettings) -> dict:
