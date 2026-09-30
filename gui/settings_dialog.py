@@ -99,6 +99,10 @@ class SettingsDialog(QDialog):
         form.addRow("Provedor:", self.llm_provider)
         form.addRow("Modelo:", self.llm_model)
         form.addRow("Temperatura:", self.llm_temperature)
+        self.mask_personal_data = QCheckBox(
+            "Mascarar dados pessoais enviados à IA (CPF, CNPJ, e-mail, telefone, cartão)",
+            checked=s.mask_personal_data)
+        form.addRow(self.mask_personal_data)
         form.addRow("Pasta da base de conhecimento:", self.kb_dir)
         form.addRow("Modelo de embeddings:", self.embedding_model)
         form.addRow(_hint("A chave da OpenAI (OPENAI_API_KEY) é lida do arquivo .env."))
@@ -194,6 +198,7 @@ class SettingsDialog(QDialog):
             llm_provider=self.llm_provider.currentText(),
             llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),
+            mask_personal_data=self.mask_personal_data.isChecked(),
             knowledge_base_dir=self.kb_dir.text().strip(),
             embedding_model=self.embedding_model.text().strip() or AppSettings.embedding_model,
             pg_host=self.pg_host.text().strip(),

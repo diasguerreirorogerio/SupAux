@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -21,11 +22,13 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 from core.config import AppSettings
+from core.privacy import mask_sensitive
 from core.usage import UsageTracker
 from rag.ingestion import describe_error
 from rag.retrieval import KnowledgeBase, SearchResult, format_results, tokenize
 from tools import database_tools as db
 from tools import email_tools as mail
+from tools import saved_queries as saved
 
 log = logging.getLogger(__name__)
 
@@ -37,9 +40,13 @@ Markdown (listas, `código`, blocos ```sql```) quando ajudar a leitura.
 Ferramentas:
 - buscar_base_conhecimento: manuais, notas de versão e scripts SQL internos.
   Use-a ANTES de responder dúvidas sobre o produto e cite as fontes ([arquivo]).
+- listar_consultas_salvas / executar_consulta_salva: diagnósticos prontos e
+  revisados pela equipe. PREFIRA-OS a escrever SQL quando um deles servir.
 - listar_tabelas / descrever_tabela / consultar_banco: diagnóstico no PostgreSQL,
   somente leitura. Descubra o schema antes de montar consultas; prefira
   consultas com filtros e LIMIT. Nunca tente alterar dados.
+- Dados pessoais podem chegar mascarados ([CPF], [CNPJ], [TELEFONE], m***@...):
+  não tente reconstruí-los; oriente o analista a consultar o dado localmente.
 - enviar_email: só quando o usuário pedir explicitamente. O usuário sempre
   confirma o envio numa janela antes de o e-mail sair.
 
@@ -60,6 +67,8 @@ HELP_TEXT = """\
 | `/sql <SELECT ...>` | Executa consulta read-only no PostgreSQL |
 | `/tabelas [schema]` | Lista as tabelas do banco |
 | `/tabela <nome>` | Mostra as colunas de uma tabela |
+| `/consultas` | Lista as consultas de diagnóstico salvas |
+| `/rodar <nome> [param=valor ...]` | Executa uma consulta salva |
 | `/email <dest> \\| <assunto> \\| <texto>` | Envia um e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico deste atendimento por e-mail |
 | `/reindexar` | Reprocessa a pasta da base de conhecimento |
@@ -102,6 +111,7 @@ class HybridAgent:
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
         self.usage = UsageTracker()
         self._history_file: Path | None = None
+        self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
 
         self._graph = None
         self._thread_id = uuid.uuid4().hex
@@ -152,7 +162,13 @@ class HybridAgent:
         return "\n\n".join(notices) or None
 
     # ---------------------------- conversa ------------------------------- #
+    def cancel(self) -> None:
+        """Pede para interromper a resposta em andamento. Seguro de chamar de outra thread;
+        vale no próximo pedaço de texto gerado (uma consulta já em execução termina antes)."""
+        self._cancel.set()
+
     def invoke(self, message: str) -> str:
+        self._cancel.clear()
         self._record("Usuário", message)
         text = message.strip()
         if text.startswith("/"):
@@ -178,6 +194,9 @@ class HybridAgent:
             last_human = max(i for i, m in enumerate(messages) if m.type == "human")
             self.usage.record(messages[last_human + 1:])
             return _message_text(messages[-1])
+        except ResponseCancelled as stop:
+            self._repair_thread_after_cancel()
+            return (stop.partial + "\n\n" if stop.partial else "") + "*⏹ Resposta interrompida.*"
         except Exception as exc:  # noqa: BLE001 - qualquer falha do LLM -> modo offline
             reason = describe_error(exc)
             cooldown = _cooldown_for(exc)
@@ -203,6 +222,8 @@ class HybridAgent:
             config={"configurable": {"thread_id": self._thread_id}, "recursion_limit": 16},
             stream_mode=["messages", "values"],
         ):
+            if self._cancel.is_set():
+                raise ResponseCancelled(partial)
             if mode == "values":
                 final_state = data
                 continue
@@ -224,6 +245,21 @@ class HybridAgent:
             raise RuntimeError("o modelo não retornou resposta")
         return final_state
 
+    def _repair_thread_after_cancel(self) -> None:
+        """Se a interrupção deixou uma chamada de ferramenta sem resposta no histórico,
+        a OpenAI recusaria a próxima mensagem: nesse caso a memória recomeça."""
+        try:
+            config = {"configurable": {"thread_id": self._thread_id}}
+            messages = self._graph.get_state(config).values.get("messages", [])
+            if messages and getattr(messages[-1], "tool_calls", None):
+                self._thread_id = uuid.uuid4().hex
+        except Exception:  # noqa: BLE001 - na dúvida, começa uma memória limpa
+            self._thread_id = uuid.uuid4().hex
+
+    def _for_llm(self, text: str) -> str:
+        """Conteúdo que vai para a OpenAI: mascara dados pessoais se configurado (LGPD)."""
+        return mask_sensitive(text) if self.settings.mask_personal_data else text
+
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
         if not results:
@@ -242,6 +278,15 @@ class HybridAgent:
                 return "Uso: `/buscar <texto>`"
             results = self.kb.search(arg, k=5)
             return _format_for_user(results, arg) if results else "Nenhum trecho encontrado."
+        if cmd == "/consultas":
+            return saved.format_catalog(saved.load_saved_queries())
+        if cmd == "/rodar":
+            self._progress("Consultando o banco de dados")
+            try:
+                name, values = saved.parse_run_args(arg)
+            except db.QueryRejected as exc:
+                return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
+            return db.safe_run(saved.run_saved, name, values, self.db_cfg)
         if cmd in ("/sql", "/tabelas", "/tabela"):
             self._progress("Consultando o banco de dados")
         elif cmd in ("/email", "/enviar-log"):
@@ -357,7 +402,7 @@ class HybridAgent:
             """Busca trechos relevantes em manuais, notas de versão e scripts SQL internos.
             Use termos técnicos específicos (códigos de erro, nomes de telas, tabelas)."""
             agent._progress("Pesquisando na base de conhecimento")
-            return format_results(agent.kb.search(consulta, k=5))
+            return agent._for_llm(format_results(agent.kb.search(consulta, k=5)))
 
         @tool
         def listar_tabelas(esquema: str = "") -> str:
@@ -376,7 +421,19 @@ class HybridAgent:
             """Executa UMA consulta SELECT somente leitura no PostgreSQL de diagnóstico.
             Qualquer instrução de escrita é bloqueada. Use filtros e LIMIT."""
             agent._progress("Consultando o banco de dados")
-            return db.safe_run(db.run_readonly_query, sql, agent.db_cfg)
+            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, agent.db_cfg))
+
+        @tool
+        def listar_consultas_salvas() -> str:
+            """Lista as consultas de diagnóstico prontas da equipe (nome, descrição, parâmetros)."""
+            return saved.format_catalog(saved.load_saved_queries())
+
+        @tool
+        def executar_consulta_salva(nome: str, parametros: dict[str, str] | None = None) -> str:
+            """Executa uma consulta salva pelo nome, com os parâmetros que ela pede
+            (ex.: nome='sessoes_lentas', parametros={'minutos': '5'})."""
+            agent._progress(f"Executando a consulta {nome}")
+            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, agent.db_cfg))
 
         @tool
         def enviar_email(destinatarios: str, assunto: str, corpo: str,
@@ -390,11 +447,19 @@ class HybridAgent:
             draft = mail.EmailDraft(mail.parse_recipients(destinatarios), assunto, corpo)
             return mail.send_email(draft, agent.smtp_cfg, agent.confirm_email)
 
-        return [buscar_base_conhecimento, listar_tabelas, descrever_tabela,
-                consultar_banco, enviar_email]
+        return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
+                listar_tabelas, descrever_tabela, consultar_banco, enviar_email]
 
 
 # --------------------------------------------------------------------------- #
+class ResponseCancelled(Exception):
+    """O usuário clicou em Parar; `partial` é o texto gerado até ali."""
+
+    def __init__(self, partial: str = "") -> None:
+        super().__init__("resposta interrompida")
+        self.partial = partial
+
+
 def _cooldown_for(exc: Exception) -> int:
     try:
         import openai

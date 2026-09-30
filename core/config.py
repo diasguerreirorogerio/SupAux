@@ -26,6 +26,7 @@ class AppSettings:
     llm_provider: str = "openai"
     llm_model: str = "gpt-4.1-mini"
     llm_temperature: float = 0.1
+    mask_personal_data: bool = True  # LGPD: mascara CPF, e-mail etc. antes de enviar à IA
     # RAG
     knowledge_base_dir: str = "data/knowledge_base"
     embedding_model: str = "text-embedding-3-small"
