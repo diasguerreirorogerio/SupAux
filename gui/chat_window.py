@@ -10,11 +10,14 @@ import html
 import logging
 import threading
 import time
+import unicodedata
 from datetime import datetime
+from pathlib import Path
 
 from PyQt6.QtCore import (
     QBuffer,
     QByteArray,
+    QEvent,
     QIODevice,
     QObject,
     QSize,
@@ -40,6 +43,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
@@ -57,6 +61,12 @@ from tools.email_tools import EmailDraft
 from gui import theme
 
 log = logging.getLogger(__name__)
+
+
+def _fold(text: str) -> str:
+    """Minúsculas e sem acentos, para localizar 'sessao' em 'Sessão'."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 MAX_ATTACHED_IMAGES = 3
 MAX_IMAGE_SIDE = 1568  # px: acima disso a OpenAI reduz de qualquer jeito (só gastaria tokens)
@@ -499,6 +509,30 @@ class ChatWindow(QWidget):
             h.addWidget(b)
         root.addWidget(header)
 
+        # Localizar na conversa (Ctrl+F)
+        self.find_bar = QFrame(objectName="FindBar")
+        fb = QHBoxLayout(self.find_bar)
+        fb.setContentsMargins(8, 4, 8, 4)
+        self.find_input = QLineEdit(placeholderText="Localizar na conversa…")
+        self.find_input.textChanged.connect(lambda _: self.find_next(restart=True))
+        self.find_input.returnPressed.connect(self.find_next)
+        self.find_input.installEventFilter(self)
+        self.find_count = QLabel(objectName="HintLabel")
+        prev_btn = QPushButton("↑", objectName="IconButton", toolTip="Anterior (Shift+Enter)")
+        prev_btn.clicked.connect(lambda: self.find_next(backwards=True))
+        next_btn = QPushButton("↓", objectName="IconButton", toolTip="Próximo (Enter)")
+        next_btn.clicked.connect(self.find_next)
+        close_btn = QPushButton("✕", objectName="IconButton", toolTip="Fechar (Esc)")
+        close_btn.clicked.connect(self.close_find)
+        fb.addWidget(self.find_input, 1)
+        fb.addWidget(self.find_count)
+        for b in (prev_btn, next_btn, close_btn):
+            fb.addWidget(b)
+        self.find_bar.hide()
+        self._find_pos = -1
+        self._found: MessageBubble | None = None
+        root.addWidget(self.find_bar)
+
         # Mensagens
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -579,6 +613,7 @@ class ChatWindow(QWidget):
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=self.open_find)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
         for keys, delta in (("Ctrl++", 1), ("Ctrl+=", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
             QShortcut(QKeySequence(keys), self, activated=lambda d=delta: self.zoom_requested.emit(d))
@@ -663,6 +698,7 @@ class ChatWindow(QWidget):
         for bubble in self._bubbles:
             bubble.deleteLater()
         self._bubbles.clear()
+        self._found, self._find_pos = None, -1
         self._reset_request.emit()
         self.add_message(WELCOME_MESSAGE, "bot")
         self.input.setFocus()
@@ -746,6 +782,13 @@ class ChatWindow(QWidget):
             if not image.isNull():
                 self.attach_image(image)
         documents = [p for p in paths if p not in pictures]
+        # Arquivos .log são analisados (não vão para a base): é o que se quer no atendimento
+        log_files = [p for p in documents if p.lower().endswith(".log")]
+        if log_files:
+            self.analyze_log(log_files[0])
+            if len(log_files) > 1:
+                self.add_message("*Analiso um log por vez: arraste os outros depois.*", "bot")
+        documents = [p for p in documents if p not in log_files]
         if documents:
             self.files_dropped.emit(documents)
 
@@ -877,6 +920,69 @@ class ChatWindow(QWidget):
         self.raise_()
         self.activateWindow()
         self.input.setFocus()
+
+    # ------------------------- localizar (Ctrl+F) ------------------------ #
+    def open_find(self) -> None:
+        self.find_bar.show()
+        self.find_input.setFocus()
+        self.find_input.selectAll()
+
+    def close_find(self) -> None:
+        self._highlight(None)
+        self.find_bar.hide()
+        self.find_count.clear()
+        self.input.setFocus()
+
+    def find_next(self, backwards: bool = False, restart: bool = False) -> None:
+        """Vai para a próxima mensagem que contém o texto (sem diferenciar acentos)."""
+        term = _fold(self.find_input.text().strip())
+        if not term:
+            self._highlight(None)
+            self.find_count.clear()
+            return
+        matches = [i for i, b in enumerate(self._bubbles) if term in _fold(b.raw_text)]
+        if not matches:
+            self._highlight(None)
+            self.find_count.setText("0 de 0")
+            return
+        if restart or self._find_pos not in matches:
+            # começa pela mais recente (a conversa é lida de baixo para cima)
+            pos = matches[-1] if restart or backwards else matches[0]
+        else:
+            k = matches.index(self._find_pos) + (-1 if backwards else 1)
+            pos = matches[k % len(matches)]
+        self._find_pos = pos
+        self.find_count.setText(f"{matches.index(pos) + 1} de {len(matches)}")
+        bubble = self._bubbles[pos]
+        self._highlight(bubble)
+        self.scroll.ensureWidgetVisible(bubble)
+
+    def _highlight(self, bubble: "MessageBubble | None") -> None:
+        for b in (self._found, bubble):
+            if b is not None:
+                try:
+                    b.label.setProperty("found", b is bubble)
+                    b.label.style().unpolish(b.label)
+                    b.label.style().polish(b.label)
+                except RuntimeError:  # mensagem já apagada (nova conversa)
+                    pass
+        self._found = bubble
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if obj is self.find_input and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                self.close_find()
+                return True
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and \
+                    event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.find_next(backwards=True)
+                return True
+        return super().eventFilter(obj, event)
+
+    def analyze_log(self, path: str) -> None:
+        """Pede ao agente a análise de um arquivo de log (arrastado ou escolhido no menu)."""
+        self.show_and_raise()
+        self.run_command(f'/log "{path}"', f"📄 Analisar o log {Path(path).name}")
 
     def set_on_top(self, on: bool) -> None:
         """Liga/desliga 'sempre no topo' sem esconder a janela se ela estiver aberta."""

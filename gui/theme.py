@@ -103,6 +103,10 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ height: 0; backg
     border-radius: 10px;
     padding: 8px 12px;
 }}
+#UserBubble[found="true"], #BotBubble[found="true"], #ErrorBubble[found="true"] {{
+    border: 2px solid {p['ACCENT']};
+}}
+#FindBar {{ background-color: {p['BOT_BUBBLE']}; padding: 2px 8px; }}
 #Timestamp {{ color: {p['TEXT_MUTED']}; font-size: 7.5pt; background: transparent; }}
 #TypingLabel {{ color: {p['TEXT_MUTED']}; font-style: italic; background: transparent; padding-left: 16px; }}
 
