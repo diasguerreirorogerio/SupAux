@@ -34,6 +34,7 @@ SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".pdf", ".docx", ".eml", ".xlsx"}
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 150
 EMBED_BATCH = 64
+TEAM_PREFIX = "equipe:"  # trechos da base compartilhada (":" não existe em nomes de arquivo)
 
 
 @dataclass
@@ -55,14 +56,19 @@ class IngestionReport:
     embedded_total: int = 0
     errors: list[str] = field(default_factory=list)
     embeddings_error: str | None = None
+    team_files: int = 0
+    team_unavailable: bool = False
 
     def summary(self) -> str:
         lines = [
             f"- Arquivos indexados: **{self.files_total}** "
             f"({self.files_updated} novos/alterados, {self.files_removed} removidos)",
             f"- Trechos (chunks): **{self.chunks_total}**",
+            *([f"- Da base da equipe: **{self.team_files}** arquivo(s)"] if self.team_files else []),
             f"- Trechos com vetor semântico: **{self.embedded_total}**",
         ]
+        if self.team_unavailable:
+            lines.append("- ⚠ Base da equipe inacessível agora: usando a última cópia indexada")
         if self.embeddings_error:
             lines.append(f"- ⚠ Busca semântica indisponível: {self.embeddings_error} "
                          "(a busca por palavras-chave continua funcionando)")
@@ -287,12 +293,31 @@ def _save_embeddings(model: str, keys: list[str], matrix) -> None:
 # --------------------------------------------------------------------------- #
 # Ingestão
 # --------------------------------------------------------------------------- #
+def _list_files(folder: Path) -> list[Path]:
+    return sorted(
+        p for p in folder.rglob("*")
+        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS and not p.name.startswith(".")
+    )
+
+
+def resolve_source(source: str, kb_dir: str | Path, team_dir: str | Path | None = None) -> Path:
+    """Caminho do arquivo original de um trecho (local ou da base da equipe)."""
+    if source.startswith(TEAM_PREFIX) and team_dir:
+        return Path(team_dir) / source[len(TEAM_PREFIX):]
+    return Path(kb_dir) / source
+
+
 def ingest(
     kb_dir: str | Path,
     embed_fn: Callable[[list[str]], list[list[float]]] | None = None,
     embedding_model: str = "",
+    team_dir: str | Path | None = None,
 ) -> IngestionReport:
-    """Atualiza o índice de forma incremental. Nunca levanta exceção por falha de embeddings."""
+    """Atualiza o índice de forma incremental. Nunca levanta exceção por falha de embeddings.
+
+    `team_dir`: base compartilhada da equipe (pasta de rede); seus trechos ganham o
+    prefixo `equipe:`. Se a pasta estiver inacessível, os trechos já indexados dela
+    são mantidos (a busca continua funcionando com a rede fora do ar)."""
     report = IngestionReport()
     kb_path = Path(kb_dir)
     kb_path.mkdir(parents=True, exist_ok=True)
@@ -302,14 +327,25 @@ def ingest(
     for chunk in previous:
         by_source.setdefault(chunk.source, []).append(chunk)
 
-    files = sorted(
-        p for p in kb_path.rglob("*")
-        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS and not p.name.startswith(".")
-    )
+    entries = [(p, p.relative_to(kb_path).as_posix()) for p in _list_files(kb_path)]
     chunks: list[Chunk] = []
     seen: set[str] = set()
-    for path in files:
-        rel = path.relative_to(kb_path).as_posix()
+    if team_dir:
+        team_path = Path(team_dir)
+        try:
+            if not team_path.is_dir():
+                raise OSError(f"pasta não encontrada: {team_path}")
+            entries += [(p, TEAM_PREFIX + p.relative_to(team_path).as_posix())
+                        for p in _list_files(team_path)]
+        except OSError as exc:
+            log.warning("Base da equipe inacessível (%s): %s", team_path, exc)
+            report.team_unavailable = True
+            for source, old in by_source.items():  # mantém o que já estava indexado
+                if source.startswith(TEAM_PREFIX):
+                    chunks.extend(old)
+                    seen.add(source)
+    files = [p for p, _ in entries]
+    for path, rel in entries:
         seen.add(rel)
         try:
             fhash = _file_hash(path)
@@ -328,6 +364,7 @@ def ingest(
             report.errors.append(f"{rel}: {exc}")
     report.files_removed = len(set(by_source) - seen)
     report.files_total = len(files) - len(report.errors)
+    report.team_files = sum(1 for _, rel in entries if rel.startswith(TEAM_PREFIX))
     report.chunks_total = len(chunks)
     _save_chunks(chunks)
 

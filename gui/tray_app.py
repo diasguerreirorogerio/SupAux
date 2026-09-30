@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QSettings, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot
@@ -76,10 +76,12 @@ class TrayApp(QObject):
         self.chat.zoom_requested.connect(self.zoom)
         self.chat.save_solution_requested.connect(self.save_solution)
         self._online: bool | None = None  # status refletido no ícone da bandeja
+        self._dnd_until: datetime | None = None  # "Não perturbe": segura os avisos até lá
+        self._dnd_missed = 0
 
         # Reindexação automática: compara uma "assinatura" barata da pasta
         # (caminho, tamanho, data) periodicamente; a reindexação em si roda no worker.
-        self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        self._kb_signature = self._kb_folders_signature()
         self._kb_timer = QTimer(self, interval=KB_POLL_INTERVAL_MS)
         self._kb_timer.timeout.connect(self._check_knowledge_base)
         self._kb_timer.start()
@@ -157,6 +159,7 @@ class TrayApp(QObject):
         menu.addAction(ask_clip_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
+        menu.addMenu(self._build_dnd_menu(menu))
         menu.addSeparator()
         menu.addAction(settings_action)
         menu.addAction(api_key_action)
@@ -165,6 +168,41 @@ class TrayApp(QObject):
         menu.addAction(quit_action)
         self._folders_menu = folders  # referência: submenus sem pai Python são coletados
         return menu
+
+    def _build_dnd_menu(self, parent: QMenu) -> QMenu:
+        self.dnd_menu = QMenu("Não perturbe", parent)
+        now = datetime.now
+        self.dnd_menu.addAction("Por 30 minutos",
+                                lambda: self.set_do_not_disturb(now() + timedelta(minutes=30)))
+        self.dnd_menu.addAction("Por 1 hora",
+                                lambda: self.set_do_not_disturb(now() + timedelta(hours=1)))
+        self.dnd_menu.addAction("Até amanhã às 8h", lambda: self.set_do_not_disturb(
+            (now() + timedelta(days=1)).replace(hour=8, minute=0, second=0, microsecond=0)))
+        self.dnd_menu.addSeparator()
+        self.dnd_off_action = self.dnd_menu.addAction("Desativar",
+                                                      lambda: self.set_do_not_disturb(None))
+        self.dnd_off_action.setEnabled(False)
+        return self.dnd_menu
+
+    def set_do_not_disturb(self, until: datetime | None) -> None:
+        """Liga (até `until`) ou desliga o Não perturbe. Avisos continuam indo para o chat."""
+        self._dnd_until = until
+        if until is None:
+            missed, self._dnd_missed = self._dnd_missed, 0
+            if missed and self.tray.isVisible():
+                self.tray.showMessage(
+                    "SupAux", f"Não perturbe terminou: {missed} aviso(s) esperando no chat.",
+                    QSystemTrayIcon.MessageIcon.Information, 8000)
+        label = f"Não perturbe (até {until:%d/%m %H:%M})" if until else "Não perturbe"
+        self.dnd_menu.setTitle(label)
+        self.dnd_off_action.setEnabled(until is not None)
+        self._update_tooltip()
+
+    def do_not_disturb(self) -> bool:
+        """True enquanto o Não perturbe vale; encerra sozinho quando o prazo passa."""
+        if self._dnd_until is not None and datetime.now() >= self._dnd_until:
+            self.set_do_not_disturb(None)
+        return self._dnd_until is not None
 
     def _apply_hotkey(self) -> None:
         self.hotkey.unregister()
@@ -182,6 +220,8 @@ class TrayApp(QObject):
             tooltip += f"\n{self._status_text}"
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
+        if getattr(self, "_dnd_until", None):
+            tooltip += f"\n🔕 Não perturbe até {self._dnd_until:%H:%M}"
         if getattr(self, "clip_hotkey", None) and self.clip_hotkey.combination:
             tooltip += f"\nTexto copiado: {pretty_hotkey(self.clip_hotkey.combination)}"
         self.tray.setToolTip(tooltip)
@@ -271,10 +311,18 @@ class TrayApp(QObject):
             theme.apply_theme(self.app, self.settings.theme, size)
 
     @pyqtSlot()
+    def _kb_folders_signature(self) -> frozenset:
+        """Assinatura da base local + base da equipe (<pasta da equipe>/base)."""
+        signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        team = self.settings.team_folder.strip()
+        if team:
+            signature |= _folder_signature(Path(team) / "base")
+        return signature
+
     def _check_knowledge_base(self) -> None:
         if not self.settings.auto_reindex:
             return
-        signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        signature = self._kb_folders_signature()
         if signature != self._kb_signature and not self.chat.is_busy:
             self._kb_signature = signature
             self.chat.refresh_knowledge_base()
@@ -330,7 +378,7 @@ class TrayApp(QObject):
                 f"📥 {len(copied)} documento(s) adicionado(s) à base: "
                 + ", ".join(f"`{c}`" for c in copied[:10]), "bot")
             # a reindexação explícita abaixo já cobre a mudança: evita repetir no automático
-            self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+            self._kb_signature = self._kb_folders_signature()
             self.chat.reindex()
 
     @pyqtSlot()
@@ -364,18 +412,21 @@ class TrayApp(QObject):
         self.chat.add_message(
             f"📚 Salvo na base como [{path.name}]({path.resolve().as_uri()}). "
             "Já entra nas próximas buscas.", "bot")
-        self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
+        self._kb_signature = self._kb_folders_signature()
         self.chat.refresh_knowledge_base()  # na fila do worker, sem mensagem extra
 
     @pyqtSlot()
     def check_reminders(self) -> None:
         now = datetime.now()
+        quiet = self.do_not_disturb()
         for reminder in self.reminders.pop_due(now):
             late = now - reminder.due
             suffix = f" (era para {reminder.due:%H:%M})" if late.total_seconds() > 120 else ""
             self.chat.add_message(f"⏰ **Lembrete:** {reminder.text}{suffix}", "bot")
             # lembrete foi pedido explicitamente: avisa mesmo com as notificações desligadas
-            if self.tray.isVisible():
+            if quiet:
+                self._dnd_missed += 1
+            elif self.tray.isVisible():
                 self.tray.showMessage("⏰ Lembrete - SupAux", reminder.text + suffix,
                                       QSystemTrayIcon.MessageIcon.Information, 15000)
             else:
@@ -385,12 +436,15 @@ class TrayApp(QObject):
     def _on_monitor_alert(self, text: str) -> None:
         """Monitor encontrou algo: avisa sempre (foi pedido explicitamente com /monitorar)."""
         first = text.split("\n", 1)[0].replace("*", "").replace("`", "")
-        if self.tray.isVisible():
+        if self.do_not_disturb():
+            self._dnd_missed += 1
+        elif self.tray.isVisible():
             self.tray.showMessage("🔔 Monitor - SupAux", first,
                                   QSystemTrayIcon.MessageIcon.Warning, 15000)
 
     def notify(self, message: str) -> None:
-        if self.settings.show_tray_notifications and self.tray.isVisible():
+        if self.settings.show_tray_notifications and self.tray.isVisible() \
+                and not self.do_not_disturb():
             self.tray.showMessage(
                 "SupAux", message, QSystemTrayIcon.MessageIcon.Information, 4000
             )

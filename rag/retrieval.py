@@ -17,7 +17,9 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Callable
 
-from rag.ingestion import Chunk, IngestionReport, describe_error, ingest, load_chunks, load_embeddings
+from rag.ingestion import (
+    TEAM_PREFIX, Chunk, IngestionReport, describe_error, ingest, load_chunks, load_embeddings,
+)
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +82,11 @@ class BM25:
         return out
 
 
+def display_source(source: str) -> str:
+    """'equipe:manual.pdf' -> '👥 manual.pdf' (documento da base da equipe)."""
+    return "👥 " + source[len(TEAM_PREFIX):] if source.startswith(TEAM_PREFIX) else source
+
+
 @dataclass
 class SearchResult:
     chunk: Chunk
@@ -87,10 +94,11 @@ class SearchResult:
     method: str  # "híbrida", "palavras-chave" ou "semântica"
 
     def citation(self) -> str:
+        name = display_source(self.chunk.source)
         if not self.chunk.page:
-            return self.chunk.source
+            return name
         unit = "aba" if self.chunk.source.lower().endswith(".xlsx") else "p."
-        return f"{self.chunk.source} ({unit} {self.chunk.page})"
+        return f"{name} ({unit} {self.chunk.page})"
 
 
 class KnowledgeBase:
@@ -102,8 +110,10 @@ class KnowledgeBase:
         embed_documents: Callable[[list[str]], list[list[float]]] | None = None,
         embed_query: Callable[[str], list[float]] | None = None,
         embedding_model: str = "",
+        team_dir: str | None = None,
     ) -> None:
         self.kb_dir = kb_dir
+        self.team_dir = team_dir  # base compartilhada da equipe (opcional)
         self._embed_documents = embed_documents
         self._embed_query = embed_query
         self.embedding_model = embedding_model
@@ -117,7 +127,8 @@ class KnowledgeBase:
 
     # ----------------------------- índice -------------------------------- #
     def reindex(self) -> IngestionReport:
-        self.last_report = ingest(self.kb_dir, self._embed_documents, self.embedding_model)
+        self.last_report = ingest(self.kb_dir, self._embed_documents, self.embedding_model,
+                                  self.team_dir)
         self._load()
         return self.last_report
 
