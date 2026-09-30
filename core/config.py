@@ -21,6 +21,7 @@ class AppSettings:
     hotkey: str = "<ctrl>+<shift>+<space>"
     hotkey_enabled: bool = True
     show_tray_notifications: bool = True
+    save_history: bool = True  # salva as conversas em data/conversas/
     # LLM
     llm_provider: str = "openai"
     llm_model: str = "gpt-4.1-mini"

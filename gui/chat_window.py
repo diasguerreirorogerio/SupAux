@@ -9,11 +9,21 @@ from __future__ import annotations
 import html
 import logging
 import threading
+import time
 from datetime import datetime
 
 from PyQt6.QtCore import QObject, QSize, Qt, QThread, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QCloseEvent, QGuiApplication, QKeyEvent, QKeySequence, QShortcut
+from PyQt6.QtGui import (
+    QCloseEvent,
+    QDragEnterEvent,
+    QDropEvent,
+    QGuiApplication,
+    QKeyEvent,
+    QKeySequence,
+    QShortcut,
+)
 from PyQt6.QtWidgets import (
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -67,6 +77,9 @@ class AgentWorker(QObject):
     error = pyqtSignal(str)
     notice = pyqtSignal(str)                  # aviso espontâneo (ex.: modo offline)
     progress = pyqtSignal(str)                # etapa atual (ex.: "Consultando o banco")
+    partial = pyqtSignal(str)                 # texto parcial da resposta (streaming)
+
+    STREAM_MIN_INTERVAL_S = 0.06  # ~16 atualizações/s: fluido sem sobrecarregar o Markdown
     status_changed = pyqtSignal(str, bool)    # (texto, online?)
     confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
 
@@ -83,6 +96,17 @@ class AgentWorker(QObject):
             agent.confirm_email = self._confirm_email
         if hasattr(agent, "on_progress"):
             agent.on_progress = self.progress.emit
+        if hasattr(agent, "on_token"):
+            agent.on_token = self._on_token
+        self._last_partial = 0.0
+
+    def _on_token(self, text: str) -> None:
+        """Chamado a cada token (thread do worker); repassa à GUI com limite de taxa.
+        O texto final chega completo em `response_ready`, então nada se perde."""
+        now = time.monotonic()
+        if now - self._last_partial >= self.STREAM_MIN_INTERVAL_S:
+            self._last_partial = now
+            self.partial.emit(text)
 
     def _confirm_email(self, draft: EmailDraft) -> bool:
         """Chamado pelo agente NA THREAD DO WORKER: bloqueia até o usuário responder."""
@@ -147,6 +171,7 @@ class MessageBubble(QWidget):
         super().__init__(parent)
         self.role = role
         self.raw_text = text  # Markdown original, para "Copiar"
+        self.created_at = datetime.now()
         is_user = role == "user"
 
         self.label = QLabel(text)
@@ -167,7 +192,7 @@ class MessageBubble(QWidget):
         self.label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.label.customContextMenuRequested.connect(self._show_context_menu)
 
-        stamp = QLabel(datetime.now().strftime("%H:%M"))
+        stamp = QLabel(self.created_at.strftime("%H:%M"))
         stamp.setObjectName("Timestamp")
 
         col = QVBoxLayout()
@@ -198,6 +223,10 @@ class MessageBubble(QWidget):
 
     def copy_to_clipboard(self) -> None:
         QGuiApplication.clipboard().setText(self.raw_text)
+
+    def set_text(self, text: str) -> None:
+        self.raw_text = text
+        self.label.setText(text)
 
     def update_max_width(self, viewport_width: int) -> None:
         self.label.setMaximumWidth(max(160, int(viewport_width * self.MAX_WIDTH_RATIO)))
@@ -243,6 +272,7 @@ class ChatWindow(QWidget):
     # Emitido quando a janela vai para a bandeja (o tray mostra um aviso na 1ª vez)
     hidden_to_tray = pyqtSignal()
     settings_requested = pyqtSignal()
+    files_dropped = pyqtSignal(list)  # caminhos soltos na janela -> base de conhecimento
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str)
     _reset_request = pyqtSignal()
@@ -259,6 +289,8 @@ class ChatWindow(QWidget):
         self.resize(self.DEFAULT_SIZE)
 
         self._busy = False
+        self._streaming_bubble: MessageBubble | None = None
+        self.setAcceptDrops(True)
         self._positioned = False
         self._bubbles: list[MessageBubble] = []
 
@@ -298,9 +330,11 @@ class ChatWindow(QWidget):
         h.addLayout(titles, 1)
         clear_btn = QPushButton("⟲", objectName="IconButton", toolTip="Nova conversa (Ctrl+L)")
         clear_btn.clicked.connect(self.clear_conversation)
+        export_btn = QPushButton("⤓", objectName="IconButton", toolTip="Exportar conversa (Ctrl+S)")
+        export_btn.clicked.connect(self.export_conversation)
         settings_btn = QPushButton("⚙", objectName="IconButton", toolTip="Configurações")
         settings_btn.clicked.connect(self.settings_requested)
-        for b in (clear_btn, settings_btn):
+        for b in (clear_btn, export_btn, settings_btn):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet("font-size: 14pt;")
             h.addWidget(b)
@@ -356,6 +390,7 @@ class ChatWindow(QWidget):
         self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
         self._worker.status_changed.connect(self._on_status_changed)
         self._worker.progress.connect(self._on_progress)
+        self._worker.partial.connect(self._on_partial)
         self._worker.confirmation_needed.connect(self._confirm_email)
         self._agent_changed.connect(self._worker.set_agent)
         self._worker.response_ready.connect(self._on_response)
@@ -367,6 +402,7 @@ class ChatWindow(QWidget):
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
 
     # ------------------------------ ações -------------------------------- #
     @pyqtSlot()
@@ -385,12 +421,13 @@ class ChatWindow(QWidget):
         self._agent_changed.emit(agent)
         self.add_message("*Configurações aplicadas. Nova conversa iniciada.*", "bot")
 
-    def add_message(self, text: str, role: str) -> None:
+    def add_message(self, text: str, role: str) -> MessageBubble:
         bubble = MessageBubble(text, role)
         bubble.update_max_width(self.scroll.viewport().width())
         # Insere antes do indicador de "digitando"
         self.messages_layout.insertWidget(self.messages_layout.count() - 1, bubble)
         self._bubbles.append(bubble)
+        return bubble
 
     @pyqtSlot()
     def clear_conversation(self) -> None:
@@ -404,14 +441,66 @@ class ChatWindow(QWidget):
         self.input.setFocus()
 
     @pyqtSlot(str)
+    def _on_partial(self, text: str) -> None:
+        if not self._busy:
+            return  # resposta já finalizada; parcial atrasado é descartado
+        if self._streaming_bubble is None:
+            self.typing_label.hide()
+            self._streaming_bubble = self.add_message(text, "bot")
+        else:
+            self._streaming_bubble.set_text(text)
+
+    @pyqtSlot(str)
     def _on_response(self, text: str) -> None:
+        bubble, self._streaming_bubble = self._streaming_bubble, None
         self._set_busy(False)
-        self.add_message(text, "bot")
+        if bubble is not None:
+            bubble.set_text(text)  # texto final completo substitui o parcial
+        else:
+            self.add_message(text, "bot")
 
     @pyqtSlot(str)
     def _on_error(self, text: str) -> None:
+        bubble, self._streaming_bubble = self._streaming_bubble, None
+        if bubble is not None:
+            self._bubbles.remove(bubble)
+            bubble.deleteLater()
         self._set_busy(False)
         self.add_message(f"⚠ Não foi possível processar a solicitação: {text}", "error")
+
+    # ------------------------- exportar conversa ------------------------- #
+    def conversation_markdown(self) -> str:
+        names = {"user": "Você", "bot": "SupAux", "error": "Erro"}
+        parts = [f"# Conversa SupAux — {datetime.now():%d/%m/%Y %H:%M}\n"]
+        for b in self._bubbles:
+            parts.append(f"### {names.get(b.role, b.role)} — {b.created_at:%H:%M}\n\n{b.raw_text}\n")
+        return "\n".join(parts)
+
+    @pyqtSlot()
+    def export_conversation(self) -> None:
+        default = f"conversa_supaux_{datetime.now():%Y%m%d_%H%M}.md"
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar conversa", default,
+                                              "Markdown (*.md);;Texto (*.txt)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(self.conversation_markdown())
+        except OSError as exc:
+            QMessageBox.warning(self, "Exportar conversa", f"Não foi possível salvar: {exc}")
+            return
+        self.add_message(f"*Conversa exportada para `{path}`.*", "bot")
+
+    # ------------------------ arrastar e soltar ------------------------ #
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802
+        if event.mimeData().hasUrls() and any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802
+        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            event.acceptProposedAction()
+            self.files_dropped.emit(paths)
 
     # --------------------------- estado visual --------------------------- #
     def _set_busy(self, busy: bool) -> None:
@@ -439,6 +528,7 @@ class ChatWindow(QWidget):
         if self._busy:
             self._typing_text = text
             self._animate_typing()
+            self.typing_label.show()  # volta a aparecer se o streaming já tinha começado
 
     @pyqtSlot(str, bool)
     def _on_status_changed(self, text: str, online: bool) -> None:

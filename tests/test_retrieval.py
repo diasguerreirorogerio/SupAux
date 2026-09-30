@@ -1,7 +1,29 @@
 import pytest
 
+from rag.ingestion import import_files
 from rag.retrieval import BM25, KnowledgeBase, tokenize
 from tests.conftest import openai_quota_error
+
+
+def test_import_files_copies_supported_and_never_overwrites(workdir, tmp_path_factory):
+    src = tmp_path_factory.mktemp("origem")
+    (src / "manual.md").write_text("Procedimento de backup.", encoding="utf-8")
+    (src / "foto.png").write_bytes(b"\x89PNG")
+    (src / "sub").mkdir()
+    (src / "sub" / "script.sql").write_text("SELECT 1;", encoding="utf-8")
+
+    copied, skipped = import_files([str(src)], "data/knowledge_base")
+    assert sorted(copied) == ["manual.md", "script.sql"] and skipped == ["foto.png"]
+
+    # mesmo conteúdo: não duplica; conteúdo diferente com o mesmo nome: renomeia
+    assert import_files([str(src / "manual.md")], "data/knowledge_base")[0] == ["manual.md"]
+    other = tmp_path_factory.mktemp("outra") / "manual.md"
+    other.write_text("Outro conteúdo.", encoding="utf-8")
+    assert import_files([str(other)], "data/knowledge_base")[0] == ["manual (1).md"]
+
+    kb = KnowledgeBase("data/knowledge_base")
+    kb.reindex()
+    assert kb.search("backup")[0].chunk.source == "importados/manual.md"
 
 VOCAB = ["login", "senha", "bloqueada", "nota", "fiscal", "sessões", "travadas", "backup"]
 

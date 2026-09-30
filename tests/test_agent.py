@@ -1,20 +1,23 @@
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 import core.agent as agent_mod
 from core.config import AppSettings
 from tests.conftest import openai_quota_error
+from tests.fake_llm import ScriptedChatModel
 
 SETTINGS = AppSettings(smtp_host="smtp.empresa.com", smtp_from="bot@empresa.com",
                        email_allowed_domains="empresa.com")
 
 
-class ScriptedLLM(GenericFakeChatModel):
-    """LLM falso que segue um roteiro de mensagens (inclusive chamadas de tools)."""
+def use_script(monkeypatch, *messages: AIMessage) -> ScriptedChatModel:
+    """Substitui o ChatOpenAI por um modelo roteirizado (com streaming) e liga a 'chave'."""
+    import langchain_openai
 
-    def bind_tools(self, tools, **kwargs):
-        return self
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    model = ScriptedChatModel(script=list(messages))
+    monkeypatch.setattr(langchain_openai, "ChatOpenAI", lambda **kw: model)
+    return model
 
 
 def test_offline_mode_without_key(workdir, no_openai_key):
@@ -55,23 +58,71 @@ def test_progress_is_reported(workdir, no_openai_key):
 
 
 def test_llm_uses_tools_and_keeps_memory(workdir, monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    script = iter([
+    model = use_script(
+        monkeypatch,
         AIMessage("", tool_calls=[{"name": "buscar_base_conhecimento",
                                    "args": {"consulta": "erro 1045"}, "id": "c1"}]),
         AIMessage("A conta está bloqueada (fonte: manual_login.md)."),
         AIMessage("Segunda resposta."),
-    ])
-    import langchain_openai
-    monkeypatch.setattr(langchain_openai, "ChatOpenAI", lambda **kw: ScriptedLLM(messages=script))
-
+    )
     agent = agent_mod.build_agent(SETTINGS)
     steps = []
     agent.on_progress = steps.append
     assert agent.status()[1] is True
     assert "bloqueada" in agent.invoke("não consigo logar")
     assert "Pesquisando na base de conhecimento" in steps
+    # o resultado da tool chegou ao modelo
+    assert any(m.type == "tool" and "manual_login.md" in m.content for m in model.seen[1])
     assert agent.invoke("e agora?") == "Segunda resposta."
+    # memória: a 2ª pergunta leva o histórico da 1ª
+    assert any(m.type == "human" and m.content == "não consigo logar" for m in model.seen[2])
+
+
+def test_streaming_sends_partial_text_and_restarts_after_tool_call(workdir, monkeypatch):
+    use_script(
+        monkeypatch,
+        AIMessage("Vou consultar a base.", tool_calls=[{
+            "name": "buscar_base_conhecimento", "args": {"consulta": "539"}, "id": "c1"}]),
+        AIMessage("A nota foi rejeitada por duplicidade."),
+    )
+    agent = agent_mod.build_agent(SETTINGS)
+    partials = []
+    agent.on_token = partials.append
+    final = agent.invoke("nota 539?")
+    assert final == "A nota foi rejeitada por duplicidade."
+    assert partials[0] == "Vou "                    # começa a aparecer antes de terminar
+    assert "Vou consultar a base." in partials       # preâmbulo do 1º passo...
+    assert partials[-1] == final                     # ...substituído pela resposta final
+    assert "A " in partials                          # o 2º passo recomeça do zero
+
+
+def test_token_usage_is_counted_per_session_and_month(workdir, monkeypatch):
+    usage = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
+    use_script(monkeypatch, AIMessage("ok", usage_metadata=usage),
+               AIMessage("ok 2", usage_metadata=usage))
+    agent = agent_mod.build_agent(SETTINGS)
+    agent.invoke("a")
+    agent.invoke("b")
+    assert (agent.usage.session.input_tokens, agent.usage.session.requests) == (2000, 2)
+    assert agent.usage.month().output_tokens == 100
+    assert "2.000 de entrada" in agent.invoke("/status")
+    # o acumulado do mês sobrevive a um novo agente (arquivo data/usage.json)
+    assert agent_mod.build_agent(SETTINGS).usage.month().requests == 2
+
+
+def test_conversation_history_is_saved_per_conversation(workdir, no_openai_key):
+    agent = agent_mod.build_agent(SETTINGS)
+    agent.invoke("/ajuda")
+    files = list((workdir / "data" / "conversas").glob("*.md"))
+    assert len(files) == 1
+    text = files[0].read_text(encoding="utf-8")
+    assert "### Usuário" in text and "/ajuda" in text and "Comandos disponíveis" in text
+
+
+def test_history_can_be_disabled(workdir, no_openai_key):
+    agent = agent_mod.build_agent(AppSettings(save_history=False))
+    agent.invoke("/ajuda")
+    assert not (workdir / "data" / "conversas").exists()
 
 
 def test_no_credit_falls_back_offline_and_suspends_llm(workdir, monkeypatch):
@@ -81,7 +132,7 @@ def test_no_credit_falls_back_offline_and_suspends_llm(workdir, monkeypatch):
     calls = []
 
     class Broke:
-        def invoke(self, *a, **k):
+        def stream(self, *a, **k):
             calls.append(1)
             raise openai_quota_error()
 
@@ -98,6 +149,28 @@ def test_no_credit_falls_back_offline_and_suspends_llm(workdir, monkeypatch):
     assert len(calls) == 2
 
 
+def test_connection_drop_in_the_middle_of_streaming_falls_back_offline(workdir, monkeypatch):
+    import httpx
+    import openai
+    from langchain_core.messages import AIMessageChunk
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    agent = agent_mod.build_agent(SETTINGS)
+
+    class DropsMidway:
+        def stream(self, *a, **k):
+            yield "messages", (AIMessageChunk(content="Começando a "), {
+                "langgraph_node": "model", "langgraph_step": 1})
+            raise openai.APIConnectionError(request=httpx.Request("POST", "https://x"))
+
+    agent._graph = DropsMidway()
+    partials = []
+    agent.on_token = partials.append
+    reply = agent.invoke("nota fiscal 539")
+    assert partials == ["Começando a "]
+    assert "sem conexão" in reply and "notas_versao.txt" in reply  # resposta offline completa
+
+
 @pytest.mark.parametrize("model, has_temperature", [("gpt-4.1-mini", True), ("gpt-5-mini", False),
                                                     ("o4-mini", False)])
 def test_temperature_only_for_models_that_accept_it(workdir, monkeypatch, model, has_temperature):
@@ -105,6 +178,7 @@ def test_temperature_only_for_models_that_accept_it(workdir, monkeypatch, model,
     captured = {}
     import langchain_openai
     monkeypatch.setattr(langchain_openai, "ChatOpenAI",
-                        lambda **kw: captured.update(kw) or ScriptedLLM(messages=iter([])))
+                        lambda **kw: captured.update(kw) or ScriptedChatModel(script=[]))
     agent_mod.build_agent(AppSettings(llm_model=model))
     assert ("temperature" in captured) is has_temperature
+    assert captured["stream_usage"] is True  # necessário para contar tokens no streaming
