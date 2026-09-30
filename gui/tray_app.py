@@ -33,6 +33,7 @@ class TrayApp(QObject):
         self.chat.hidden_to_tray.connect(self._on_hidden_to_tray)
         self.chat.settings_requested.connect(self.open_settings)
         self.chat.files_dropped.connect(self.import_documents)
+        self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
 
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
@@ -125,6 +126,12 @@ class TrayApp(QObject):
         finally:
             self._settings_dialog.deleteLater()
             self._settings_dialog = None
+
+    @pyqtSlot(str)
+    def _on_response_while_hidden(self, text: str) -> None:
+        """Resposta longa terminou com o chat na bandeja: avisa (clicar abre o chat)."""
+        preview = " ".join(text.replace("*", "").replace("#", "").split())
+        self.notify("Resposta pronta: " + (preview[:120] + "…" if len(preview) > 120 else preview))
 
     @pyqtSlot(list)
     def import_documents(self, paths: list) -> None:

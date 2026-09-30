@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
 
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
+from core.feedback import record_feedback
 from tools.email_tools import EmailDraft
 from gui import theme
 
@@ -169,7 +170,9 @@ class AgentWorker(QObject):
 # Widgets auxiliares
 # --------------------------------------------------------------------------- #
 class MessageBubble(QWidget):
-    """Uma mensagem (usuário, bot ou erro) com horário."""
+    """Uma mensagem (usuário, bot ou erro) com horário e, nas respostas, 👍/👎."""
+
+    rated = pyqtSignal(bool)  # True = 👍
 
     MAX_WIDTH_RATIO = 0.78
 
@@ -201,14 +204,22 @@ class MessageBubble(QWidget):
         stamp = QLabel(self.created_at.strftime("%H:%M"))
         stamp.setObjectName("Timestamp")
 
+        self._meta = QHBoxLayout()  # horário (+ botões de avaliação nas respostas)
+        self._meta.setContentsMargins(0, 0, 0, 0)
+        self._meta.setSpacing(2)
+        if is_user:
+            self._meta.addStretch(1)
+        self._meta.addWidget(stamp)
+        if not is_user:
+            self._meta.addStretch(1)
+        self.question: str | None = None
+        self._rate_buttons: list[QPushButton] = []
+
         col = QVBoxLayout()
         col.setSpacing(2)
         col.setContentsMargins(0, 0, 0, 0)
         col.addWidget(self.label)
-        col.addWidget(
-            stamp,
-            alignment=Qt.AlignmentFlag.AlignRight if is_user else Qt.AlignmentFlag.AlignLeft,
-        )
+        col.addLayout(self._meta)
 
         row = QHBoxLayout(self)
         row.setContentsMargins(12, 4, 12, 4)
@@ -233,6 +244,27 @@ class MessageBubble(QWidget):
     def set_text(self, text: str) -> None:
         self.raw_text = text
         self.label.setText(text)
+
+    def enable_feedback(self, question: str) -> None:
+        """Mostra 👍/👎 abaixo da resposta; `question` é a pergunta que a originou."""
+        if self._rate_buttons:
+            return
+        self.question = question
+        for emoji, positive, tip in (("👍", True, "Resposta útil"),
+                                     ("👎", False, "Resposta não ajudou")):
+            btn = QPushButton(emoji, objectName="RateButton", toolTip=tip)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, p=positive: self._rate(p))
+            self._meta.insertWidget(self._meta.count() - 1, btn)
+            self._rate_buttons.append(btn)
+
+    def _rate(self, positive: bool) -> None:
+        for btn in self._rate_buttons:
+            chosen = (btn.text() == "👍") is positive
+            btn.setEnabled(False)
+            btn.setProperty("chosen", chosen)
+            btn.setVisible(chosen)  # deixa só a escolha, como confirmação
+        self.rated.emit(positive)
 
     def update_max_width(self, viewport_width: int) -> None:
         self.label.setMaximumWidth(max(160, int(viewport_width * self.MAX_WIDTH_RATIO)))
@@ -310,6 +342,7 @@ class ChatWindow(QWidget):
     hidden_to_tray = pyqtSignal()
     settings_requested = pyqtSignal()
     files_dropped = pyqtSignal(list)  # caminhos soltos na janela -> base de conhecimento
+    response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str)
     _reset_request = pyqtSignal()
@@ -327,6 +360,7 @@ class ChatWindow(QWidget):
 
         self._busy = False
         self._stop_requested = False
+        self._last_question: str | None = None
         self._streaming_bubble: MessageBubble | None = None
         self.setAcceptDrops(True)
         self._positioned = False
@@ -449,6 +483,7 @@ class ChatWindow(QWidget):
         if not text or self._busy:
             return
         self.input.remember(text)
+        self._last_question = text
         self.input.clear()
         self.add_message(text, "user")
         self._set_busy(True)
@@ -496,7 +531,16 @@ class ChatWindow(QWidget):
         if bubble is not None:
             bubble.set_text(text)  # texto final completo substitui o parcial
         else:
-            self.add_message(text, "bot")
+            bubble = self.add_message(text, "bot")
+        question = self._last_question
+        if question and not question.startswith("/"):  # avalia respostas, não comandos
+            bubble.enable_feedback(question)
+            bubble.rated.connect(lambda positive, b=bubble: self._on_rated(b, positive))
+        if not self.isVisible() or self.isMinimized():
+            self.response_ready_hidden.emit(text)
+
+    def _on_rated(self, bubble: MessageBubble, positive: bool) -> None:
+        record_feedback(bubble.question or "", bubble.raw_text, positive)
 
     @pyqtSlot(str)
     def _on_error(self, text: str) -> None:

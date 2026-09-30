@@ -33,8 +33,26 @@ def fake_embed(text):
     return [float(text.count(w)) + 0.01 for w in VOCAB]
 
 
-def test_tokenize_removes_accents_and_stopwords():
-    assert tokenize("Sessões TRAVADAS de usuário") == ["sessoes", "travadas", "usuario"]
+def test_tokenize_removes_accents_stopwords_and_plurals():
+    assert tokenize("Sessões TRAVADAS de usuário") == ["sessao", "travada", "usuario"]
+
+
+@pytest.mark.parametrize("plural, singular", [
+    ("licenças", "licença"), ("sessões", "sessão"), ("papéis", "papel"), ("fiscais", "fiscal"),
+    ("mensagens", "mensagem"), ("valores", "valor"), ("erros", "erro"),
+])
+def test_plural_and_singular_match(plural, singular):
+    assert tokenize(plural) == tokenize(singular)
+
+
+def test_technical_identifiers_are_not_changed():
+    assert tokenize("bloqueado_ate status erro1045 lapis") == [
+        "bloqueado_ate", "status", "erro1045", "lapis"]
+
+
+def test_offline_search_finds_singular_when_asked_in_plural(workdir):
+    kb = KnowledgeBase("data/knowledge_base")
+    assert kb.search("notas fiscais rejeitadas")[0].chunk.source == "notas_versao.txt"
 
 
 def test_bm25_ranks_matching_document_first():

@@ -14,6 +14,9 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 
 
+DEFAULT_USAGE = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+
+
 class ScriptedChatModel(BaseChatModel):
     script: list[AIMessage]
     calls: int = 0
@@ -33,7 +36,10 @@ class ScriptedChatModel(BaseChatModel):
         return msg
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs: Any) -> ChatResult:
-        return ChatResult(generations=[ChatGeneration(message=self._next(messages))])
+        msg = self._next(messages)
+        if not msg.usage_metadata:  # como no streaming: a OpenAI sempre informa o uso
+            msg = msg.model_copy(update={"usage_metadata": DEFAULT_USAGE})
+        return ChatResult(generations=[ChatGeneration(message=msg)])
 
     def _stream(self, messages, stop=None, run_manager=None,
                 **kwargs: Any) -> Iterator[ChatGenerationChunk]:
@@ -51,6 +57,5 @@ class ScriptedChatModel(BaseChatModel):
                  "id": tc["id"], "index": i}
                 for i, tc in enumerate(msg.tool_calls)
             ],
-            usage_metadata=msg.usage_metadata or {"input_tokens": 100, "output_tokens": 20,
-                                                  "total_tokens": 120},
+            usage_metadata=msg.usage_metadata or DEFAULT_USAGE,
         ))

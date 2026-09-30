@@ -157,6 +157,43 @@ def test_export_conversation_markdown(app, chat):
     assert "### SupAux" in md and "eco: pergunta exportada" in md
 
 
+def test_answers_can_be_rated_but_commands_cannot(app, chat, tmp_path, monkeypatch):
+    from core import feedback
+
+    monkeypatch.chdir(tmp_path)  # data/feedback.jsonl isolado
+    chat.input.setPlainText("/status")
+    chat.send_message()
+    assert wait_until(app, lambda: not chat._busy)
+    assert chat._bubbles[-1]._rate_buttons == []  # comando: sem avaliação
+
+    chat.input.setPlainText("como emitir nota?")
+    chat.send_message()
+    assert wait_until(app, lambda: not chat._busy)
+    answer = chat._bubbles[-1]
+    assert [b.text() for b in answer._rate_buttons] == ["👍", "👎"]
+    answer._rate_buttons[1].click()
+    assert not any(b.isEnabled() for b in answer._rate_buttons)
+    saved = feedback.load_feedback()
+    assert saved[-1]["avaliacao"] == "negativa"
+    assert saved[-1]["pergunta"] == "como emitir nota?"
+    assert saved[-1]["resposta"] == "eco: como emitir nota?"
+
+
+def test_notifies_when_answer_arrives_with_window_hidden(app, chat):
+    notified = []
+    chat.response_ready_hidden.connect(notified.append)
+    chat.show_and_raise()
+    chat.input.setPlainText("visível")
+    chat.send_message()
+    assert wait_until(app, lambda: not chat._busy)
+    assert notified == []
+    chat.input.setPlainText("stream:resposta longa demorada aqui")
+    chat.send_message()
+    chat.hide_to_tray()  # usuário escondeu a janela enquanto a IA respondia
+    assert wait_until(app, lambda: not chat._busy)
+    assert notified == ["resposta longa demorada aqui."]
+
+
 def test_settings_dialog_round_trip(app):
     from core.config import AppSettings
     from gui.settings_dialog import SettingsDialog
