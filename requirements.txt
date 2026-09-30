@@ -1,17 +1,19 @@
+# Mantenha este arquivo somente em ASCII (sem acentos): no Windows o pip le
+# requirements com a codificacao regional (cp1252) e falha com UTF-8.
 # ============================================================
-# SupAux - Agente de Suporte Técnico (Desktop / System Tray)
+# SupAux - Agente de Suporte Tecnico (Desktop / System Tray)
 # ============================================================
 
-# --- Interface gráfica & System Tray -------------------------
+# --- Interface grafica & System Tray -------------------------
 PyQt6>=6.6
 pynput>=1.7            # Atalho global de teclado (opcional, com fallback)
 
-# --- Configuração --------------------------------------------
+# --- Configuracao --------------------------------------------
 python-dotenv>=1.0
 pydantic>=2.6
 pydantic-settings>=2.2
 
-# --- Orquestração de IA -------------------------------------
+# --- Orquestracao de IA -------------------------------------
 langchain>=1.0
 langchain-core>=1.0
 langchain-community>=0.4
@@ -20,7 +22,7 @@ langgraph>=1.0
 langchain-openai>=1.0      # LLM (chat) + embeddings da OpenAI
 
 # --- RAG: base de conhecimento local -------------------------
-# Índice próprio: BM25 (offline) + vetores OpenAI em numpy (quando há crédito)
+# Indice proprio: BM25 (offline) + vetores OpenAI em numpy (quando ha credito)
 numpy>=1.26
 pypdf>=4.0                 # Leitura de manuais em PDF
 python-docx>=1.1           # Leitura de .docx
@@ -29,5 +31,5 @@ python-docx>=1.1           # Leitura de .docx
 psycopg[binary]>=3.1
 sqlglot>=25.0              # Parser SQL para validar consultas read-only
 
-# --- Build do executável (opcional) --------------------------
+# --- Build do executavel (opcional) --------------------------
 # pyinstaller>=6.0
