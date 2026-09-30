@@ -111,9 +111,11 @@ class KnowledgeBase:
         embed_query: Callable[[str], list[float]] | None = None,
         embedding_model: str = "",
         team_dir: str | None = None,
+        glossary=None,
     ) -> None:
         self.kb_dir = kb_dir
         self.team_dir = team_dir  # base compartilhada da equipe (opcional)
+        self.glossary = glossary  # rag.glossary.Glossary: sinônimos na busca por palavras
         self._embed_documents = embed_documents
         self._embed_query = embed_query
         self.embedding_model = embedding_model
@@ -163,7 +165,10 @@ class KnowledgeBase:
             return []
         pool = max(20, k * 5)
 
-        lexical = self._bm25.scores(tokenize(query)) if self._bm25 else []
+        tokens = tokenize(query)
+        if self.glossary is not None:
+            tokens = self.glossary.expand(tokens)
+        lexical = self._bm25.scores(tokens) if self._bm25 else []
         lex_rank = [i for i in sorted(range(len(lexical)), key=lexical.__getitem__, reverse=True)
                     if lexical[i] > 0][:pool]
 

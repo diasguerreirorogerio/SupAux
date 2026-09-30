@@ -31,6 +31,7 @@ from core.privacy import mask_sensitive
 from core import templates
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
+from rag import glossary
 from rag.ingestion import describe_error, resolve_source
 from rag.retrieval import KnowledgeBase, SearchResult, display_source, format_results, tokenize
 from tools import database_tools as db
@@ -114,6 +115,9 @@ HELP_TEXT = """\
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
+| `/frequentes` | Perguntas que mais se repetem (30 dias): candidatas a documento na base |
+| `/glossario` | Mostra os sinônimos usados na busca (ex.: NF = nota fiscal) |
+| `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/relatorio [mês]` | Relatório do mês: atendimentos, avaliações, consultas e uso da IA |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
@@ -189,8 +193,14 @@ class HybridAgent:
             self._llm_problem = "sem chave OpenAI (.env)"
 
         team_kb = self._team_dir("base")
+        glossary_files = [glossary.GLOSSARY_FILE]
+        if self._team_dir("glossario.txt"):
+            glossary_files.append(self._team_dir("glossario.txt"))
+        glossary.ensure_example()
+        self.glossary = glossary.Glossary(glossary_files)
         self.kb = KnowledgeBase(settings.knowledge_base_dir, embed_docs, embed_query,
-                                settings.embedding_model, str(team_kb) if team_kb else None)
+                                settings.embedding_model, str(team_kb) if team_kb else None,
+                                self.glossary)
 
     # ------------------------------ estado ------------------------------- #
     @property
@@ -395,6 +405,12 @@ class HybridAgent:
                                keep=self._keep(name))
         if cmd == "/exportar":
             return self._export(arg)
+        if cmd == "/glossario":
+            return glossary.catalog(self.glossary)
+        if cmd == "/sinonimo":
+            return glossary.add_group(arg)
+        if cmd == "/frequentes":
+            return report.frequent_questions(HISTORY_DIR, datetime.now())
         if cmd == "/hoje":
             return report.today_report(datetime.now(), HISTORY_DIR,
                                        reminders=self.reminders, monitors=self.monitors)

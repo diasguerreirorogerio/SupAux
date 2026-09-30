@@ -424,6 +424,7 @@ class ChatWindow(QWidget):
     save_solution_requested = pyqtSignal(str, str)  # (pergunta, resposta) -> base
     alert_raised = pyqtSignal(str)  # aviso de monitor -> notificação na bandeja
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
+    on_top_changed = pyqtSignal(bool)  # 📌 fixar no topo (a bandeja grava a preferência)
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
     _reset_request = pyqtSignal()
@@ -489,7 +490,10 @@ class ChatWindow(QWidget):
         export_btn.clicked.connect(self.export_conversation)
         settings_btn = QPushButton("⚙", objectName="IconButton", toolTip="Configurações")
         settings_btn.clicked.connect(self.settings_requested)
-        for b in (clear_btn, export_btn, settings_btn):
+        self.pin_btn = QPushButton("📌", objectName="IconButton", checkable=True,
+                                   toolTip="Manter a janela sempre por cima das outras")
+        self.pin_btn.toggled.connect(self._on_pin_toggled)
+        for b in (self.pin_btn, clear_btn, export_btn, settings_btn):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet("font-size: 14pt;")
             h.addWidget(b)
@@ -873,6 +877,25 @@ class ChatWindow(QWidget):
         self.raise_()
         self.activateWindow()
         self.input.setFocus()
+
+    def set_on_top(self, on: bool) -> None:
+        """Liga/desliga 'sempre no topo' sem esconder a janela se ela estiver aberta."""
+        if self.pin_btn.isChecked() != on:
+            self.pin_btn.blockSignals(True)
+            self.pin_btn.setChecked(on)
+            self.pin_btn.blockSignals(False)
+        if bool(self.windowFlags() & Qt.WindowType.WindowStaysOnTopHint) == on:
+            return
+        visible = self.isVisible()
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on)  # esconde a janela
+        if visible:
+            self.show()
+
+    def _on_pin_toggled(self, on: bool) -> None:
+        self.pin_btn.setToolTip("Desafixar (voltar ao normal)" if on
+                                else "Manter a janela sempre por cima das outras")
+        self.set_on_top(on)
+        self.on_top_changed.emit(on)
 
     def ask_about(self, text: str) -> None:
         """Abre o chat com `text` citado no campo, pronto para completar a pergunta."""
