@@ -57,6 +57,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Glossário de sinônimos na busca (NF = nota fiscal), local e da equipe
 - [x] `/frequentes`: perguntas que mais se repetem, candidatas a documento na base
 - [x] 📌 Fixar o chat sempre por cima das outras janelas
+- [x] Análise de arquivos de log (arrastar `.log`, menu da bandeja ou `/log`)
+- [x] Roteiros de diagnóstico da equipe (`/roteiros`, `/roteiro`), também seguidos pela IA
+- [x] Ctrl+F: localizar texto na conversa
 
 ## Online × offline
 
@@ -93,6 +96,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
+| `/log <arquivo>` | Analisa um arquivo de log (ou arraste o .log para o chat) |
+| `/roteiros` | Lista os roteiros de diagnóstico da equipe |
+| `/roteiro <nome>` | Mostra o passo a passo de um roteiro |
 | `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
 | `/frequentes` | Perguntas que mais se repetem nos últimos 30 dias |
 | `/glossario` | Sinônimos usados na busca (ex.: NF = nota fiscal) |
@@ -208,6 +214,27 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Analisar um arquivo de log
+
+Arraste o arquivo `.log` para a janela do chat, use o menu da bandeja →
+**Analisar arquivo de log…** ou digite `/log C:\caminho\app.log`. O SupAux lê só
+o final do arquivo (até 256 KB, então logs enormes não são problema), separa as
+linhas de erro, agrupa as repetidas (ignorando datas, horas e números que variam,
+mas mantendo códigos como `ORA-12541` ou `erro 1045`) e mostra uma tabela com
+quantas vezes cada erro apareceu. Com a IA online, esse resumo (e não o arquivo
+inteiro, sempre com os dados pessoais mascarados) vai para diagnóstico, que
+consulta a base de conhecimento. Sem IA, os códigos de erro são procurados na
+base.
+
+## Roteiros de diagnóstico
+
+Cada `.md` em `data/roteiros/` é um passo a passo da equipe (primeira linha
+`# Título`, depois os passos), por exemplo `lentidao_sistema` e
+`usuario_nao_entra`, que já vêm prontos e usam as consultas salvas. `/roteiros`
+lista, `/roteiro lentidao_sistema` mostra. A IA também consulta os roteiros e
+segue o passo a passo quando o problema combina. Roteiros em
+`<pasta da equipe>/roteiros` aparecem para todos (👥).
 
 ## Glossário e perguntas frequentes
 
@@ -390,7 +417,10 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original) ou *Copiar seleção*.
 - **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
 - **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
-  copiados para `data/knowledge_base/importados/` e a base é reindexada.
+  copiados para `data/knowledge_base/importados/` e a base é reindexada. Arquivos
+  `.log` são **analisados** em vez de importados (veja "Analisar um arquivo de log").
+- **Ctrl+F** localiza um texto na conversa (sem diferenciar acentos): Enter vai
+  para a próxima ocorrência, Shift+Enter para a anterior, Esc fecha.
 - **⤓ / Ctrl+S** exporta a conversa atual em Markdown.
 
 - **👍/👎** abaixo de cada resposta registra a avaliação em `data/feedback.jsonl`.
@@ -433,6 +463,8 @@ core/report.py          Relatório do mês (/relatorio)
 core/notes.py           Notas por cliente (/nota, /cliente)
 core/backup.py          Backup dos dados em .zip (sem o .env)
 rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
+core/logs.py            Análise de arquivos de log (/log)
+data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

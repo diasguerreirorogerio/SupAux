@@ -144,6 +144,7 @@ class TrayApp(QObject):
                           lambda: _open_folder(Path(self.settings.knowledge_base_dir)))
         folders.addAction("Consultas salvas", lambda: _open_folder(Path("data/consultas")))
         folders.addAction("Modelos de resposta", lambda: _open_folder(Path("data/modelos")))
+        folders.addAction("Roteiros de diagnóstico", lambda: _open_folder(Path("data/roteiros")))
         folders.addAction("Exportações (planilhas)", lambda: _open_folder(EXPORT_DIR))
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
@@ -152,6 +153,9 @@ class TrayApp(QObject):
         folders.aboutToShow.connect(
             lambda: self.team_folder_action.setVisible(bool(self.settings.team_folder.strip())))
         self.team_folder_action.setVisible(bool(self.settings.team_folder.strip()))
+
+        log_action = QAction("Analisar arquivo de log…", menu)
+        log_action.triggered.connect(self.pick_log_file)
 
         backup_action = QAction("Fazer backup dos dados…", menu)
         backup_action.triggered.connect(self.make_backup)
@@ -164,6 +168,7 @@ class TrayApp(QObject):
 
         menu.addAction(self.open_action)
         menu.addAction(ask_clip_action)
+        menu.addAction(log_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
         menu.addMenu(self._build_dnd_menu(menu))
@@ -429,6 +434,14 @@ class TrayApp(QObject):
             "Já entra nas próximas buscas.", "bot")
         self._kb_signature = self._kb_folders_signature()
         self.chat.refresh_knowledge_base()  # na fila do worker, sem mensagem extra
+
+    @pyqtSlot()
+    def pick_log_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self.chat if self.chat.isVisible() else None, "Analisar arquivo de log", "",
+            "Logs (*.log *.txt *.out *.err);;Todos os arquivos (*)")
+        if path:
+            self.chat.analyze_log(path)
 
     @pyqtSlot()
     def make_backup(self) -> None:
