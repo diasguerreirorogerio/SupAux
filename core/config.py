@@ -13,7 +13,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.8.0"
+APP_VERSION = "0.9.0"
 
 
 @dataclass
