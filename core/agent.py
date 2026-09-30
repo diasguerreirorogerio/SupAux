@@ -75,6 +75,7 @@ SHORT_COOLDOWN_S = 60       # rede, limite de taxa, instabilidade
 OFFLINE_SNIPPET_CHARS = 700
 
 ConfirmEmailFn = Callable[[mail.EmailDraft], bool]
+ProgressFn = Callable[[str], None]
 
 
 class SupportAgent(Protocol):
@@ -91,6 +92,7 @@ class HybridAgent:
         self.db_cfg = db.DbConfig.from_settings(settings)
         self.smtp_cfg = mail.SmtpConfig.from_settings(settings)
         self.confirm_email: ConfirmEmailFn | None = None  # definido pela GUI
+        self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
 
         self._graph = None
@@ -148,6 +150,7 @@ class HybridAgent:
         if text.startswith("/"):
             reply = self._handle_command(text)
         elif self.llm_available:
+            self._progress("Pensando")
             reply = self._invoke_llm(text)
         else:
             reply = self._offline_answer(text)
@@ -196,6 +199,12 @@ class HybridAgent:
                 return "Uso: `/buscar <texto>`"
             results = self.kb.search(arg, k=5)
             return _format_for_user(results, arg) if results else "Nenhum trecho encontrado."
+        if cmd in ("/sql", "/tabelas", "/tabela"):
+            self._progress("Consultando o banco de dados")
+        elif cmd in ("/email", "/enviar-log"):
+            self._progress("Preparando e-mail")
+        elif cmd == "/reindexar":
+            self._progress("Reindexando a base de conhecimento")
         if cmd == "/sql":
             return db.safe_run(db.run_readonly_query, arg, self.db_cfg) if arg else "Uso: `/sql SELECT ...`"
         if cmd == "/tabelas":
@@ -247,6 +256,13 @@ class HybridAgent:
         ]
         return "\n".join(lines)
 
+    def _progress(self, text: str) -> None:
+        if self.on_progress is not None:
+            try:
+                self.on_progress(text)
+            except Exception:  # noqa: BLE001 - feedback visual nunca pode quebrar a resposta
+                log.debug("Falha ao reportar progresso", exc_info=True)
+
     def transcript_text(self) -> str:
         return "\n\n".join(f"[{t}] {who}:\n{msg}" for t, who, msg in self.transcript)
 
@@ -278,22 +294,26 @@ class HybridAgent:
         def buscar_base_conhecimento(consulta: str) -> str:
             """Busca trechos relevantes em manuais, notas de versão e scripts SQL internos.
             Use termos técnicos específicos (códigos de erro, nomes de telas, tabelas)."""
+            agent._progress("Pesquisando na base de conhecimento")
             return format_results(agent.kb.search(consulta, k=5))
 
         @tool
-        def listar_tabelas(schema: str = "") -> str:
-            """Lista as tabelas e views do PostgreSQL (opcionalmente de um schema)."""
-            return db.safe_run(db.list_tables, agent.db_cfg, schema or None)
+        def listar_tabelas(esquema: str = "") -> str:
+            """Lista as tabelas e views do PostgreSQL (opcionalmente de um schema, ex.: 'public')."""
+            agent._progress("Listando tabelas do banco")
+            return db.safe_run(db.list_tables, agent.db_cfg, esquema or None)
 
         @tool
         def descrever_tabela(tabela: str) -> str:
             """Mostra colunas, tipos e nulabilidade de uma tabela ('schema.tabela' ou 'tabela')."""
+            agent._progress(f"Lendo a estrutura de {tabela}")
             return db.safe_run(db.describe_table, agent.db_cfg, tabela)
 
         @tool
         def consultar_banco(sql: str) -> str:
             """Executa UMA consulta SELECT somente leitura no PostgreSQL de diagnóstico.
             Qualquer instrução de escrita é bloqueada. Use filtros e LIMIT."""
+            agent._progress("Consultando o banco de dados")
             return db.safe_run(db.run_readonly_query, sql, agent.db_cfg)
 
         @tool
@@ -302,6 +322,7 @@ class HybridAgent:
             """Envia um e-mail técnico. `destinatarios` separados por vírgula.
             Se `anexar_historico` for true, anexa o log deste atendimento.
             O usuário precisa confirmar o envio em uma janela."""
+            agent._progress("Preparando e-mail")
             if anexar_historico:
                 return agent._send_log(destinatarios, assunto, corpo)
             draft = mail.EmailDraft(mail.parse_recipients(destinatarios), assunto, corpo)

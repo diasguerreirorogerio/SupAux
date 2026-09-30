@@ -1,6 +1,7 @@
 """Diálogo de configurações (preferências não sensíveis)."""
 from __future__ import annotations
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -8,16 +9,20 @@ from PyQt6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from core import autostart, diagnostics
 from core.config import AppSettings
 from gui import theme
+from gui.background import run_in_background
 
 
 def _hint(text: str) -> QLabel:
@@ -69,6 +74,10 @@ class SettingsDialog(QDialog):
         form.addRow("Atalho:", self.hotkey)
         form.addRow(_hint("Formato: <ctrl>+<shift>+<space>, <ctrl>+<alt>+s, <cmd>+j …"))
         form.addRow(self.notifications)
+        self.autostart = QCheckBox("Iniciar o SupAux junto com o sistema",
+                                   checked=autostart.is_enabled())
+        self.autostart.setEnabled(autostart.is_supported())
+        form.addRow(self.autostart)
         return w
 
     def _llm_tab(self) -> QWidget:
@@ -90,6 +99,7 @@ class SettingsDialog(QDialog):
         form.addRow("Pasta da base de conhecimento:", self.kb_dir)
         form.addRow("Modelo de embeddings:", self.embedding_model)
         form.addRow(_hint("A chave da OpenAI (OPENAI_API_KEY) é lida do arquivo .env."))
+        form.addRow(self._check_row(diagnostics.check_openai, "Testar OpenAI"))
         return w
 
     def _db_tab(self) -> QWidget:
@@ -111,6 +121,7 @@ class SettingsDialog(QDialog):
         form.addRow("Máx. de linhas:", self.pg_max_rows)
         form.addRow(_hint("Apenas SELECT é permitido. Use um usuário com GRANT SELECT somente. "
                           "Senha no .env (PG_PASSWORD); PG_DSN no .env substitui estes campos."))
+        form.addRow(self._check_row(diagnostics.check_postgres, "Testar conexão"))
         return w
 
     def _email_tab(self) -> QWidget:
@@ -132,6 +143,42 @@ class SettingsDialog(QDialog):
         form.addRow("Domínios permitidos:", self.email_domains)
         form.addRow(_hint("Ex.: empresa.com, cliente.com.br. Todo envio pede confirmação. "
                           "Usuário e senha SMTP ficam no .env (SMTP_USER / SMTP_PASSWORD)."))
+        form.addRow(self._check_row(diagnostics.check_smtp, "Testar SMTP"))
+        return w
+
+    # ------------------------- testes de conexão ------------------------- #
+    def _check_row(self, check, label: str) -> QWidget:
+        """Botão que testa a conexão com os valores ATUAIS do formulário (sem salvar)."""
+        w = QWidget()
+        row = QVBoxLayout(w)
+        row.setContentsMargins(0, 6, 0, 0)
+        row.setSpacing(6)
+        top = QHBoxLayout()
+        button = QPushButton(label)
+        top.addWidget(button)
+        top.addStretch(1)
+        result = QLabel(objectName="HintLabel")
+        result.setWordWrap(True)
+        result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        row.addLayout(top)
+        row.addWidget(result)
+
+        def done(outcome) -> None:
+            ok, msg = outcome if isinstance(outcome, tuple) else (False, f"Erro: {outcome}")
+            button.setEnabled(True)
+            color = theme.ERROR if not ok else theme.WARNING if "⚠" in msg else theme.SUCCESS
+            result.setStyleSheet(f"color: {color};")
+            result.setText(("✔ " if ok else "✖ ") + msg)
+            self.adjustSize()  # cresce para caber a mensagem
+
+        def start() -> None:
+            settings = self.result_settings()
+            button.setEnabled(False)
+            result.setStyleSheet("")
+            result.setText("Testando…")
+            run_in_background(lambda: check(settings), done, owner=w)
+
+        button.clicked.connect(start)
         return w
 
     # ----------------------------- resultado ----------------------------- #

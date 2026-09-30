@@ -29,7 +29,9 @@ from gui.tray_app import TrayApp
 
 SINGLE_INSTANCE_KEY = "SupAux-single-instance"
 DETACHED_ENV = "SUPAUX_DETACHED"
-PROJECT_ROOT = Path(__file__).resolve().parent
+# No executável (PyInstaller), dados e .env ficam ao lado do SupAux.exe
+PROJECT_ROOT = (Path(sys.executable).parent if getattr(sys, "frozen", False)
+                else Path(__file__).resolve().parent)
 
 
 # --------------------------------------------------------------------------- #
@@ -166,7 +168,7 @@ def main() -> int:
 
     log.info("Iniciando SupAux (log: %s)", log_file)
     tray = TrayApp(app, build_agent())  # sem chave OpenAI: backend de teste
-    _server = start_instance_server(tray)  # noqa: F841 - mantém o servidor vivo
+    tray.instance_server = start_instance_server(tray)  # referência mantém o servidor vivo
     tray.start()
     if opts.show:
         tray.chat.show_and_raise()

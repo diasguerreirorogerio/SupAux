@@ -7,6 +7,7 @@ from PyQt6.QtCore import QObject, pyqtSlot
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 
+from core import autostart
 from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, AppSettings
 from gui import theme
@@ -112,6 +113,10 @@ class TrayApp(QObject):
                 old, self.settings = self.settings, self._settings_dialog.result_settings()
                 self.settings.save()
                 self._apply_hotkey()
+                wanted = self._settings_dialog.autostart.isChecked()
+                if autostart.is_supported() and wanted != autostart.is_enabled():
+                    if not autostart.set_enabled(wanted):
+                        self.notify("Não foi possível alterar o início automático (veja o log).")
                 if _agent_fields(old) != _agent_fields(self.settings):
                     self.chat.set_agent(build_agent(self.settings))
                 log.info("Configurações salvas.")

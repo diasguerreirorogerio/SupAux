@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -65,6 +66,7 @@ class AgentWorker(QObject):
     response_ready = pyqtSignal(str)
     error = pyqtSignal(str)
     notice = pyqtSignal(str)                  # aviso espontâneo (ex.: modo offline)
+    progress = pyqtSignal(str)                # etapa atual (ex.: "Consultando o banco")
     status_changed = pyqtSignal(str, bool)    # (texto, online?)
     confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
 
@@ -79,6 +81,8 @@ class AgentWorker(QObject):
         self._agent = agent
         if hasattr(agent, "confirm_email"):
             agent.confirm_email = self._confirm_email
+        if hasattr(agent, "on_progress"):
+            agent.on_progress = self.progress.emit
 
     def _confirm_email(self, draft: EmailDraft) -> bool:
         """Chamado pelo agente NA THREAD DO WORKER: bloqueia até o usuário responder."""
@@ -142,6 +146,7 @@ class MessageBubble(QWidget):
     def __init__(self, text: str, role: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.role = role
+        self.raw_text = text  # Markdown original, para "Copiar"
         is_user = role == "user"
 
         self.label = QLabel(text)
@@ -159,6 +164,8 @@ class MessageBubble(QWidget):
             Qt.TextFormat.PlainText if is_user else Qt.TextFormat.MarkdownText
         )
         self.label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+        self.label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.label.customContextMenuRequested.connect(self._show_context_menu)
 
         stamp = QLabel(datetime.now().strftime("%H:%M"))
         stamp.setObjectName("Timestamp")
@@ -180,6 +187,17 @@ class MessageBubble(QWidget):
         else:
             row.addLayout(col)
             row.addStretch(1)
+
+    def _show_context_menu(self, pos) -> None:
+        menu = QMenu(self)
+        if self.label.hasSelectedText():
+            menu.addAction("Copiar seleção",
+                           lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
+        menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        menu.exec(self.label.mapToGlobal(pos))
+
+    def copy_to_clipboard(self) -> None:
+        QGuiApplication.clipboard().setText(self.raw_text)
 
     def update_max_width(self, viewport_width: int) -> None:
         self.label.setMaximumWidth(max(160, int(viewport_width * self.MAX_WIDTH_RATIO)))
@@ -251,6 +269,7 @@ class ChatWindow(QWidget):
         self._typing_timer = QTimer(self, interval=400)
         self._typing_timer.timeout.connect(self._animate_typing)
         self._typing_dots = 0
+        self._typing_text = "SupAux está digitando"
 
         self.add_message(WELCOME_MESSAGE, "bot")
 
@@ -336,6 +355,7 @@ class ChatWindow(QWidget):
         self._warmup_request.connect(self._worker.warmup)
         self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
         self._worker.status_changed.connect(self._on_status_changed)
+        self._worker.progress.connect(self._on_progress)
         self._worker.confirmation_needed.connect(self._confirm_email)
         self._agent_changed.connect(self._worker.set_agent)
         self._worker.response_ready.connect(self._on_response)
@@ -398,6 +418,7 @@ class ChatWindow(QWidget):
         self._busy = busy
         if busy:
             self._typing_dots = 0
+            self._typing_text = "SupAux está digitando"
             self._animate_typing()
             self.typing_label.show()
             self._typing_timer.start()
@@ -411,7 +432,13 @@ class ChatWindow(QWidget):
 
     def _animate_typing(self) -> None:
         self._typing_dots = self._typing_dots % 3 + 1
-        self.typing_label.setText("SupAux está digitando" + "." * self._typing_dots)
+        self.typing_label.setText(self._typing_text + "." * self._typing_dots)
+
+    @pyqtSlot(str)
+    def _on_progress(self, text: str) -> None:
+        if self._busy:
+            self._typing_text = text
+            self._animate_typing()
 
     @pyqtSlot(str, bool)
     def _on_status_changed(self, text: str, online: bool) -> None:

@@ -11,6 +11,11 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Tool PostgreSQL estritamente read-only
 - [x] Tool de e-mail com confirmação do usuário
 - [x] **Modo offline**: funciona sem chave, sem crédito ou sem internet
+- [x] Progresso das ferramentas no chat ("Consultando o banco…") e "Copiar mensagem"
+- [x] Botões "Testar conexão" (OpenAI, PostgreSQL, SMTP) nas Configurações
+- [x] Iniciar junto com o Windows (ou Linux)
+- [x] Testes automatizados + CI (Ubuntu com PostgreSQL real, e Windows)
+- [x] Executável Windows via PyInstaller
 
 ## Online × offline
 
@@ -81,6 +86,27 @@ O modelo (padrão `gpt-4.1-mini`) pode ser trocado sem reiniciar.
 Se o app já estiver aberto, iniciá-lo de novo só traz o chat para a frente
 (instância única).
 
+## Executável (.exe)
+
+```bash
+pip install pyinstaller
+python scripts/build_exe.py
+```
+
+Gera `dist/SupAux/SupAux.exe`. Distribua a **pasta** `dist/SupAux` inteira. Ao lado
+do executável ficam o `.env` (copie de `.env.example`) e `data/knowledge_base/`.
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Os testes de integração com PostgreSQL rodam quando `SUPAUX_TEST_PG_HOST` está
+definido. Nesse caso, prepare o banco antes com `tests/sql/setup_test_db.sql`.
+O CI (GitHub Actions) faz isso automaticamente.
+
 ## Como usar
 
 - **Duplo clique** no ícone da bandeja: abre o chat (perto do relógio).
@@ -88,6 +114,8 @@ Se o app já estiver aberto, iniciá-lo de novo só traz o chat para a frente
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
 - **X** ou **Esc** na janela: oculta na bandeja, sem encerrar. Só *Sair* encerra.
 - **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.
+- **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original) ou *Copiar seleção*.
+- **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
 
 Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 `~/.local/share/SupAux/SupAux/supaux.log` (Linux).
@@ -99,14 +127,20 @@ main.py                 Ponto de entrada: segundo plano, instância única, logg
 SupAux.pyw              Atalho Windows (sem console)
 core/agent.py           HybridAgent: OpenAI + tools, fallback offline, comandos /
 core/config.py          Preferências persistentes (QSettings), sem segredos
+core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
+core/autostart.py       Início automático (registro do Windows / XDG no Linux)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
 gui/hotkey.py           Atalho global de teclado (pynput)
 gui/theme.py            Tema escuro (QSS) + ícone desenhado via QPainter
+gui/background.py       Execução de tarefas bloqueantes fora da thread da GUI
 tools/database_tools.py Validação SQL read-only + execução segura no PostgreSQL
 tools/email_tools.py    SMTP com validação, domínios permitidos e confirmação
 rag/ingestion.py        Ingestão incremental, chunking, cache de embeddings
 rag/retrieval.py        Busca híbrida BM25 + vetores (RRF)
 data/knowledge_base/    Manuais, notas de versão e scripts SQL a indexar
+scripts/build_exe.py    Build do executável (PyInstaller)
+tests/                  pytest (SQL, RAG, agente, e-mail, GUI, PostgreSQL real)
+.github/workflows/      CI
 ```

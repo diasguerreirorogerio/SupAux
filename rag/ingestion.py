@@ -230,7 +230,11 @@ def ingest(
                 continue
             chunks.extend(_chunk_file(path, rel, fhash))
             report.files_updated += 1
-        except Exception as exc:  # noqa: BLE001 - um arquivo ruim não derruba a ingestão
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException as exc:  # noqa: BLE001 - um arquivo ruim não derruba a ingestão
+            # BaseException: extensões em Rust (ex.: cryptography via pypdf) sinalizam
+            # falhas internas com PanicException, que não herda de Exception.
             log.warning("Falha ao ler %s: %s", rel, exc)
             report.errors.append(f"{rel}: {exc}")
     report.files_removed = len(set(by_source) - seen)
