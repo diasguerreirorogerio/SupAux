@@ -57,16 +57,19 @@ def set_enabled(enabled: bool) -> bool:
         if sys.platform == "win32":
             import winreg
 
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0,
-                                winreg.KEY_SET_VALUE) as key:
-                if enabled:
+            if enabled:
+                # CreateKeyEx abre ou cria: a chave Run pode não existir num perfil novo
+                with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0,
+                                        winreg.KEY_SET_VALUE) as key:
                     winreg.SetValueEx(key, APP_ID, 0, winreg.REG_SZ,
                                       subprocess.list2cmdline(launch_command()))
-                else:
-                    try:
+            else:
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0,
+                                        winreg.KEY_SET_VALUE) as key:
                         winreg.DeleteValue(key, APP_ID)
-                    except FileNotFoundError:
-                        pass
+                except FileNotFoundError:
+                    pass  # chave ou valor inexistente: já está desativado
         elif sys.platform.startswith("linux"):
             path = _desktop_file()
             if enabled:
