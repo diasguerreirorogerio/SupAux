@@ -213,6 +213,17 @@ def test_settings_dialog_round_trip(app):
 
     settings = AppSettings(llm_model="gpt-4.1", pg_port=6543, email_allowed_domains="a.com")
     dialog = SettingsDialog(settings)
-    assert dialog.result_settings() == settings
+    assert dialog.result_settings() == _with_profiles(settings)
     dialog.deleteLater()
     QCoreApplication.processEvents()
+
+
+def _with_profiles(settings):
+    """O diálogo sempre grava a lista de perfis (mesmo com um só): normaliza o esperado."""
+    import dataclasses
+
+    from core.db_profiles import load_profiles, store_profiles
+
+    expected = dataclasses.replace(settings)
+    store_profiles(expected, load_profiles(settings), settings.active_db_profile)
+    return expected

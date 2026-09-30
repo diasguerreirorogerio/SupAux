@@ -10,8 +10,10 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QTabWidget,
@@ -21,6 +23,7 @@ from PyQt6.QtWidgets import (
 
 from core import autostart, diagnostics
 from core.config import AppSettings
+from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
 from gui.background import run_in_background
 
@@ -59,6 +62,8 @@ class SettingsDialog(QDialog):
             _hint("🔒 Senhas e chaves de API não são salvas aqui: configure-as no arquivo .env.")
         )
         layout.addWidget(buttons)
+        # A aba mais alta (Banco de dados) define a altura mínima: nada fica espremido
+        self.setMinimumHeight(self.sizeHint().height())
 
     # ------------------------------ abas --------------------------------- #
     def _general_tab(self) -> QWidget:
@@ -125,23 +130,99 @@ class SettingsDialog(QDialog):
         s = self._settings
         w = QWidget()
         form = QFormLayout(w)
-        self.pg_host = QLineEdit(s.pg_host)
-        self.pg_port = QSpinBox(minimum=1, maximum=65535, value=s.pg_port)
-        self.pg_database = QLineEdit(s.pg_database)
-        self.pg_user = QLineEdit(s.pg_user)
-        self.pg_timeout = QSpinBox(minimum=500, maximum=120_000, singleStep=500,
-                                   value=s.pg_statement_timeout_ms, suffix=" ms")
-        self.pg_max_rows = QSpinBox(minimum=1, maximum=10_000, value=s.pg_max_rows)
+        # Perfis: o selecionado aqui é o que fica ativo ao salvar
+        self._profiles = load_profiles(s)
+        self._profile_index = max(0, next(
+            (i for i, p in enumerate(self._profiles) if p.name == s.active_db_profile), 0))
+        self.profile_combo = QComboBox()
+        self.profile_combo.addItems([p.name for p in self._profiles])
+        self.profile_combo.setCurrentIndex(self._profile_index)
+        self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
+        new_btn = QPushButton("Novo…")
+        new_btn.clicked.connect(self._new_profile)
+        self.delete_profile_btn = QPushButton("Excluir")
+        self.delete_profile_btn.clicked.connect(self._delete_profile)
+        profile_row = QHBoxLayout()
+        profile_row.addWidget(self.profile_combo, 1)
+        profile_row.addWidget(new_btn)
+        profile_row.addWidget(self.delete_profile_btn)
+
+        self.pg_host = QLineEdit()
+        self.pg_port = QSpinBox(minimum=1, maximum=65535)
+        self.pg_database = QLineEdit()
+        self.pg_user = QLineEdit()
+        self.pg_timeout = QSpinBox(minimum=500, maximum=120_000, singleStep=500, suffix=" ms")
+        self.pg_max_rows = QSpinBox(minimum=1, maximum=10_000)
+        self.password_hint = _hint("")
+        form.addRow("Perfil (ativo):", profile_row)
         form.addRow("Host:", self.pg_host)
         form.addRow("Porta:", self.pg_port)
         form.addRow("Database:", self.pg_database)
         form.addRow("Usuário (read-only):", self.pg_user)
         form.addRow("Timeout por consulta:", self.pg_timeout)
         form.addRow("Máx. de linhas:", self.pg_max_rows)
-        form.addRow(_hint("Apenas SELECT é permitido. Use um usuário com GRANT SELECT somente. "
-                          "Senha no .env (PG_PASSWORD); PG_DSN no .env substitui estes campos."))
+        form.addRow(self.password_hint)
+        form.addRow(_hint("Só SELECT é permitido (use um usuário com GRANT SELECT). "
+                          "No chat: /banco lista e /banco <nome> troca o ativo."))
         form.addRow(self._check_row(diagnostics.check_postgres, "Testar conexão"))
+        self._show_profile(self._profiles[self._profile_index])
         return w
+
+    # ------------------------- perfis de banco --------------------------- #
+    def _show_profile(self, p: DbProfile) -> None:
+        self.pg_host.setText(p.host)
+        self.pg_port.setValue(p.port)
+        self.pg_database.setText(p.database)
+        self.pg_user.setText(p.user)
+        self.pg_timeout.setValue(p.statement_timeout_ms)
+        self.pg_max_rows.setValue(p.max_rows)
+        self.password_hint.setText(f"Senha no .env: {password_env_var(p.name)} "
+                                   "(ou PG_PASSWORD para todos).")
+        self.delete_profile_btn.setEnabled(len(self._profiles) > 1)
+
+    def _store_fields(self) -> None:
+        p = self._profiles[self._profile_index]
+        p.host, p.port = self.pg_host.text().strip(), self.pg_port.value()
+        p.database, p.user = self.pg_database.text().strip(), self.pg_user.text().strip()
+        p.statement_timeout_ms, p.max_rows = self.pg_timeout.value(), self.pg_max_rows.value()
+
+    def _on_profile_changed(self, index: int) -> None:
+        if index < 0 or index == self._profile_index:
+            return
+        if self._profile_index >= 0:  # -1 = perfil acabou de ser excluído: nada a guardar
+            self._store_fields()
+        self._profile_index = index
+        self._show_profile(self._profiles[index])
+
+    def _new_profile(self) -> None:
+        name, ok = QInputDialog.getText(self, "Novo perfil de banco",
+                                        "Nome (ex.: Produção, Homologação, Cliente X):")
+        name = name.strip()
+        if not ok or not name:
+            return
+        if find_profile(self._profiles, name):
+            QMessageBox.warning(self, "Novo perfil", f"Já existe um perfil chamado \"{name}\".")
+            return
+        self._store_fields()
+        base = self._profiles[self._profile_index]  # começa como cópia do atual
+        self._profiles.append(DbProfile(name, base.host, base.port, base.database, base.user,
+                                        base.statement_timeout_ms, base.max_rows))
+        self.profile_combo.addItem(name)
+        self.profile_combo.setCurrentIndex(len(self._profiles) - 1)
+
+    def _delete_profile(self) -> None:
+        if len(self._profiles) <= 1:
+            return
+        name = self._profiles[self._profile_index].name
+        answer = QMessageBox.question(self, "Excluir perfil", f"Excluir o perfil \"{name}\"?")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        index = self._profile_index
+        del self._profiles[index]
+        self._profile_index = -1  # evita gravar os campos no perfil removido
+        self.profile_combo.removeItem(index)
+        self._profile_index = self.profile_combo.currentIndex()
+        self._show_profile(self._profiles[self._profile_index])
 
     def _email_tab(self) -> QWidget:
         s = self._settings
@@ -202,6 +283,14 @@ class SettingsDialog(QDialog):
 
     # ----------------------------- resultado ----------------------------- #
     def result_settings(self) -> AppSettings:
+        settings = self._form_settings()
+        # os campos pg_* passam a refletir o perfil selecionado, que vira o ativo
+        self._store_fields()
+        profiles = [DbProfile(**vars(p)) for p in self._profiles]  # cópia: não compartilha estado
+        store_profiles(settings, profiles, self._profiles[self._profile_index].name)
+        return settings
+
+    def _form_settings(self) -> AppSettings:
         return AppSettings(
             hotkey=self.hotkey.text().strip() or AppSettings.hotkey,
             hotkey_enabled=self.hotkey_enabled.isChecked(),

@@ -5,13 +5,13 @@ import logging
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, pyqtSlot
+from PyQt6.QtCore import QObject, QSettings, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot
 from PyQt6.QtGui import QAction, QDesktopServices
-from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from core import autostart
 from core.agent import SupportAgent, build_agent
-from core.config import APP_DISPLAY_NAME, APP_NAME, ORG_NAME, AppSettings
+from core.config import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, ORG_NAME, AppSettings
 from gui import theme
 from gui.chat_window import ChatWindow
 from gui.hotkey import GlobalHotkey, pretty_hotkey
@@ -108,6 +108,9 @@ class TrayApp(QObject):
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
 
+        about_action = QAction("Sobre o SupAux", menu)
+        about_action.triggered.connect(self.show_about)
+
         quit_action = QAction("Sair", menu)
         quit_action.triggered.connect(self.quit)
 
@@ -117,6 +120,7 @@ class TrayApp(QObject):
         menu.addSeparator()
         menu.addAction(settings_action)
         menu.addAction(api_key_action)
+        menu.addAction(about_action)
         menu.addSeparator()
         menu.addAction(quit_action)
         self._folders_menu = folders  # referência: submenus sem pai Python são coletados
@@ -126,7 +130,7 @@ class TrayApp(QObject):
         self.hotkey.unregister()
         if self.settings.hotkey_enabled:
             self.hotkey.register(self.settings.hotkey)
-        tooltip = APP_DISPLAY_NAME
+        tooltip = f"{APP_DISPLAY_NAME} {APP_VERSION}"
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
         self.tray.setToolTip(tooltip)
@@ -174,6 +178,28 @@ class TrayApp(QObject):
             self._hide_hint_shown = True
             self.notify("O SupAux continua ativo na bandeja. Use \"Sair\" no menu para encerrar.")
 
+    def about_text(self) -> str:
+        import platform
+
+        from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
+
+        return (f"<b>{APP_DISPLAY_NAME}</b><br>Versão {APP_VERSION}<br><br>"
+                f"Python {platform.python_version()} · Qt {QT_VERSION_STR} · "
+                f"PyQt {PYQT_VERSION_STR} · {platform.system()} {platform.release()}<br><br>"
+                f"<b>Pasta do app:</b> {Path.cwd()}<br>"
+                f"<b>Logs:</b> {log_dir()}<br><br>"
+                "Em caso de problema, envie o arquivo <code>supaux.log</code> da pasta de logs "
+                "(menu Abrir pasta → Logs).")
+
+    @pyqtSlot()
+    def show_about(self) -> None:
+        box = QMessageBox(self.chat if self.chat.isVisible() else None)
+        box.setWindowTitle("Sobre o SupAux")
+        box.setIconPixmap(theme.create_app_icon().pixmap(64, 64))
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(self.about_text())
+        box.exec()
+
     @pyqtSlot(int)
     def zoom(self, delta: int) -> None:
         """Ctrl+/Ctrl- no chat (delta 0 = tamanho padrão). Persiste a preferência."""
@@ -200,6 +226,8 @@ class TrayApp(QObject):
             self._settings_dialog.activateWindow()
             return
         parent = self.chat if self.chat.isVisible() else None
+        # recarrega: o chat pode ter mudado algo (ex.: /banco troca o perfil ativo)
+        self.settings = AppSettings.load()
         self._settings_dialog = SettingsDialog(self.settings, parent)
         try:
             if self._settings_dialog.exec() == QDialog.DialogCode.Accepted:

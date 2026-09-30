@@ -32,6 +32,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Tema claro ou escuro e tamanho da fonte (Ctrl + / Ctrl − / Ctrl 0 no chat)
 - [x] Base de conhecimento se atualiza sozinha ao adicionar/alterar documentos na pasta
 - [x] `/historico [termo]`: lista e busca conversas anteriores
+- [x] Vários bancos (perfis Produção, Homologação...) com senha própria e troca por `/banco`
+- [x] Versão do app e "Sobre o SupAux" no menu da bandeja
 
 ## Online × offline
 
@@ -50,6 +52,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/buscar <texto>` | Busca na base de conhecimento |
 | `/sql <SELECT ...>` | Consulta read-only no PostgreSQL |
 | `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
+| `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
 | `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
@@ -71,6 +74,19 @@ sozinha em até 15 s quando você adiciona, altera ou remove documentos na pasta
 ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
 então não há custo repetido. Sem crédito, a base continua funcionando por
 palavras-chave. Os arquivos em `exemplos/` servem só para teste.
+
+## Vários bancos (perfis)
+
+Em **Configurações → Banco de dados**, crie perfis com **Novo…**, por exemplo
+Produção, Homologação ou um cliente específico. O perfil selecionado ao salvar
+fica ativo, e no chat `/banco` lista os perfis e `/banco <nome>` troca o ativo
+(sem diferenciar acentos). Cada perfil pode ter a própria senha no `.env`:
+
+```
+PG_PASSWORD_PRODUCAO=...
+PG_PASSWORD_HOMOLOGACAO=...
+PG_PASSWORD=...        # usada pelos perfis sem senha própria
+```
 
 ## Consultas de diagnóstico salvas
 
@@ -210,6 +226,7 @@ core/privacy.py         Mascaramento de dados pessoais (LGPD)
 core/summary.py         Resumo do atendimento (com IA e sem IA)
 core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
 core/history.py         Consulta às conversas salvas (/historico)
+core/db_profiles.py     Perfis de banco (Produção, Homologação...)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

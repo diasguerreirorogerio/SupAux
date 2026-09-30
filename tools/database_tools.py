@@ -74,11 +74,23 @@ class DbConfig:
     statement_timeout_ms: int = 5000
     max_rows: int = 200
     connect_timeout_s: int = 5
+    password_env: str = "PG_PASSWORD"  # variável do .env com a senha deste perfil
+    profile: str = ""
 
     @classmethod
     def from_settings(cls, s) -> "DbConfig":
+        """Configuração do perfil ativo (os campos pg_* espelham o perfil em uso)."""
+        from core.db_profiles import password_env_var
+
+        profile = getattr(s, "active_db_profile", "") or ""
         return cls(s.pg_host, s.pg_port, s.pg_database, s.pg_user,
-                   s.pg_statement_timeout_ms, s.pg_max_rows)
+                   s.pg_statement_timeout_ms, s.pg_max_rows,
+                   password_env=password_env_var(profile) if profile else "PG_PASSWORD",
+                   profile=profile)
+
+    def password(self) -> str | None:
+        # senha própria do perfil; sem ela, a PG_PASSWORD geral
+        return os.environ.get(self.password_env) or os.environ.get("PG_PASSWORD") or None
 
 
 # --------------------------------------------------------------------------- #
@@ -164,7 +176,7 @@ def _connect(cfg: DbConfig):
                 raise DatabaseUnavailable("banco não configurado (Configurações → Banco de dados).")
             conn = psycopg.connect(
                 host=cfg.host, port=cfg.port, dbname=cfg.database, user=cfg.user,
-                password=os.environ.get("PG_PASSWORD") or None, options=options,
+                password=cfg.password(), options=options,
                 connect_timeout=cfg.connect_timeout_s, application_name="SupAux",
             )
     except psycopg.OperationalError as exc:
