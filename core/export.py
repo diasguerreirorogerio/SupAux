@@ -19,7 +19,8 @@ FORMATS = ("xlsx", "csv")
 _MAX_COL_WIDTH = 60
 
 
-def _slug(label: str) -> str:
+def slugify(label: str) -> str:
+    """'Sessões do usuário!' -> 'sessoes_do_usuario' (nome de arquivo seguro)."""
     text = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode()
     text = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_").lower()
     return text[:40] or "consulta"
@@ -55,10 +56,10 @@ def export_result(result: QueryResult, fmt: str = "xlsx", label: str = "consulta
         raise ValueError(f"formato `{fmt}` não suportado (use {' ou '.join(FORMATS)}).")
     directory.mkdir(parents=True, exist_ok=True)
     stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M%S")
-    path = directory / f"{stamp}_{_slug(label)}.{fmt}"
+    path = directory / f"{stamp}_{slugify(label)}.{fmt}"
     n = 2
     while path.exists():
-        path = directory / f"{stamp}_{_slug(label)}_{n}.{fmt}"
+        path = directory / f"{stamp}_{slugify(label)}_{n}.{fmt}"
         n += 1
     if fmt == "csv":
         # utf-8-sig + ";" abre direto no Excel em português, com acentos

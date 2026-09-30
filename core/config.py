@@ -13,7 +13,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.11.0"
+APP_VERSION = "0.12.0"
 
 
 @dataclass
@@ -21,6 +21,7 @@ class AppSettings:
     # Geral
     hotkey: str = "<ctrl>+<shift>+<space>"
     hotkey_enabled: bool = True
+    clipboard_hotkey: str = "<ctrl>+<alt>+<space>"  # perguntar sobre o texto copiado
     show_tray_notifications: bool = True
     save_history: bool = True  # salva as conversas em data/conversas/
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
