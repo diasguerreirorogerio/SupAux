@@ -278,6 +278,40 @@ def _update_embeddings(chunks: list[Chunk], embed_fn, model: str) -> int:
     return sum(1 for c in chunks if c.text_hash in vectors)
 
 
+def import_files(paths: list[str], kb_dir: str | Path) -> tuple[list[str], list[str]]:
+    """Copia arquivos (ou pastas) para `<base>/importados`, sem sobrescrever nada.
+
+    Retorna (importados, ignorados). Formatos não suportados são ignorados e um
+    arquivo com o mesmo conteúdo de um já importado não é duplicado.
+    """
+    import shutil
+
+    target = Path(kb_dir) / "importados"
+    copied: list[str] = []
+    skipped: list[str] = []
+    files: list[Path] = []
+    for raw in paths:
+        p = Path(raw)
+        if p.is_dir():
+            files.extend(f for f in sorted(p.rglob("*")) if f.is_file())
+        elif p.is_file():
+            files.append(p)
+        else:
+            skipped.append(p.name)
+    for src in files:
+        if src.suffix.lower() not in SUPPORTED_EXTENSIONS or src.name.startswith("."):
+            skipped.append(src.name)
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        dest, n = target / src.name, 1
+        while dest.exists() and _file_hash(dest) != _file_hash(src):
+            dest, n = target / f"{src.stem} ({n}){src.suffix}", n + 1
+        if not dest.exists():
+            shutil.copy2(src, dest)
+        copied.append(dest.name)
+    return copied, skipped
+
+
 def describe_error(exc: Exception) -> str:
     """Mensagem curta e amigável para erros da OpenAI (sem chave, sem crédito, rede)."""
     try:

@@ -17,9 +17,11 @@ import os
 import time
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import Callable, Protocol
 
 from core.config import AppSettings
+from core.usage import UsageTracker
 from rag.ingestion import describe_error
 from rag.retrieval import KnowledgeBase, SearchResult, format_results, tokenize
 from tools import database_tools as db
@@ -76,6 +78,9 @@ OFFLINE_SNIPPET_CHARS = 700
 
 ConfirmEmailFn = Callable[[mail.EmailDraft], bool]
 ProgressFn = Callable[[str], None]
+TokenFn = Callable[[str], None]  # recebe o texto COMPLETO gerado até agora
+
+HISTORY_DIR = Path("data/conversas")
 
 
 class SupportAgent(Protocol):
@@ -93,7 +98,10 @@ class HybridAgent:
         self.smtp_cfg = mail.SmtpConfig.from_settings(settings)
         self.confirm_email: ConfirmEmailFn | None = None  # definido pela GUI
         self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
+        self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
+        self.usage = UsageTracker()
+        self._history_file: Path | None = None
 
         self._graph = None
         self._thread_id = uuid.uuid4().hex
@@ -160,15 +168,16 @@ class HybridAgent:
     def reset(self) -> None:
         self._thread_id = uuid.uuid4().hex
         self.transcript.clear()
+        self._history_file = None  # próxima mensagem abre um novo arquivo de histórico
 
     def _invoke_llm(self, text: str) -> str:
         try:
-            result = self._graph.invoke(
-                {"messages": [{"role": "user", "content": text}]},
-                config={"configurable": {"thread_id": self._thread_id}, "recursion_limit": 16},
-            )
+            state = self._stream_llm(text)
             self._llm_problem = None
-            return _message_text(result["messages"][-1])
+            messages = state["messages"]
+            last_human = max(i for i, m in enumerate(messages) if m.type == "human")
+            self.usage.record(messages[last_human + 1:])
+            return _message_text(messages[-1])
         except Exception as exc:  # noqa: BLE001 - qualquer falha do LLM -> modo offline
             reason = describe_error(exc)
             cooldown = _cooldown_for(exc)
@@ -180,6 +189,40 @@ class HybridAgent:
             self._thread_id = uuid.uuid4().hex
             return (f"⚠ *IA indisponível ({reason}). Respondendo em modo offline.*\n\n"
                     + self._offline_answer(text))
+
+    def _stream_llm(self, text: str) -> dict:
+        """Executa o grafo em streaming, repassando o texto parcial via `on_token`.
+
+        Cada chamada ao modelo (passo do grafo) recomeça o texto: um preâmbulo como
+        "Vou consultar o banco" é substituído pela resposta final do passo seguinte.
+        """
+        final_state: dict = {}
+        step, partial = None, ""
+        for mode, data in self._graph.stream(
+            {"messages": [{"role": "user", "content": text}]},
+            config={"configurable": {"thread_id": self._thread_id}, "recursion_limit": 16},
+            stream_mode=["messages", "values"],
+        ):
+            if mode == "values":
+                final_state = data
+                continue
+            chunk, meta = data
+            if meta.get("langgraph_node") != "model" or chunk.type != "AIMessageChunk":
+                continue
+            piece = _message_text(chunk)
+            if not piece:
+                continue
+            if meta.get("langgraph_step") != step:
+                step, partial = meta.get("langgraph_step"), ""
+            partial += piece
+            if self.on_token is not None:
+                try:
+                    self.on_token(partial)
+                except Exception:  # noqa: BLE001 - atualização visual nunca quebra a resposta
+                    log.debug("Falha ao repassar streaming", exc_info=True)
+        if not final_state.get("messages"):
+            raise RuntimeError("o modelo não retornou resposta")
+        return final_state
 
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
@@ -253,6 +296,8 @@ class HybridAgent:
             f"- **PostgreSQL:** {self.db_cfg.user}@{self.db_cfg.host}:{self.db_cfg.port}/{self.db_cfg.database}"
             if not os.environ.get("PG_DSN") else "- **PostgreSQL:** via PG_DSN (.env)",
             f"- **SMTP:** {self.smtp_cfg.host or 'não configurado'}",
+            f"- **Tokens OpenAI nesta sessão:** {self.usage.session.describe()}",
+            f"- **Tokens OpenAI no mês:** {self.usage.month().describe()}",
         ]
         return "\n".join(lines)
 
@@ -267,7 +312,23 @@ class HybridAgent:
         return "\n\n".join(f"[{t}] {who}:\n{msg}" for t, who, msg in self.transcript)
 
     def _record(self, who: str, text: str) -> None:
-        self.transcript.append((datetime.now().strftime("%d/%m/%Y %H:%M:%S"), who, text))
+        stamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        self.transcript.append((stamp, who, text))
+        if self.settings.save_history:
+            self._append_history(stamp, who, text)
+
+    def _append_history(self, stamp: str, who: str, text: str) -> None:
+        """Grava a conversa em data/conversas/AAAA-MM-DD_HHMMSS.md (uma por conversa)."""
+        try:
+            if self._history_file is None:
+                HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+                self._history_file = HISTORY_DIR / f"{datetime.now():%Y-%m-%d_%H%M%S}.md"
+                self._history_file.write_text(
+                    f"# Atendimento SupAux — {datetime.now():%d/%m/%Y %H:%M}\n\n", encoding="utf-8")
+            with self._history_file.open("a", encoding="utf-8") as fh:
+                fh.write(f"### {who} — {stamp}\n\n{text}\n\n")
+        except OSError as exc:  # histórico é um extra: nunca atrapalha o atendimento
+            log.warning("Não foi possível salvar o histórico: %s", exc)
 
     # ------------------------------- LLM --------------------------------- #
     def _build_graph(self):
@@ -277,7 +338,8 @@ class HybridAgent:
 
         s = self.settings
         # max_retries=1: sem crédito não adianta insistir; cai logo no modo offline
-        kwargs: dict = {"model": s.llm_model, "timeout": 60, "max_retries": 1}
+        kwargs: dict = {"model": s.llm_model, "timeout": 60, "max_retries": 1,
+                        "streaming": True, "stream_usage": True}
         if not s.llm_model.startswith(_NO_TEMPERATURE_PREFIXES):
             kwargs["temperature"] = s.llm_temperature
         graph = create_agent(ChatOpenAI(**kwargs), tools=self._build_tools(),

@@ -4,6 +4,11 @@ __pycache__/
 venv/
 .env
 data/index/
+# Dados do usuário: conversas, consumo de tokens e documentos próprios
+data/conversas/
+data/usage.json
+data/knowledge_base/*
+!data/knowledge_base/exemplos/
 *.log
 build/
 dist/

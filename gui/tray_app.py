@@ -14,6 +14,7 @@ from gui import theme
 from gui.chat_window import ChatWindow
 from gui.hotkey import GlobalHotkey, pretty_hotkey
 from gui.settings_dialog import SettingsDialog
+from rag.ingestion import import_files
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ class TrayApp(QObject):
         self.chat = ChatWindow(agent)
         self.chat.hidden_to_tray.connect(self._on_hidden_to_tray)
         self.chat.settings_requested.connect(self.open_settings)
+        self.chat.files_dropped.connect(self.import_documents)
 
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
@@ -123,6 +125,24 @@ class TrayApp(QObject):
         finally:
             self._settings_dialog.deleteLater()
             self._settings_dialog = None
+
+    @pyqtSlot(list)
+    def import_documents(self, paths: list) -> None:
+        """Arquivos soltos no chat: copia para a base e reindexa."""
+        try:
+            copied, skipped = import_files(paths, self.settings.knowledge_base_dir)
+        except OSError as exc:
+            self.chat.add_message(f"⚠ Não foi possível importar: {exc}", "error")
+            return
+        if skipped:
+            self.chat.add_message(
+                "Ignorados (formato não suportado): " + ", ".join(f"`{s}`" for s in skipped[:10]),
+                "bot")
+        if copied:
+            self.chat.add_message(
+                f"📥 {len(copied)} documento(s) adicionado(s) à base: "
+                + ", ".join(f"`{c}`" for c in copied[:10]), "bot")
+            self.chat.reindex()
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible():

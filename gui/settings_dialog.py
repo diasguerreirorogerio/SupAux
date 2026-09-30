@@ -74,6 +74,9 @@ class SettingsDialog(QDialog):
         form.addRow("Atalho:", self.hotkey)
         form.addRow(_hint("Formato: <ctrl>+<shift>+<space>, <ctrl>+<alt>+s, <cmd>+j …"))
         form.addRow(self.notifications)
+        self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
+                                      checked=s.save_history)
+        form.addRow(self.save_history)
         self.autostart = QCheckBox("Iniciar o SupAux junto com o sistema",
                                    checked=autostart.is_enabled())
         self.autostart.setEnabled(autostart.is_supported())
@@ -187,6 +190,7 @@ class SettingsDialog(QDialog):
             hotkey=self.hotkey.text().strip() or AppSettings.hotkey,
             hotkey_enabled=self.hotkey_enabled.isChecked(),
             show_tray_notifications=self.notifications.isChecked(),
+            save_history=self.save_history.isChecked(),
             llm_provider=self.llm_provider.currentText(),
             llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),

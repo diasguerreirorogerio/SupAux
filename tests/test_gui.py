@@ -10,10 +10,19 @@ class EchoAgent:
     def __init__(self):
         self.confirm_email = None
         self.on_progress = None
+        self.on_token = None
 
     def invoke(self, message):
+        import time
+
         if message == "/erro":
             raise RuntimeError("falha simulada")
+        if message.startswith("stream:"):
+            words = message.removeprefix("stream:").split()
+            for i in range(1, len(words) + 1):
+                self.on_token(" ".join(words[:i]))
+                time.sleep(0.08)  # acima do limite de taxa do worker
+            return " ".join(words) + "."
         return f"eco: {message}"
 
     def reset(self):
@@ -81,6 +90,30 @@ def test_message_round_trip_and_errors(app, chat):
 def test_copy_message_to_clipboard(app, chat):
     chat._bubbles[0].copy_to_clipboard()
     assert QApplication.clipboard().text() == chat._bubbles[0].raw_text
+
+
+def test_streaming_grows_a_single_bubble(app, chat):
+    before = len(chat._bubbles)
+    seen = []
+    chat.input.setPlainText("stream:uma resposta longa em partes")
+    chat.send_message()
+    # durante o streaming, a bolha do bot já existe e vai crescendo
+    assert wait_until(app, lambda: len(chat._bubbles) == before + 2 and chat._busy)
+    seen.append(chat._bubbles[-1].raw_text)
+    assert wait_until(app, lambda: not chat._busy)
+    assert len(chat._bubbles) == before + 2  # user + UMA bolha do bot
+    assert chat._bubbles[-1].raw_text == "uma resposta longa em partes."
+    assert seen[0] != chat._bubbles[-1].raw_text  # houve texto parcial antes do final
+
+
+def test_export_conversation_markdown(app, chat):
+    chat.input.setPlainText("pergunta exportada")
+    chat.send_message()
+    assert wait_until(app, lambda: not chat._busy and chat._bubbles[-1].role == "bot")
+    md = chat.conversation_markdown()
+    assert md.startswith("# Conversa SupAux")
+    assert "### Você" in md and "pergunta exportada" in md
+    assert "### SupAux" in md and "eco: pergunta exportada" in md
 
 
 def test_settings_dialog_round_trip(app):

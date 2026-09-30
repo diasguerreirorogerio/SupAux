@@ -16,6 +16,10 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Iniciar junto com o Windows (ou Linux)
 - [x] Testes automatizados + CI (Ubuntu com PostgreSQL real, e Windows)
 - [x] Executável Windows via PyInstaller
+- [x] Respostas em streaming (o texto aparece enquanto a IA escreve)
+- [x] Contagem de tokens OpenAI por sessão e por mês (`/status`)
+- [x] Histórico automático das conversas + exportar conversa (.md)
+- [x] Arrastar e soltar documentos no chat para adicioná-los à base
 
 ## Online × offline
 
@@ -37,7 +41,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
-| `/status`, `/online`, `/ajuda` | Estado, reconectar à IA, ajuda |
+| `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
 ## Base de conhecimento
 
@@ -116,6 +120,13 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.
 - **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original) ou *Copiar seleção*.
 - **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
+- **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
+  copiados para `data/knowledge_base/importados/` e a base é reindexada.
+- **⤓ / Ctrl+S** exporta a conversa atual em Markdown.
+
+Dados locais (fora do git): `data/conversas/` (uma conversa por arquivo `.md`,
+pode ser desligado em Configurações), `data/usage.json` (tokens por mês) e
+`data/index/` (índice da base).
 
 Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 `~/.local/share/SupAux/SupAux/supaux.log` (Linux).
@@ -129,6 +140,7 @@ core/agent.py           HybridAgent: OpenAI + tools, fallback offline, comandos 
 core/config.py          Preferências persistentes (QSettings), sem segredos
 core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
 core/autostart.py       Início automático (registro do Windows / XDG no Linux)
+core/usage.py           Contagem de tokens (sessão e mês)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
