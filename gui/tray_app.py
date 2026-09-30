@@ -105,6 +105,7 @@ class TrayApp(QObject):
         folders.addAction("Documentos da base de conhecimento",
                           lambda: _open_folder(Path(self.settings.knowledge_base_dir)))
         folders.addAction("Consultas salvas", lambda: _open_folder(Path("data/consultas")))
+        folders.addAction("Modelos de resposta", lambda: _open_folder(Path("data/modelos")))
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
 

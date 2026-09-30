@@ -66,7 +66,8 @@ def main() -> None:
     kb.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "data" / "knowledge_base" / "exemplos", kb / "exemplos",
                     dirs_exist_ok=True)
-    shutil.copytree(ROOT / "data" / "consultas", DIST / "data" / "consultas", dirs_exist_ok=True)
+    for folder in ("consultas", "modelos"):
+        shutil.copytree(ROOT / "data" / folder, DIST / "data" / folder, dirs_exist_ok=True)
     print(f"\nPronto: {DIST}")
 
 

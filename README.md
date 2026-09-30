@@ -34,6 +34,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/historico [termo]`: lista e busca conversas anteriores
 - [x] Vários bancos (perfis Produção, Homologação...) com senha própria e troca por `/banco`
 - [x] Versão do app e "Sobre o SupAux" no menu da bandeja
+- [x] Prints de tela: cole com Ctrl+V (ou arraste a imagem) e a IA lê o erro
+- [x] Modelos de resposta ao cliente (`/modelos`, `/modelo`), também usados pela IA
+- [x] IA consulta outro perfil de banco sem trocar o ativo (comparar ambientes)
 
 ## Online × offline
 
@@ -52,6 +55,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/buscar <texto>` | Busca na base de conhecimento |
 | `/sql <SELECT ...>` | Consulta read-only no PostgreSQL |
 | `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
+| `/modelos` / `/modelo <nome> campo=valor` | Lista ou preenche modelos de resposta ao cliente |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
 | `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
@@ -87,6 +91,26 @@ PG_PASSWORD_PRODUCAO=...
 PG_PASSWORD_HOMOLOGACAO=...
 PG_PASSWORD=...        # usada pelos perfis sem senha própria
 ```
+
+## Prints de tela e modelos de resposta
+
+- **Print do cliente:** copie a imagem e cole no chat com **Ctrl+V**, ou arraste o
+  arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
+  para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no
+  máximo 3 imagens por mensagem, reduzidas para economizar tokens. Sem IA, o
+  app avisa que não consegue ler imagens. **Atenção:** o mascaramento de dados
+  pessoais vale só para texto.
+- **Modelos de resposta:** cada `.md` em `data/modelos/` é um texto pronto. A
+  primeira linha `# Título` é a descrição, e campos como `{cliente}` são
+  preenchidos no uso. `{data}` e `{hora}` são automáticos:
+
+  ```
+  /modelo chamado_resolvido cliente="Maria Silva" protocolo=12345
+  ```
+
+  Os campos não informados continuam como `{campo}` para você completar.
+  Depois, clique com o botão direito na resposta → *Copiar mensagem*. A IA
+  também usa os modelos quando você pede algo como "redija a resposta ao cliente".
 
 ## Consultas de diagnóstico salvas
 
@@ -227,6 +251,7 @@ core/summary.py         Resumo do atendimento (com IA e sem IA)
 core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
 core/history.py         Consulta às conversas salvas (/historico)
 core/db_profiles.py     Perfis de banco (Produção, Homologação...)
+core/templates.py       Modelos de resposta ao cliente (data/modelos)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

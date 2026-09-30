@@ -27,6 +27,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core.feedback import feedback_report
 from core.history import history_report
 from core.privacy import mask_sensitive
+from core import templates
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
 from rag.ingestion import describe_error
@@ -50,6 +51,11 @@ Ferramentas:
 - listar_tabelas / descrever_tabela / consultar_banco: diagnóstico no PostgreSQL,
   somente leitura. Descubra o schema antes de montar consultas; prefira
   consultas com filtros e LIMIT. Nunca tente alterar dados.
+- listar_bancos: há vários ambientes (ex.: Produção, Homologação). Use o
+  parâmetro `perfil` das consultas só quando o usuário pedir outro ambiente
+  ou uma comparação; sem ele, vale o banco ativo.
+- Prints de tela enviados pelo usuário: leia a mensagem de erro exata, busque-a
+  na base de conhecimento e diga em que tela/campo ela aparece.
 - Dados pessoais podem chegar mascarados ([CPF], [CNPJ], [TELEFONE], m***@...):
   não tente reconstruí-los; oriente o analista a consultar o dado localmente.
 - enviar_email: só quando o usuário pedir explicitamente. O usuário sempre
@@ -80,6 +86,8 @@ HELP_TEXT = """\
 | `/resumo` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) |
 | `/enviar-resumo <dest>` | Envia o resumo por e-mail, com o histórico em anexo |
 | `/fontes` | Lista os documentos da base (clique para abrir) |
+| `/modelos` | Lista os modelos de resposta ao cliente |
+| `/modelo <nome> [campo=valor ...]` | Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`) |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o banco ativo |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
@@ -195,17 +203,25 @@ class HybridAgent:
         vale no próximo pedaço de texto gerado (uma consulta já em execução termina antes)."""
         self._cancel.set()
 
-    def invoke(self, message: str) -> str:
+    def invoke(self, message: str, images: list[bytes] | None = None) -> str:
+        """`images`: prints colados no chat (PNG), enviados ao modelo junto com o texto."""
         self._cancel.clear()
-        self._record("Usuário", message)
+        images = images or []
+        suffix = f" [🖼 {len(images)} imagem(ns) anexada(s)]" if images else ""
+        self._record("Usuário", message + suffix)
         text = message.strip()
         if text.startswith("/"):
             reply = self._handle_command(text)
+            if images:
+                reply += "\n\n*As imagens anexadas foram ignoradas: comandos não usam imagens.*"
         elif self.llm_available:
-            self._progress("Pensando")
-            reply = self._invoke_llm(text)
+            self._progress("Analisando a imagem" if images else "Pensando")
+            reply = self._invoke_llm(text, images)
         else:
-            reply = self._offline_answer(text)
+            reply = self._offline_answer(text) if text else ""
+            if images:
+                reply = ("⚠ *Sem IA não consigo ler imagens. Digite o texto do erro que aparece "
+                         "no print para eu buscar na base.*" + ("\n\n" + reply if reply else ""))
         self._record("SupAux", reply)
         return reply
 
@@ -214,9 +230,9 @@ class HybridAgent:
         self.transcript.clear()
         self._history_file = None  # próxima mensagem abre um novo arquivo de histórico
 
-    def _invoke_llm(self, text: str) -> str:
+    def _invoke_llm(self, text: str, images: list[bytes] | None = None) -> str:
         try:
-            state = self._stream_llm(text)
+            state = self._stream_llm(_user_content(text, images or []))
             self._llm_problem = None
             messages = state["messages"]
             last_human = max(i for i, m in enumerate(messages) if m.type == "human")
@@ -234,10 +250,11 @@ class HybridAgent:
             # Uma chamada interrompida pode deixar o histórico inconsistente
             # (tool call sem resposta); recomeça a memória do LLM por segurança.
             self._thread_id = uuid.uuid4().hex
+            offline = self._offline_answer(text) if text else "*Sem IA não consigo ler imagens.*"
             return (f"⚠ *IA indisponível ({reason}). Respondendo em modo offline.*\n\n"
-                    + self._offline_answer(text))
+                    + offline)
 
-    def _stream_llm(self, text: str) -> dict:
+    def _stream_llm(self, content) -> dict:
         """Executa o grafo em streaming, repassando o texto parcial via `on_token`.
 
         Cada chamada ao modelo (passo do grafo) recomeça o texto: um preâmbulo como
@@ -246,7 +263,7 @@ class HybridAgent:
         final_state: dict = {}
         step, partial = None, ""
         for mode, data in self._graph.stream(
-            {"messages": [{"role": "user", "content": text}]},
+            {"messages": [{"role": "user", "content": content}]},
             config={"configurable": {"thread_id": self._thread_id}, "recursion_limit": 16},
             stream_mode=["messages", "values"],
         ):
@@ -324,6 +341,10 @@ class HybridAgent:
             return self._sources_report()
         if cmd == "/banco":
             return self._switch_database(arg)
+        if cmd == "/modelos":
+            return templates.catalog(templates.load_templates())
+        if cmd == "/modelo":
+            return self._use_template(arg)
         if cmd == "/historico":
             return history_report(HISTORY_DIR, arg, current=self._history_file)
         if cmd == "/consultas":
@@ -387,6 +408,29 @@ class HybridAgent:
                 log.warning("Resumo com IA indisponível (%s); usando resumo local", reason)
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
+
+    def _use_template(self, arg: str) -> str:
+        """/modelo <nome> campo=valor … -> texto pronto (campos faltantes ficam {assim})."""
+        try:
+            name, values = saved.parse_run_args(arg)
+        except db.QueryRejected:
+            return "Uso: `/modelo <nome> campo=valor …` — veja os nomes em `/modelos`."
+        found = templates.load_templates().get(name)
+        if found is None:
+            return f"Modelo `{name}` não encontrado. Veja `/modelos`."
+        return templates.render(found, values)
+
+    def _db_cfg_for(self, profile_name: str) -> db.DbConfig | str:
+        """Config do perfil pedido (sem trocar o ativo) ou mensagem de erro para a IA."""
+        if not profile_name.strip():
+            return self.db_cfg
+        profiles = load_profiles(self.settings)
+        p = find_profile(profiles, profile_name)
+        if p is None:
+            return (f"Perfil de banco '{profile_name}' não existe. Perfis: "
+                    + ", ".join(x.name for x in profiles) + ".")
+        return db.DbConfig(p.host, p.port, p.database, p.user, p.statement_timeout_ms,
+                           p.max_rows, password_env=password_env_var(p.name), profile=p.name)
 
     def _switch_database(self, name: str) -> str:
         """/banco lista os perfis; /banco <nome> troca o banco ativo (e grava a escolha)."""
@@ -531,11 +575,36 @@ class HybridAgent:
             return db.safe_run(db.describe_table, agent.db_cfg, tabela)
 
         @tool
-        def consultar_banco(sql: str) -> str:
+        def consultar_banco(sql: str, perfil: str = "") -> str:
             """Executa UMA consulta SELECT somente leitura no PostgreSQL de diagnóstico.
-            Qualquer instrução de escrita é bloqueada. Use filtros e LIMIT."""
-            agent._progress("Consultando o banco de dados")
-            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, agent.db_cfg))
+            Qualquer instrução de escrita é bloqueada. Use filtros e LIMIT.
+            `perfil` (opcional) consulta outro banco configurado (ex.: 'Homologação'),
+            útil para comparar ambientes; vazio = banco ativo."""
+            cfg = agent._db_cfg_for(perfil)
+            if isinstance(cfg, str):
+                return cfg
+            agent._progress(f"Consultando o banco {cfg.profile or ''}".rstrip())
+            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, cfg))
+
+        @tool
+        def listar_modelos_resposta() -> str:
+            """Lista os modelos de resposta ao cliente da equipe (nome, descrição, campos)."""
+            return templates.catalog(templates.load_templates())
+
+        @tool
+        def usar_modelo_resposta(nome: str, campos: dict[str, str] | None = None) -> str:
+            """Preenche um modelo de resposta ao cliente. Use quando o usuário pedir para
+            redigir uma resposta/e-mail ao cliente e houver um modelo adequado; campos
+            desconhecidos ficam como {campo} para o analista completar."""
+            found = templates.load_templates().get(nome)
+            if found is None:
+                return f"Modelo '{nome}' não existe. Use listar_modelos_resposta."
+            return templates.render(found, campos or {})
+
+        @tool
+        def listar_bancos() -> str:
+            """Lista os perfis de banco configurados (nome e conexão) e qual está ativo."""
+            return agent._switch_database("")
 
         @tool
         def listar_consultas_salvas() -> str:
@@ -543,11 +612,16 @@ class HybridAgent:
             return saved.format_catalog(saved.load_saved_queries())
 
         @tool
-        def executar_consulta_salva(nome: str, parametros: dict[str, str] | None = None) -> str:
+        def executar_consulta_salva(nome: str, parametros: dict[str, str] | None = None,
+                                    perfil: str = "") -> str:
             """Executa uma consulta salva pelo nome, com os parâmetros que ela pede
-            (ex.: nome='sessoes_lentas', parametros={'minutos': '5'})."""
+            (ex.: nome='sessoes_lentas', parametros={'minutos': '5'}).
+            `perfil` (opcional) roda em outro banco configurado; vazio = banco ativo."""
+            cfg = agent._db_cfg_for(perfil)
+            if isinstance(cfg, str):
+                return cfg
             agent._progress(f"Executando a consulta {nome}")
-            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, agent.db_cfg))
+            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg))
 
         @tool
         def enviar_email(destinatarios: str, assunto: str, corpo: str,
@@ -562,10 +636,29 @@ class HybridAgent:
             return mail.send_email(draft, agent.smtp_cfg, agent.confirm_email)
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
-                listar_tabelas, descrever_tabela, consultar_banco, enviar_email]
+                listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas, descrever_tabela, consultar_banco, enviar_email]
 
 
 # --------------------------------------------------------------------------- #
+MAX_IMAGES = 3
+
+
+def _user_content(text: str, images: list[bytes]):
+    """Texto puro, ou lista multimodal (texto + imagens em data URL) para o modelo."""
+    if not images:
+        return text
+    import base64
+
+    parts: list[dict] = [{"type": "text", "text": text or
+                          "Analise o print de tela anexado: identifique o erro e sugira "
+                          "o diagnóstico e os próximos passos."}]
+    for data in images[:MAX_IMAGES]:
+        encoded = base64.b64encode(data).decode("ascii")
+        parts.append({"type": "image_url",
+                      "image_url": {"url": f"data:image/png;base64,{encoded}"}})
+    return parts
+
+
 class ResponseCancelled(Exception):
     """O usuário clicou em Parar; `partial` é o texto gerado até ali."""
 

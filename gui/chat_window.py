@@ -12,11 +12,23 @@ import threading
 import time
 from datetime import datetime
 
-from PyQt6.QtCore import QObject, QSize, Qt, QThread, QTimer, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import (
+    QBuffer,
+    QByteArray,
+    QIODevice,
+    QObject,
+    QSize,
+    Qt,
+    QThread,
+    QTimer,
+    pyqtSignal,
+    pyqtSlot,
+)
 from PyQt6.QtGui import (
     QCloseEvent,
     QDragEnterEvent,
     QDropEvent,
+    QImage,
     QGuiApplication,
     QKeyEvent,
     QKeySequence,
@@ -44,6 +56,24 @@ from tools.email_tools import EmailDraft
 from gui import theme
 
 log = logging.getLogger(__name__)
+
+MAX_ATTACHED_IMAGES = 3
+MAX_IMAGE_SIDE = 1568  # px: acima disso a OpenAI reduz de qualquer jeito (só gastaria tokens)
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
+
+
+def image_to_png(image: QImage) -> bytes:
+    """QImage -> PNG, reduzida para no máximo MAX_IMAGE_SIDE no maior lado."""
+    if max(image.width(), image.height()) > MAX_IMAGE_SIDE:
+        image = image.scaled(MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    buffer.close()
+    return bytes(data)
+
 
 WELCOME_MESSAGE = (
     "Olá! Sou o **SupAux**, seu assistente de suporte técnico.\n\n"
@@ -158,10 +188,14 @@ class AgentWorker(QObject):
         except Exception:  # noqa: BLE001 - tenta de novo na próxima mudança
             log.exception("Falha na reindexação automática")
 
-    @pyqtSlot(str)
-    def process(self, message: str) -> None:
+    @pyqtSlot(str, object)
+    def process(self, message: str, images: list | None = None) -> None:
         try:
-            self.response_ready.emit(self._agent.invoke(message))
+            if images:
+                reply = self._agent.invoke(message, images=images)
+            else:
+                reply = self._agent.invoke(message)
+            self.response_ready.emit(reply)
         except Exception as exc:  # noqa: BLE001 - qualquer falha vira mensagem na UI
             log.exception("Erro ao processar mensagem")
             self.error.emit(str(exc) or exc.__class__.__name__)
@@ -289,6 +323,7 @@ class MessageInput(QPlainTextEdit):
     """
 
     submitted = pyqtSignal()
+    image_pasted = pyqtSignal(object)  # QImage colada com Ctrl+V (print de tela)
 
     MIN_LINES, MAX_LINES = 1, 5
     HISTORY_LIMIT = 50
@@ -337,6 +372,18 @@ class MessageInput(QPlainTextEdit):
         self.setPlainText(text)
         self.moveCursor(self.textCursor().MoveOperation.End)
 
+    # Ctrl+V com imagem na área de transferência vira anexo, não texto
+    def canInsertFromMimeData(self, source) -> bool:  # noqa: N802
+        return source.hasImage() or super().canInsertFromMimeData(source)
+
+    def insertFromMimeData(self, source) -> None:  # noqa: N802
+        if source.hasImage():
+            image = source.imageData()
+            if isinstance(image, QImage) and not image.isNull():
+                self.image_pasted.emit(image)
+                return
+        super().insertFromMimeData(source)
+
     def _adjust_height(self) -> None:
         line_h = self.fontMetrics().lineSpacing()
         lines = max(self.MIN_LINES, min(self.MAX_LINES, self.document().size().height()))
@@ -356,7 +403,7 @@ class ChatWindow(QWidget):
     response_ready_hidden = pyqtSignal(str)  # resposta chegou com a janela oculta -> aviso
     zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
     # Sinais internos para a thread do worker (conexão enfileirada)
-    _request = pyqtSignal(str)
+    _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
     _reset_request = pyqtSignal()
     _warmup_request = pyqtSignal()
     _refresh_request = pyqtSignal()
@@ -452,12 +499,27 @@ class ChatWindow(QWidget):
         self.input = MessageInput()
         self.input.submitted.connect(self.send_message)
         self.input.textChanged.connect(self._update_send_state)
+        self.input.image_pasted.connect(self.attach_image)
         self.send_btn = QPushButton("➤", objectName="SendButton", toolTip="Enviar (Enter)")
         self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.send_btn.clicked.connect(self._on_send_clicked)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
+
+        # Faixa de anexos (prints colados com Ctrl+V), acima da barra de entrada
+        self.attachments_bar = QFrame(objectName="InputBar")
+        a = QHBoxLayout(self.attachments_bar)
+        a.setContentsMargins(12, 6, 10, 0)
+        self.attachments_label = QLabel(objectName="HintLabel")
+        self.attachments_label.setWordWrap(True)
+        clear_attachments = QPushButton("✕", objectName="IconButton", toolTip="Remover anexos")
+        clear_attachments.clicked.connect(self.clear_attachments)
+        a.addWidget(self.attachments_label, 1)
+        a.addWidget(clear_attachments)
+        self.attachments_bar.hide()
+        root.addWidget(self.attachments_bar)
         root.addWidget(bar)
+        self._pending_images: list[bytes] = []
 
         self._online = True
         self._status_text = "Iniciando…"
@@ -496,14 +558,45 @@ class ChatWindow(QWidget):
     @pyqtSlot()
     def send_message(self) -> None:
         text = self.input.toPlainText().strip()
-        if not text or self._busy:
+        images, self._pending_images = self._pending_images, []
+        if (not text and not images) or self._busy:
+            self._pending_images = images
             return
+        self._refresh_attachments()
         self.input.remember(text)
-        self._last_question = text
+        self._last_question = text or "[print de tela]"
         self.input.clear()
-        self.add_message(text, "user")
+        label = f"🖼 {len(images)} imagem(ns) anexada(s)" if images else ""
+        self.add_message("\n".join(filter(None, [text, label])), "user")
         self._set_busy(True)
-        self._request.emit(text)
+        self._request.emit(text, images)
+
+    # ------------------------------ anexos ------------------------------- #
+    def attach_image(self, image) -> None:
+        """Anexa um print (QImage) à próxima mensagem, reduzido para economizar tokens."""
+        if len(self._pending_images) >= MAX_ATTACHED_IMAGES:
+            self.add_message(f"*Máximo de {MAX_ATTACHED_IMAGES} imagens por mensagem.*", "bot")
+            return
+        data = image_to_png(image)
+        if data:
+            self._pending_images.append(data)
+            self._refresh_attachments()
+            self.input.setFocus()
+
+    @pyqtSlot()
+    def clear_attachments(self) -> None:
+        self._pending_images = []
+        self._refresh_attachments()
+
+    def _refresh_attachments(self) -> None:
+        n = len(self._pending_images)
+        self.attachments_bar.setVisible(n > 0)
+        what = "1 imagem anexada" if n == 1 else f"{n} imagens anexadas"
+        self.attachments_label.setText(f"🖼 {what} · vai para a IA sem mascaramento de dados")
+        self.attachments_label.setToolTip(
+            "Enviadas junto com a próxima mensagem. O mascaramento de CPF, e-mail etc. "
+            "vale só para texto: evite prints com dados pessoais.")
+        self._update_send_state()
 
     def set_agent(self, agent: SupportAgent) -> None:
         """Troca o backend (ex.: após mudar o modelo). Aplicado na thread do worker,
@@ -597,9 +690,18 @@ class ChatWindow(QWidget):
 
     def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802
         paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
-        if paths:
-            event.acceptProposedAction()
-            self.files_dropped.emit(paths)
+        if not paths:
+            return
+        event.acceptProposedAction()
+        # Prints soltos na janela viram anexo da mensagem; o resto vai para a base
+        pictures = [p for p in paths if p.lower().endswith(IMAGE_EXTENSIONS)]
+        for path in pictures:
+            image = QImage(path)
+            if not image.isNull():
+                self.attach_image(image)
+        documents = [p for p in paths if p not in pictures]
+        if documents:
+            self.files_dropped.emit(documents)
 
     # --------------------------- estado visual --------------------------- #
     def _set_busy(self, busy: bool) -> None:
@@ -687,7 +789,8 @@ class ChatWindow(QWidget):
         else:
             self.send_btn.setText("➤")
             self.send_btn.setToolTip("Enviar (Enter)")
-            self.send_btn.setEnabled(bool(self.input.toPlainText().strip()))
+            self.send_btn.setEnabled(bool(self.input.toPlainText().strip())
+                                     or bool(getattr(self, "_pending_images", None)))
 
     @pyqtSlot()
     def _on_send_clicked(self) -> None:
