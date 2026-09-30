@@ -1,0 +1,146 @@
+# SupAux — Agente de Suporte Técnico (Desktop / System Tray)
+
+Aplicação desktop leve em PyQt6 que roda em segundo plano na bandeja do sistema
+e abre um chat com um agente de IA de suporte técnico.
+
+## Status
+
+- [x] Interface: bandeja, menu de contexto, chat, configurações, atalho global
+- [x] Agente OpenAI (LangChain `create_agent`) com memória da conversa
+- [x] RAG local: busca por palavras-chave (BM25) + semântica (embeddings OpenAI)
+- [x] Tool PostgreSQL estritamente read-only
+- [x] Tool de e-mail com confirmação do usuário
+- [x] **Modo offline**: funciona sem chave, sem crédito ou sem internet
+- [x] Progresso das ferramentas no chat ("Consultando o banco…") e "Copiar mensagem"
+- [x] Botões "Testar conexão" (OpenAI, PostgreSQL, SMTP) nas Configurações
+- [x] Iniciar junto com o Windows (ou Linux)
+- [x] Testes automatizados + CI (Ubuntu com PostgreSQL real, e Windows)
+- [x] Executável Windows via PyInstaller
+
+## Online × offline
+
+| Situação | Comportamento |
+|---|---|
+| Chave OpenAI válida e com crédito | IA responde usando as tools; busca híbrida na base |
+| Sem `OPENAI_API_KEY` | Modo offline desde o início |
+| Sem crédito / chave inválida | Cai para offline na hora e não tenta a IA por 30 min (`/online` força) |
+| Sem internet / instabilidade | Cai para offline e tenta a IA de novo após 1 min |
+
+No modo offline, texto livre vira busca na base de conhecimento, e os comandos
+abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atual.
+
+| Comando | O que faz |
+|---|---|
+| `/buscar <texto>` | Busca na base de conhecimento |
+| `/sql <SELECT ...>` | Consulta read-only no PostgreSQL |
+| `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
+| `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
+| `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
+| `/reindexar` | Reprocessa a base (também no menu da bandeja) |
+| `/status`, `/online`, `/ajuda` | Estado, reconectar à IA, ajuda |
+
+## Base de conhecimento
+
+Coloque os arquivos em `data/knowledge_base/` (subpastas são aceitas):
+`.md .txt .sql .pdf .docx .log .csv .json .xml .yaml .html ...`.
+A indexação roda em segundo plano ao iniciar e é incremental: só arquivos novos
+ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
+então não há custo repetido. Sem crédito, a base continua funcionando por
+palavras-chave. Os arquivos em `exemplos/` servem só para teste.
+
+## Segurança
+
+- **Banco:** a consulta precisa ser uma única instrução SELECT (verificada por
+  parser, inclusive dentro de CTEs). Também são bloqueados `SELECT INTO`,
+  `FOR UPDATE` e funções como `pg_sleep`, `dblink` e `lo_*`. Além disso, a
+  sessão abre como `read only` e sempre termina com rollback, com timeout e
+  limite de linhas. Use um usuário com apenas `GRANT SELECT` mesmo assim.
+- **E-mail:** todo envio abre uma janela de confirmação com a prévia. É possível
+  restringir os domínios de destino em Configurações → E-mail.
+- **Segredos** ficam só no `.env` (`OPENAI_API_KEY`, `PG_PASSWORD`, `SMTP_USER`,
+  `SMTP_PASSWORD`). As Configurações guardam apenas parâmetros não sensíveis.
+- Com a IA online, trechos da base e resultados de consultas são enviados à
+  OpenAI para compor a resposta.
+
+## Instalação
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (Linux/macOS: source .venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env          # Linux/macOS: cp .env.example .env
+```
+
+Edite o `.env` (tudo é opcional) e ajuste host/banco/SMTP em **Configurações**.
+O modelo (padrão `gpt-4.1-mini`) pode ser trocado sem reiniciar.
+
+## Execução
+
+| Comando | Comportamento |
+|---|---|
+| `python main.py` | Libera o terminal na hora e segue rodando na bandeja |
+| `pythonw main.py` ou duplo clique em `SupAux.pyw` | Windows, sem janela de console |
+| `python main.py --foreground` | Fica preso ao terminal, com logs no console (debug) |
+| `python main.py --show` | Já abre o chat ao iniciar |
+
+Se o app já estiver aberto, iniciá-lo de novo só traz o chat para a frente
+(instância única).
+
+## Executável (.exe)
+
+```bash
+pip install pyinstaller
+python scripts/build_exe.py
+```
+
+Gera `dist/SupAux/SupAux.exe`. Distribua a **pasta** `dist/SupAux` inteira. Ao lado
+do executável ficam o `.env` (copie de `.env.example`) e `data/knowledge_base/`.
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Os testes de integração com PostgreSQL rodam quando `SUPAUX_TEST_PG_HOST` está
+definido. Nesse caso, prepare o banco antes com `tests/sql/setup_test_db.sql`.
+O CI (GitHub Actions) faz isso automaticamente.
+
+## Como usar
+
+- **Duplo clique** no ícone da bandeja: abre o chat (perto do relógio).
+- **Botão direito** no ícone: *Abrir Chat*, *Configurações*, *Sair*.
+- **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
+- **X** ou **Esc** na janela: oculta na bandeja, sem encerrar. Só *Sair* encerra.
+- **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.
+- **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original) ou *Copiar seleção*.
+- **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
+
+Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
+`~/.local/share/SupAux/SupAux/supaux.log` (Linux).
+
+## Estrutura
+
+```
+main.py                 Ponto de entrada: segundo plano, instância única, logging
+SupAux.pyw              Atalho Windows (sem console)
+core/agent.py           HybridAgent: OpenAI + tools, fallback offline, comandos /
+core/config.py          Preferências persistentes (QSettings), sem segredos
+core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
+core/autostart.py       Início automático (registro do Windows / XDG no Linux)
+gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
+gui/chat_window.py      Janela de chat; o agente roda numa QThread
+gui/settings_dialog.py  Diálogo de configurações
+gui/hotkey.py           Atalho global de teclado (pynput)
+gui/theme.py            Tema escuro (QSS) + ícone desenhado via QPainter
+gui/background.py       Execução de tarefas bloqueantes fora da thread da GUI
+tools/database_tools.py Validação SQL read-only + execução segura no PostgreSQL
+tools/email_tools.py    SMTP com validação, domínios permitidos e confirmação
+rag/ingestion.py        Ingestão incremental, chunking, cache de embeddings
+rag/retrieval.py        Busca híbrida BM25 + vetores (RRF)
+data/knowledge_base/    Manuais, notas de versão e scripts SQL a indexar
+scripts/build_exe.py    Build do executável (PyInstaller)
+tests/                  pytest (SQL, RAG, agente, e-mail, GUI, PostgreSQL real)
+.github/workflows/      CI
+```

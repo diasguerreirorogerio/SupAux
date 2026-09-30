@@ -1,0 +1,33 @@
+# ============================================================
+# SupAux - Agente de Suporte Técnico (Desktop / System Tray)
+# ============================================================
+
+# --- Interface gráfica & System Tray -------------------------
+PyQt6>=6.6
+pynput>=1.7            # Atalho global de teclado (opcional, com fallback)
+
+# --- Configuração --------------------------------------------
+python-dotenv>=1.0
+pydantic>=2.6
+pydantic-settings>=2.2
+
+# --- Orquestração de IA -------------------------------------
+langchain>=1.0
+langchain-core>=1.0
+langchain-community>=0.4
+langchain-text-splitters>=1.0
+langgraph>=1.0
+langchain-openai>=1.0      # LLM (chat) + embeddings da OpenAI
+
+# --- RAG: base de conhecimento local -------------------------
+# Índice próprio: BM25 (offline) + vetores OpenAI em numpy (quando há crédito)
+numpy>=1.26
+pypdf>=4.0                 # Leitura de manuais em PDF
+python-docx>=1.1           # Leitura de .docx
+
+# --- Banco de dados PostgreSQL --------------------------------
+psycopg[binary]>=3.1
+sqlglot>=25.0              # Parser SQL para validar consultas read-only
+
+# --- Build do executável (opcional) --------------------------
+# pyinstaller>=6.0

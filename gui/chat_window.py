@@ -1,0 +1,540 @@
+"""Janela de chat do agente.
+
+- Fechar no "X" (ou Esc) apenas OCULTA a janela: o app continua na bandeja.
+- As chamadas ao agente rodam numa QThread dedicada, então a UI nunca congela
+  enquanto o LLM "pensa".
+"""
+from __future__ import annotations
+
+import html
+import logging
+import threading
+from datetime import datetime
+
+from PyQt6.QtCore import QObject, QSize, Qt, QThread, QTimer, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QCloseEvent, QGuiApplication, QKeyEvent, QKeySequence, QShortcut
+from PyQt6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core.agent import SupportAgent
+from core.config import APP_DISPLAY_NAME
+from tools.email_tools import EmailDraft
+from gui import theme
+
+log = logging.getLogger(__name__)
+
+WELCOME_MESSAGE = (
+    "Olá! Sou o **SupAux**, seu assistente de suporte técnico.\n\n"
+    "Posso consultar manuais e notas de versão, rodar consultas de diagnóstico "
+    "(somente leitura) no banco e enviar e-mails técnicos. Como posso ajudar?\n\n"
+    "*Digite `/ajuda` para ver os comandos.*"
+)
+
+
+# --------------------------------------------------------------------------- #
+# Worker: executa o agente fora da thread da GUI
+# --------------------------------------------------------------------------- #
+class ConfirmationRequest:
+    """Pergunta da thread do worker para a GUI; o worker aguarda a resposta."""
+
+    def __init__(self, draft: EmailDraft) -> None:
+        self.draft = draft
+        self.approved = False
+        self._done = threading.Event()
+
+    def answer(self, approved: bool) -> None:
+        self.approved = approved
+        self._done.set()
+
+    def wait(self) -> bool:
+        self._done.wait()
+        return self.approved
+
+
+class AgentWorker(QObject):
+    response_ready = pyqtSignal(str)
+    error = pyqtSignal(str)
+    notice = pyqtSignal(str)                  # aviso espontâneo (ex.: modo offline)
+    progress = pyqtSignal(str)                # etapa atual (ex.: "Consultando o banco")
+    status_changed = pyqtSignal(str, bool)    # (texto, online?)
+    confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
+
+    def __init__(self, agent: SupportAgent) -> None:
+        super().__init__()
+        self._pending: ConfirmationRequest | None = None
+        self._shutting_down = False
+        self._agent = agent
+        self._attach(agent)
+
+    def _attach(self, agent: SupportAgent) -> None:
+        self._agent = agent
+        if hasattr(agent, "confirm_email"):
+            agent.confirm_email = self._confirm_email
+        if hasattr(agent, "on_progress"):
+            agent.on_progress = self.progress.emit
+
+    def _confirm_email(self, draft: EmailDraft) -> bool:
+        """Chamado pelo agente NA THREAD DO WORKER: bloqueia até o usuário responder."""
+        if self._shutting_down:
+            return False
+        self._pending = ConfirmationRequest(draft)
+        self.confirmation_needed.emit(self._pending)
+        approved = self._pending.wait()
+        self._pending = None
+        return approved
+
+    def cancel_pending(self) -> None:
+        """Chamado pela GUI no encerramento, para não deixar o worker travado."""
+        self._shutting_down = True
+        if self._pending is not None:
+            self._pending.answer(False)
+
+    def _emit_status(self) -> None:
+        if hasattr(self._agent, "status"):
+            self.status_changed.emit(*self._agent.status())
+
+    @pyqtSlot()
+    def warmup(self) -> None:
+        try:
+            if hasattr(self._agent, "warmup"):
+                text = self._agent.warmup()
+                if text:
+                    self.notice.emit(text)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("Falha ao preparar o agente")
+            self.error.emit(f"falha ao carregar a base de conhecimento: {exc}")
+        self._emit_status()
+
+    @pyqtSlot(str)
+    def process(self, message: str) -> None:
+        try:
+            self.response_ready.emit(self._agent.invoke(message))
+        except Exception as exc:  # noqa: BLE001 - qualquer falha vira mensagem na UI
+            log.exception("Erro ao processar mensagem")
+            self.error.emit(str(exc) or exc.__class__.__name__)
+        self._emit_status()
+
+    @pyqtSlot()
+    def reset(self) -> None:
+        self._agent.reset()
+
+    @pyqtSlot(object)
+    def set_agent(self, agent: SupportAgent) -> None:
+        self._attach(agent)
+        self.warmup()
+
+
+# --------------------------------------------------------------------------- #
+# Widgets auxiliares
+# --------------------------------------------------------------------------- #
+class MessageBubble(QWidget):
+    """Uma mensagem (usuário, bot ou erro) com horário."""
+
+    MAX_WIDTH_RATIO = 0.78
+
+    def __init__(self, text: str, role: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.role = role
+        self.raw_text = text  # Markdown original, para "Copiar"
+        is_user = role == "user"
+
+        self.label = QLabel(text)
+        self.label.setObjectName(
+            {"user": "UserBubble", "bot": "BotBubble"}.get(role, "ErrorBubble")
+        )
+        self.label.setWordWrap(True)
+        self.label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByMouse
+        )
+        self.label.setOpenExternalLinks(True)
+        # Respostas do bot suportam Markdown; texto do usuário é exibido literalmente
+        self.label.setTextFormat(
+            Qt.TextFormat.PlainText if is_user else Qt.TextFormat.MarkdownText
+        )
+        self.label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+        self.label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.label.customContextMenuRequested.connect(self._show_context_menu)
+
+        stamp = QLabel(datetime.now().strftime("%H:%M"))
+        stamp.setObjectName("Timestamp")
+
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.addWidget(self.label)
+        col.addWidget(
+            stamp,
+            alignment=Qt.AlignmentFlag.AlignRight if is_user else Qt.AlignmentFlag.AlignLeft,
+        )
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(12, 4, 12, 4)
+        if is_user:
+            row.addStretch(1)
+            row.addLayout(col)
+        else:
+            row.addLayout(col)
+            row.addStretch(1)
+
+    def _show_context_menu(self, pos) -> None:
+        menu = QMenu(self)
+        if self.label.hasSelectedText():
+            menu.addAction("Copiar seleção",
+                           lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
+        menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        menu.exec(self.label.mapToGlobal(pos))
+
+    def copy_to_clipboard(self) -> None:
+        QGuiApplication.clipboard().setText(self.raw_text)
+
+    def update_max_width(self, viewport_width: int) -> None:
+        self.label.setMaximumWidth(max(160, int(viewport_width * self.MAX_WIDTH_RATIO)))
+
+
+class MessageInput(QPlainTextEdit):
+    """Campo de texto: Enter envia, Shift+Enter quebra linha, cresce até 5 linhas."""
+
+    submitted = pyqtSignal()
+
+    MIN_LINES, MAX_LINES = 1, 5
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("MessageInput")
+        self.setPlaceholderText("Descreva o problema…")
+        self.setToolTip("Enter envia · Shift+Enter nova linha")
+        self.setTabChangesFocus(True)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.textChanged.connect(self._adjust_height)
+        self._adjust_height()
+
+    def keyPressEvent(self, e: QKeyEvent) -> None:  # noqa: N802
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (
+            e.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
+            self.submitted.emit()
+            return
+        super().keyPressEvent(e)
+
+    def _adjust_height(self) -> None:
+        line_h = self.fontMetrics().lineSpacing()
+        lines = max(self.MIN_LINES, min(self.MAX_LINES, self.document().size().height()))
+        margins = self.contentsMargins().top() + self.contentsMargins().bottom()
+        height = int(lines * line_h + margins + 2 * self.document().documentMargin()) + 4
+        self.setFixedHeight(max(38, height))
+
+
+# --------------------------------------------------------------------------- #
+# Janela principal do chat
+# --------------------------------------------------------------------------- #
+class ChatWindow(QWidget):
+    # Emitido quando a janela vai para a bandeja (o tray mostra um aviso na 1ª vez)
+    hidden_to_tray = pyqtSignal()
+    settings_requested = pyqtSignal()
+    # Sinais internos para a thread do worker (conexão enfileirada)
+    _request = pyqtSignal(str)
+    _reset_request = pyqtSignal()
+    _warmup_request = pyqtSignal()
+    _agent_changed = pyqtSignal(object)
+
+    DEFAULT_SIZE = QSize(420, 620)
+
+    def __init__(self, agent: SupportAgent, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(APP_DISPLAY_NAME)
+        self.setWindowIcon(theme.create_app_icon())
+        self.setMinimumSize(340, 420)
+        self.resize(self.DEFAULT_SIZE)
+
+        self._busy = False
+        self._positioned = False
+        self._bubbles: list[MessageBubble] = []
+
+        self._build_ui()
+        self._setup_worker(agent)
+        self._setup_shortcuts()
+
+        self._typing_timer = QTimer(self, interval=400)
+        self._typing_timer.timeout.connect(self._animate_typing)
+        self._typing_dots = 0
+        self._typing_text = "SupAux está digitando"
+
+        self.add_message(WELCOME_MESSAGE, "bot")
+
+    # ---------------------------- construção ----------------------------- #
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # Cabeçalho
+        header = QFrame(objectName="Header")
+        h = QHBoxLayout(header)
+        h.setContentsMargins(14, 10, 8, 10)
+        avatar = QLabel()
+        avatar.setPixmap(theme.create_app_icon().pixmap(32, 32))
+        avatar.setStyleSheet("background: transparent;")
+        titles = QVBoxLayout()
+        titles.setSpacing(0)
+        titles.addWidget(QLabel("SupAux", objectName="HeaderTitle"))
+        self.status_label = QLabel(objectName="HeaderSubtitle")
+        # Textos longos (ex.: motivo do modo offline) são cortados em vez de alargar a janela
+        self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        titles.addWidget(self.status_label)
+        h.addWidget(avatar)
+        h.addSpacing(6)
+        h.addLayout(titles, 1)
+        clear_btn = QPushButton("⟲", objectName="IconButton", toolTip="Nova conversa (Ctrl+L)")
+        clear_btn.clicked.connect(self.clear_conversation)
+        settings_btn = QPushButton("⚙", objectName="IconButton", toolTip="Configurações")
+        settings_btn.clicked.connect(self.settings_requested)
+        for b in (clear_btn, settings_btn):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("font-size: 14pt;")
+            h.addWidget(b)
+        root.addWidget(header)
+
+        # Mensagens
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        container = QWidget(objectName="MessagesContainer")
+        self.messages_layout = QVBoxLayout(container)
+        self.messages_layout.setContentsMargins(0, 10, 0, 10)
+        self.messages_layout.setSpacing(2)
+        self.messages_layout.addStretch(1)
+        self.typing_label = QLabel(objectName="TypingLabel")
+        self.typing_label.hide()
+        self.messages_layout.addWidget(self.typing_label)
+        self.scroll.setWidget(container)
+        # Rola para o fim sempre que o conteúdo cresce
+        self.scroll.verticalScrollBar().rangeChanged.connect(
+            lambda _min, _max: self.scroll.verticalScrollBar().setValue(_max)
+        )
+        root.addWidget(self.scroll, 1)
+
+        # Barra de entrada
+        bar = QFrame(objectName="InputBar")
+        b = QHBoxLayout(bar)
+        b.setContentsMargins(10, 10, 10, 10)
+        b.setSpacing(8)
+        self.input = MessageInput()
+        self.input.submitted.connect(self.send_message)
+        self.input.textChanged.connect(self._update_send_state)
+        self.send_btn = QPushButton("➤", objectName="SendButton", toolTip="Enviar (Enter)")
+        self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.send_btn.clicked.connect(self.send_message)
+        b.addWidget(self.input, 1)
+        b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
+        root.addWidget(bar)
+
+        self._online = True
+        self._status_text = "Iniciando…"
+        self._set_status(self._status_text, theme.TEXT_MUTED)
+        self._update_send_state()
+
+    def _setup_worker(self, agent: SupportAgent) -> None:
+        self._thread = QThread(self)
+        self._thread.setObjectName("AgentWorkerThread")
+        self._worker = AgentWorker(agent)
+        self._worker.moveToThread(self._thread)
+        self._request.connect(self._worker.process)
+        self._reset_request.connect(self._worker.reset)
+        self._warmup_request.connect(self._worker.warmup)
+        self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
+        self._worker.status_changed.connect(self._on_status_changed)
+        self._worker.progress.connect(self._on_progress)
+        self._worker.confirmation_needed.connect(self._confirm_email)
+        self._agent_changed.connect(self._worker.set_agent)
+        self._worker.response_ready.connect(self._on_response)
+        self._worker.error.connect(self._on_error)
+        self._thread.finished.connect(self._worker.deleteLater)
+        self._thread.start()
+        self._warmup_request.emit()  # indexa a base em segundo plano
+
+    def _setup_shortcuts(self) -> None:
+        QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
+        QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
+
+    # ------------------------------ ações -------------------------------- #
+    @pyqtSlot()
+    def send_message(self) -> None:
+        text = self.input.toPlainText().strip()
+        if not text or self._busy:
+            return
+        self.input.clear()
+        self.add_message(text, "user")
+        self._set_busy(True)
+        self._request.emit(text)
+
+    def set_agent(self, agent: SupportAgent) -> None:
+        """Troca o backend (ex.: após mudar o modelo). Aplicado na thread do worker,
+        depois de qualquer mensagem em andamento; a conversa recomeça do zero."""
+        self._agent_changed.emit(agent)
+        self.add_message("*Configurações aplicadas. Nova conversa iniciada.*", "bot")
+
+    def add_message(self, text: str, role: str) -> None:
+        bubble = MessageBubble(text, role)
+        bubble.update_max_width(self.scroll.viewport().width())
+        # Insere antes do indicador de "digitando"
+        self.messages_layout.insertWidget(self.messages_layout.count() - 1, bubble)
+        self._bubbles.append(bubble)
+
+    @pyqtSlot()
+    def clear_conversation(self) -> None:
+        if self._busy:
+            return
+        for bubble in self._bubbles:
+            bubble.deleteLater()
+        self._bubbles.clear()
+        self._reset_request.emit()
+        self.add_message(WELCOME_MESSAGE, "bot")
+        self.input.setFocus()
+
+    @pyqtSlot(str)
+    def _on_response(self, text: str) -> None:
+        self._set_busy(False)
+        self.add_message(text, "bot")
+
+    @pyqtSlot(str)
+    def _on_error(self, text: str) -> None:
+        self._set_busy(False)
+        self.add_message(f"⚠ Não foi possível processar a solicitação: {text}", "error")
+
+    # --------------------------- estado visual --------------------------- #
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        if busy:
+            self._typing_dots = 0
+            self._typing_text = "SupAux está digitando"
+            self._animate_typing()
+            self.typing_label.show()
+            self._typing_timer.start()
+            self._set_status("Pensando…", theme.ACCENT)
+        else:
+            self._typing_timer.stop()
+            self.typing_label.hide()
+            self._show_idle_status()
+            self.input.setFocus()
+        self._update_send_state()
+
+    def _animate_typing(self) -> None:
+        self._typing_dots = self._typing_dots % 3 + 1
+        self.typing_label.setText(self._typing_text + "." * self._typing_dots)
+
+    @pyqtSlot(str)
+    def _on_progress(self, text: str) -> None:
+        if self._busy:
+            self._typing_text = text
+            self._animate_typing()
+
+    @pyqtSlot(str, bool)
+    def _on_status_changed(self, text: str, online: bool) -> None:
+        self._status_text, self._online = text, online
+        if not self._busy:
+            self._show_idle_status()
+
+    def _show_idle_status(self) -> None:
+        self._set_status(self._status_text, theme.SUCCESS if self._online else theme.WARNING)
+        self.status_label.setToolTip(self._status_text)
+
+    @pyqtSlot(object)
+    def _confirm_email(self, request: ConfirmationRequest) -> None:
+        """Pré-visualiza o e-mail e pede confirmação explícita (thread da GUI)."""
+        draft = request.draft
+        self.show_and_raise()
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Confirmar envio de e-mail")
+        box.setText(f"<b>Enviar este e-mail?</b><br><br>"
+                    f"<b>Para:</b> {html.escape(', '.join(draft.to))}<br>"
+                    f"<b>Assunto:</b> {html.escape(draft.subject)}")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        details = draft.body
+        if draft.attachment_name:
+            details += f"\n\n[Anexo: {draft.attachment_name}]\n\n{draft.attachment_text or ''}"
+        box.setDetailedText(details)
+        send = box.addButton("Enviar", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(send)
+        box.exec()
+        request.answer(box.clickedButton() is send)
+
+    def reindex(self) -> None:
+        """Reindexa a base de conhecimento (menu da bandeja)."""
+        self.show_and_raise()
+        self.input.setPlainText("/reindexar")
+        self.send_message()
+
+    def _set_status(self, text: str, color: str) -> None:
+        self.status_label.setText(f'<span style="color:{color}">●</span> {text}')
+
+    def _update_send_state(self) -> None:
+        self.send_btn.setEnabled(not self._busy and bool(self.input.toPlainText().strip()))
+
+    # ---------------------- mostrar / ocultar (tray) ---------------------- #
+    def show_and_raise(self) -> None:
+        """Faz a janela 'saltar' para frente, mesmo se estava oculta ou minimizada."""
+        if not self._positioned:
+            self._move_near_tray()
+            self._positioned = True
+        self.setWindowState(
+            (self.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive
+        )
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.input.setFocus()
+
+    def toggle_visibility(self) -> None:
+        if self.isVisible() and not self.isMinimized() and self.isActiveWindow():
+            self.hide_to_tray()
+        else:
+            self.show_and_raise()
+
+    def hide_to_tray(self) -> None:
+        self.hide()
+        self.hidden_to_tray.emit()
+
+    def _move_near_tray(self) -> None:
+        """Posiciona no canto inferior direito da tela (perto do relógio no Windows)."""
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        margin = 12
+        self.move(
+            area.right() - self.width() - margin,
+            area.bottom() - self.height() - margin - 30,  # 30 ≈ barra de título
+        )
+
+    # ------------------------------ eventos ------------------------------ #
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        # "X" não encerra o app: apenas volta para a bandeja
+        event.ignore()
+        self.hide_to_tray()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        width = self.scroll.viewport().width()
+        for bubble in self._bubbles:
+            bubble.update_max_width(width)
+
+    def shutdown(self) -> None:
+        """Encerra a thread do worker (chamado apenas no 'Sair' real)."""
+        self._worker.cancel_pending()
+        self._thread.quit()
+        if not self._thread.wait(3000):
+            log.warning("Worker do agente não finalizou a tempo; encerrando mesmo assim.")
