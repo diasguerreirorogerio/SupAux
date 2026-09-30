@@ -156,7 +156,7 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)  # fechar a janela NÃO encerra o app
     app.setWindowIcon(theme.create_app_icon())
     app.setFont(theme.app_font())
-    app.setStyleSheet(theme.STYLESHEET)
+    theme.apply_theme(app)
     install_translations(app)
 
     log_file = setup_logging(console=opts.foreground)

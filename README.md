@@ -23,6 +23,11 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Biblioteca de consultas de diagnóstico salvas, com parâmetros (`/consultas`, `/rodar`)
 - [x] LGPD: dados pessoais mascarados antes de irem para a OpenAI
 - [x] Botão Parar (interrompe a resposta) e ↑/↓ para repetir mensagens anteriores
+- [x] Resumo do atendimento (`/resumo`, `/enviar-resumo`), com ou sem IA
+- [x] Avaliação 👍/👎 das respostas e relatório de lacunas da base (`/feedback`)
+- [x] Aviso na bandeja quando a resposta fica pronta com a janela escondida
+- [x] Citações clicáveis (abrem o documento original) e `/fontes`
+- [x] Busca offline entende plural/singular ("licenças" encontra "licença")
 
 ## Online × offline
 
@@ -46,6 +51,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
+| `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
+| `/fontes` | Lista os documentos da base, com links para abrir |
+| `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
 ## Base de conhecimento
@@ -152,7 +160,13 @@ O CI (GitHub Actions) faz isso automaticamente.
   copiados para `data/knowledge_base/importados/` e a base é reindexada.
 - **⤓ / Ctrl+S** exporta a conversa atual em Markdown.
 
-Dados locais (fora do git): `data/conversas/` (uma conversa por arquivo `.md`,
+- **👍/👎** abaixo de cada resposta registra a avaliação em `data/feedback.jsonl`.
+  O `/feedback` lista as perguntas mal respondidas, que são candidatas a ganhar um
+  documento novo na base ou uma consulta salva.
+- **Resposta pronta com a janela escondida:** aparece um aviso na bandeja, e
+  clicar nele abre o chat.
+
+Dados locais (fora do git): `data/feedback.jsonl`, `data/conversas/` (uma conversa por arquivo `.md`,
 pode ser desligado em Configurações), `data/usage.json` (tokens por mês) e
 `data/index/` (índice da base).
 
@@ -170,6 +184,8 @@ core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
 core/autostart.py       Início automático (registro do Windows / XDG no Linux)
 core/usage.py           Contagem de tokens (sessão e mês)
 core/privacy.py         Mascaramento de dados pessoais (LGPD)
+core/summary.py         Resumo do atendimento (com IA e sem IA)
+core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

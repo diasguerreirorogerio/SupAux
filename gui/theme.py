@@ -2,7 +2,17 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QIcon,
+    QPainter,
+    QPainterPath,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 
 # Paleta escura inspirada em apps de chat modernos
 BG = "#1e1f24"
@@ -113,6 +123,11 @@ QPushButton:disabled {{ color: {TEXT_MUTED}; }}
     background: transparent; border: none; padding: 4px 8px; color: {TEXT_MUTED};
 }}
 #IconButton:hover {{ color: {TEXT}; background-color: {SURFACE_ALT}; }}
+#RateButton {{
+    background: transparent; border: none; padding: 0 3px; font-size: 8pt;
+    min-width: 0; min-height: 0;
+}}
+#RateButton:hover {{ background-color: {SURFACE_ALT}; border-radius: 4px; }}
 
 /* ---------- Diálogos / formulários ---------- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
@@ -197,3 +212,12 @@ def app_font() -> QFont:
     f = QFont("Segoe UI")
     f.setPointSizeF(10)
     return f
+
+
+def apply_theme(app) -> None:
+    """Folha de estilos + cores que o QSS não alcança (links em textos Markdown)."""
+    app.setStyleSheet(STYLESHEET)
+    palette = app.palette()
+    palette.setColor(QPalette.ColorRole.Link, QColor("#8ab4ff"))
+    palette.setColor(QPalette.ColorRole.LinkVisited, QColor("#b39dff"))
+    app.setPalette(palette)

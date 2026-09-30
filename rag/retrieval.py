@@ -35,7 +35,26 @@ VECTOR_RETRY_AFTER_S = 300  # após falha (rede/crédito), tenta vetores de novo
 def tokenize(text: str) -> list[str]:
     text = unicodedata.normalize("NFKD", text.lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return [t for t in re.findall(r"[a-z0-9_]+", text) if len(t) > 1 and t not in STOPWORDS]
+    return [_singular(t) for t in re.findall(r"[a-z0-9_]+", text)
+            if len(t) > 1 and t not in STOPWORDS]
+
+
+# Plural -> singular (português, sem acentos). Aplicado à consulta e aos documentos,
+# então "licenças" encontra "licença" e "sessões" encontra "sessão".
+_PLURAL_RULES = (("oes", "ao"), ("aes", "ao"), ("ais", "al"), ("eis", "el"), ("ois", "ol"),
+                 ("ns", "m"), ("res", "r"), ("zes", "z"))
+
+
+def _singular(token: str) -> str:
+    # identificadores técnicos (bloqueado_ate, erro1045) ficam como estão
+    if len(token) <= 3 or "_" in token or any(c.isdigit() for c in token):
+        return token
+    for suffix, replacement in _PLURAL_RULES:
+        if token.endswith(suffix):
+            return token[: -len(suffix)] + replacement
+    if token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        return token[:-1]
+    return token
 
 
 class BM25:

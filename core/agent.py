@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -22,7 +23,9 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 from core.config import AppSettings
+from core.feedback import feedback_report
 from core.privacy import mask_sensitive
+from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
 from rag.ingestion import describe_error
 from rag.retrieval import KnowledgeBase, SearchResult, format_results, tokenize
@@ -72,6 +75,10 @@ HELP_TEXT = """\
 | `/email <dest> \\| <assunto> \\| <texto>` | Envia um e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico deste atendimento por e-mail |
 | `/reindexar` | Reprocessa a pasta da base de conhecimento |
+| `/resumo` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) |
+| `/enviar-resumo <dest>` | Envia o resumo por e-mail, com o histórico em anexo |
+| `/fontes` | Lista os documentos da base (clique para abrir) |
+| `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/status` | Mostra o estado da IA, base e configurações |
 | `/online` | Tenta reconectar à OpenAI agora |
 | `/ajuda` | Mostra esta ajuda |
@@ -114,6 +121,7 @@ class HybridAgent:
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
 
         self._graph = None
+        self._llm = None
         self._thread_id = uuid.uuid4().hex
         self._llm_blocked_until = 0.0
         self._llm_problem: str | None = None
@@ -265,7 +273,8 @@ class HybridAgent:
         if not results:
             return ("Não encontrei nada sobre isso na base de conhecimento. "
                     "Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
-        return "Encontrei estes trechos na base de conhecimento:\n\n" + _format_for_user(results, text)
+        return ("Encontrei estes trechos na base de conhecimento:\n\n"
+                + _format_for_user(results, text, self.settings.knowledge_base_dir))
 
     # ---------------------------- comandos ------------------------------- #
     def _handle_command(self, text: str) -> str:
@@ -277,7 +286,22 @@ class HybridAgent:
             if not arg:
                 return "Uso: `/buscar <texto>`"
             results = self.kb.search(arg, k=5)
-            return _format_for_user(results, arg) if results else "Nenhum trecho encontrado."
+            if not results:
+                return "Nenhum trecho encontrado."
+            return _format_for_user(results, arg, self.settings.knowledge_base_dir)
+        if cmd == "/resumo":
+            self._progress("Resumindo o atendimento")
+            return self._summarize()
+        if cmd == "/enviar-resumo":
+            self._progress("Resumindo o atendimento")
+            summary = self._summarize()
+            return self._send_log(arg or self.settings.email_default_to,
+                                  f"Resumo de atendimento SupAux - {datetime.now():%d/%m/%Y %H:%M}",
+                                  summary)
+        if cmd == "/feedback":
+            return feedback_report()
+        if cmd == "/fontes":
+            return self._sources_report()
         if cmd == "/consultas":
             return saved.format_catalog(saved.load_saved_queries())
         if cmd == "/rodar":
@@ -317,6 +341,43 @@ class HybridAgent:
             self._llm_blocked_until = 0.0
             return "Ok, a próxima mensagem tentará usar a IA novamente."
         return f"Comando desconhecido: `{cmd}`. Digite `/ajuda`."
+
+    def _summarize(self) -> str:
+        entries = relevant_entries(self.transcript)
+        if not any(who == "Usuário" for _, who, _ in entries):
+            return "Ainda não há atendimento para resumir nesta conversa."
+        if self.llm_available and self._llm is not None:
+            try:
+                from langchain_core.messages import HumanMessage, SystemMessage
+
+                message = self._llm.invoke([
+                    SystemMessage(SUMMARY_PROMPT),
+                    HumanMessage(self._for_llm(transcript_for_llm(entries))),
+                ])
+                self.usage.record([message])
+                return _message_text(message)
+            except Exception as exc:  # noqa: BLE001 - sem IA, o resumo local assume
+                reason = describe_error(exc)
+                self._llm_problem = reason
+                self._llm_blocked_until = time.monotonic() + _cooldown_for(exc)
+                log.warning("Resumo com IA indisponível (%s); usando resumo local", reason)
+                return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
+        return offline_summary(entries)
+
+    def _sources_report(self) -> str:
+        self.kb.ensure_loaded()
+        counts: dict[str, int] = {}
+        for chunk in self.kb.chunks:
+            counts[chunk.source] = counts.get(chunk.source, 0) + 1
+        if not counts:
+            return (f"A base de conhecimento está vazia. Coloque documentos em "
+                    f"`{self.settings.knowledge_base_dir}` ou arraste-os para esta janela.")
+        lines = [f"**{len(counts)} documento(s) na base** "
+                 f"(busca {'híbrida' if self.kb.has_vectors else 'por palavras-chave'}). "
+                 "Clique para abrir:", "", "| Documento | Trechos |", "|---|---|"]
+        for source, n in sorted(counts.items()):
+            lines.append(f"| {_source_link(self.settings.knowledge_base_dir, source)} | {n} |")
+        return "\n".join(lines)
 
     def _send_log(self, recipients: str, subject: str | None = None, note: str = "") -> str:
         if not recipients:
@@ -387,7 +448,8 @@ class HybridAgent:
                         "streaming": True, "stream_usage": True}
         if not s.llm_model.startswith(_NO_TEMPERATURE_PREFIXES):
             kwargs["temperature"] = s.llm_temperature
-        graph = create_agent(ChatOpenAI(**kwargs), tools=self._build_tools(),
+        self._llm = ChatOpenAI(**kwargs)  # também usado direto no /resumo
+        graph = create_agent(self._llm, tools=self._build_tools(),
                              system_prompt=SYSTEM_PROMPT, checkpointer=InMemorySaver())
         log.info("Agente OpenAI pronto (modelo: %s)", s.llm_model)
         return graph
@@ -488,15 +550,25 @@ def _relevant_excerpt(text: str, query: str, limit: int = OFFLINE_SNIPPET_CHARS)
     return prefix + excerpt
 
 
-def _format_for_user(results: list[SearchResult], query: str) -> str:
+def _source_link(kb_dir: str, source: str, label: str | None = None) -> str:
+    """Link Markdown que abre o documento original no programa padrão do sistema."""
+    path = (Path(kb_dir) / source).resolve()
+    text = (label or source).replace("[", "(").replace("]", ")")
+    return f"[{text}]({path.as_uri()})" if path.exists() else text
+
+
+def _format_for_user(results: list[SearchResult], query: str, kb_dir: str = "") -> str:
     parts = []
     for n, r in enumerate(results, 1):
         text = _relevant_excerpt(r.chunk.text, query)
         if r.chunk.source.lower().endswith(".sql"):
             body = f"```sql\n{text}\n```"
         else:
-            body = "\n".join("> " + line if line.strip() else ">" for line in text.splitlines())
-        parts.append(f"**[{n}] {r.citation()}**\n\n{body}")
+            # Títulos do documento viram negrito: dentro da citação ficariam enormes
+            lines = (re.sub(r"^\s*#{1,6}\s+(.+)$", r"**\1**", line) for line in text.splitlines())
+            body = "\n".join("> " + line if line.strip() else ">" for line in lines)
+        citation =_source_link(kb_dir, r.chunk.source, r.citation()) if kb_dir else r.citation()
+        parts.append(f"**[{n}] {citation}**\n\n{body}")
     return "\n\n".join(parts) + f"\n\n*Busca: {results[0].method}.*"
 
 
