@@ -10,6 +10,7 @@ data/usage.json
 data/feedback.jsonl
 data/exportacoes/
 data/lembretes.json
+data/monitores.json
 data/knowledge_base/*
 !data/knowledge_base/exemplos/
 *.log

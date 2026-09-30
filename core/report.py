@@ -1,0 +1,105 @@
+"""Relatório do mês (`/relatorio [mês]`) a partir dos dados locais do SupAux.
+
+Junta o histórico de conversas (`data/conversas`), as avaliações 👍/👎
+(`data/feedback.jsonl`), o consumo de tokens (`data/usage.json`) e as soluções
+salvas na base (`<base>/solucoes`). Nada sai do computador.
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+from core.feedback import FEEDBACK_FILE, load_feedback
+from core.usage import USAGE_FILE, UsageTracker
+
+HISTORY_DIR = Path("data/conversas")
+MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+          "setembro", "outubro", "novembro", "dezembro"]
+_USER_MSG = re.compile(r"### Usuário — [^\n]*\n\n(.*?)(?=\n\n### |\Z)", re.S)
+_MONTH_ARG = re.compile(r"^(?:(\d{1,2})[/-](\d{4})|(\d{4})-(\d{1,2}))$")
+
+
+def parse_month(arg: str, now: datetime | None = None) -> str:
+    """'' = mês atual; 'anterior'; '09/2026', '9-2026' ou '2026-09'; 'setembro' (deste ano)."""
+    now = now or datetime.now()
+    arg = arg.strip().lower()
+    if not arg or arg in ("atual", "este"):
+        return f"{now:%Y-%m}"
+    if arg in ("anterior", "passado", "ultimo", "último"):
+        year, month = (now.year, now.month - 1) if now.month > 1 else (now.year - 1, 12)
+        return f"{year:04d}-{month:02d}"
+    if arg in MONTHS or arg == "marco":
+        return f"{now.year:04d}-{MONTHS.index(arg.replace('marco', 'março')) + 1:02d}"
+    match = _MONTH_ARG.match(arg)
+    if match:
+        month = int(match.group(1) or match.group(4))
+        year = int(match.group(2) or match.group(3))
+        if 1 <= month <= 12:
+            return f"{year:04d}-{month:02d}"
+    raise ValueError(f"não entendi o mês `{arg}` (use `09/2026`, `setembro` ou `anterior`)")
+
+
+def _label(key: str) -> str:
+    year, month = key.split("-")
+    return f"{MONTHS[int(month) - 1]} de {year}"
+
+
+def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
+                   feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
+                   kb_dir: Path | None = None) -> str:
+    conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
+    questions = 0
+    commands: Counter[str] = Counter()
+    queries: Counter[str] = Counter()
+    days: set[str] = set()
+    for path in conversations:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        days.add(path.name[:10])
+        for msg in _USER_MSG.findall(text):
+            msg = msg.strip()
+            if msg.startswith("/"):
+                cmd, _, arg = msg.partition(" ")
+                commands[cmd.lower()] += 1
+                if cmd.lower() == "/rodar" and arg.split():
+                    queries[arg.split()[0]] += 1
+            elif msg:
+                questions += 1
+
+    feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
+    good = sum(e.get("avaliacao") == "positiva" for e in feedback)
+    bad = len(feedback) - good
+    tokens = UsageTracker(usage_file).month(key)
+    solutions = []
+    if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
+        solutions = sorted((Path(kb_dir) / "solucoes").glob(f"{key}-*.md"))
+
+    if not conversations and not feedback and not tokens.requests and not solutions:
+        return (f"Nada registrado em **{_label(key)}**. O relatório usa o histórico de "
+                "conversas (ligado em Configurações → Geral), as avaliações 👍/👎 e o uso da IA.")
+
+    lines = [f"## Relatório de {_label(key)}", "",
+             "| Indicador | Valor |", "|---|---|",
+             f"| Atendimentos (conversas) | {len(conversations)} em {len(days)} dia(s) |",
+             f"| Perguntas à IA/base | {questions} |",
+             f"| Comandos usados | {sum(commands.values())} |"]
+    if feedback:
+        lines.append(f"| Avaliações | 👍 {good} · 👎 {bad} ({good * 100 // len(feedback)}% positivas) |")
+    else:
+        lines.append("| Avaliações | nenhuma |")
+    lines.append(f"| Soluções salvas na base | {len(solutions)} |")
+    lines.append(f"| Uso da IA | {tokens.describe()} |")
+    if commands:
+        top = ", ".join(f"`{c}` ({n})" for c, n in commands.most_common(5))
+        lines += ["", f"**Comandos mais usados:** {top}"]
+    if queries:
+        top = ", ".join(f"`{q}` ({n})" for q, n in queries.most_common(5))
+        lines += ["", f"**Consultas salvas mais usadas:** {top}"]
+    if bad:
+        lines += ["", "Veja em `/feedback` as perguntas mal respondidas: são candidatas a "
+                  "novos documentos ou soluções na base."]
+    return "\n".join(lines)

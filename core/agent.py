@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
-from core import export, reminders, solutions
+from core import export, monitors, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
@@ -97,6 +97,9 @@ HELP_TEXT = """\
 | `/modelo <nome> [campo=valor ...]` | Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`) |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o banco ativo |
 | `/exportar [xlsx\\|csv]` | Salva o último resultado do banco em planilha |
+| `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
+| `/monitores [parar nome]` | Lista ou para os monitores |
+| `/relatorio [mês]` | Relatório do mês: atendimentos, avaliações, consultas e uso da IA |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/lembrar <quando> <texto>` | Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
@@ -145,6 +148,7 @@ class HybridAgent:
         self._last_result: tuple[db.QueryResult, str] | None = None  # para /exportar
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
         self.reminders = reminders.ReminderStore()
+        self.monitors = monitors.MonitorStore()
 
         self._graph = None
         self._llm = None
@@ -373,6 +377,17 @@ class HybridAgent:
                                keep=self._keep(name))
         if cmd == "/exportar":
             return self._export(arg)
+        if cmd == "/relatorio":
+            try:
+                key = report.parse_month(arg)
+            except ValueError as exc:
+                return f"⚠ {exc}"
+            return report.monthly_report(key, HISTORY_DIR,
+                                         kb_dir=Path(self.settings.knowledge_base_dir))
+        if cmd == "/monitorar":
+            return monitors.create(self.monitors, arg, self._queries())
+        if cmd == "/monitores":
+            return monitors.report(self.monitors, arg)
         if cmd == "/salvar-consulta":
             return solutions.save_query(self._last_sql, arg)
         if cmd == "/lembrar":
@@ -469,6 +484,10 @@ class HybridAgent:
                     + ", ".join(x.name for x in profiles) + ".")
         return db.DbConfig(p.host, p.port, p.database, p.user, p.statement_timeout_ms,
                            p.max_rows, password_env=password_env_var(p.name), profile=p.name)
+
+    def run_due_monitors(self) -> list[str]:
+        """Chamado pelo worker (a pedido da bandeja): executa os monitores vencidos."""
+        return monitors.run_due(self.monitors, self.db_cfg, self._queries())
 
     def _keep(self, label: str, sql: str = "") -> Callable[[db.QueryResult], None]:
         """Guarda o resultado bruto (para `/exportar`) e o SQL (para `/salvar-consulta`)."""
