@@ -9,16 +9,18 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QSettings, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot
 from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import (
-    QApplication, QDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
+    QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
 from core import autostart
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
+from core.backup import create_backup
 from core.solutions import save_solution
 from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, ORG_NAME, AppSettings
 from gui import theme
+from gui.background import run_in_background
 from gui.chat_window import ChatWindow
 from gui.hotkey import GlobalHotkey, pretty_hotkey
 from gui.settings_dialog import SettingsDialog
@@ -149,6 +151,9 @@ class TrayApp(QObject):
             lambda: self.team_folder_action.setVisible(bool(self.settings.team_folder.strip())))
         self.team_folder_action.setVisible(bool(self.settings.team_folder.strip()))
 
+        backup_action = QAction("Fazer backup dos dados…", menu)
+        backup_action.triggered.connect(self.make_backup)
+
         about_action = QAction("Sobre o SupAux", menu)
         about_action.triggered.connect(self.show_about)
 
@@ -163,6 +168,7 @@ class TrayApp(QObject):
         menu.addSeparator()
         menu.addAction(settings_action)
         menu.addAction(api_key_action)
+        menu.addAction(backup_action)
         menu.addAction(about_action)
         menu.addSeparator()
         menu.addAction(quit_action)
@@ -414,6 +420,28 @@ class TrayApp(QObject):
             "Já entra nas próximas buscas.", "bot")
         self._kb_signature = self._kb_folders_signature()
         self.chat.refresh_knowledge_base()  # na fila do worker, sem mensagem extra
+
+    @pyqtSlot()
+    def make_backup(self) -> None:
+        """Gera um .zip com os dados (sem o .env) numa pasta escolhida, fora da thread da GUI."""
+        dest = QFileDialog.getExistingDirectory(
+            self.chat if self.chat.isVisible() else None, "Onde salvar o backup do SupAux?",
+            str(Path.home()))
+        if not dest:
+            return
+        settings = AppSettings.load()
+
+        def done(result) -> None:
+            if isinstance(result, Exception):
+                self.chat.add_message(f"⚠ Não foi possível fazer o backup: {result}", "error")
+            else:
+                path, count = result
+                self.chat.add_message(
+                    f"💾 Backup criado com {count} arquivo(s): [{path.name}]({path.as_uri()})\n\n"
+                    "*A chave da OpenAI e as senhas (.env) não vão no backup.*", "bot")
+            self.chat.show_and_raise()
+
+        run_in_background(lambda: create_backup(Path(dest), settings), done, owner=self)
 
     @pyqtSlot()
     def check_reminders(self) -> None:

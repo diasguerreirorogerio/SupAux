@@ -78,6 +78,17 @@ Regras:
   próximos passos para confirmá-las.
 """
 
+CLIENT_REWRITE_PROMPT = """\
+Você reescreve textos técnicos de suporte para enviar ao CLIENTE final.
+- Português do Brasil, tom cordial e profissional, frases curtas.
+- Sem jargão técnico, sem SQL, sem nomes de tabelas, logs ou detalhes internos.
+- Explique o que aconteceu (se fizer sentido), o que foi feito e o que o cliente
+  precisa fazer, em passos numerados quando houver passos.
+- Não invente informações que não estejam no texto. Marcadores como [CPF] ou
+  [TELEFONE] devem ser mantidos exatamente como estão.
+- Responda só com o texto pronto para enviar, sem comentários.
+"""
+
 HELP_TEXT = """\
 **Comandos disponíveis** (funcionam com ou sem IA):
 
@@ -103,10 +114,12 @@ HELP_TEXT = """\
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
+| `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/relatorio [mês]` | Relatório do mês: atendimentos, avaliações, consultas e uso da IA |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/lembrar <quando> <texto>` | Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
+| `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/status` | Mostra o estado da IA, base e configurações |
@@ -382,6 +395,9 @@ class HybridAgent:
                                keep=self._keep(name))
         if cmd == "/exportar":
             return self._export(arg)
+        if cmd == "/hoje":
+            return report.today_report(datetime.now(), HISTORY_DIR,
+                                       reminders=self.reminders, monitors=self.monitors)
         if cmd == "/relatorio":
             try:
                 key = report.parse_month(arg)
@@ -389,6 +405,9 @@ class HybridAgent:
                 return f"⚠ {exc}"
             return report.monthly_report(key, HISTORY_DIR,
                                          kb_dir=Path(self.settings.knowledge_base_dir))
+        if cmd == "/para-cliente":
+            self._progress("Reescrevendo para o cliente")
+            return self._rewrite_for_client(arg)
         if cmd == "/nota":
             return notes.add_note(arg)
         if cmd == "/cliente":
@@ -459,6 +478,31 @@ class HybridAgent:
                 log.warning("Resumo com IA indisponível (%s); usando resumo local", reason)
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
+
+    def _rewrite_for_client(self, text: str) -> str:
+        if not text:
+            return ("Uso: `/para-cliente <texto técnico>` — ou clique com o botão direito numa "
+                    "resposta → *Reescrever para o cliente*.")
+        if not (self.llm_available and self._llm is not None):
+            return ("⚠ Reescrever para o cliente precisa da IA, que está indisponível agora "
+                    f"({self._llm_problem or 'modo offline'}). Enquanto isso, use um modelo "
+                    "pronto: `/modelos`.")
+        masked = self._for_llm(text)
+        try:
+            from langchain_core.messages import HumanMessage, SystemMessage
+
+            message = self._llm.invoke([SystemMessage(CLIENT_REWRITE_PROMPT), HumanMessage(masked)])
+            self.usage.record([message])
+        except Exception as exc:  # noqa: BLE001 - sem crédito/rede: explica e segue offline
+            reason = describe_error(exc)
+            self._llm_problem = reason
+            self._llm_blocked_until = time.monotonic() + _cooldown_for(exc)
+            return f"⚠ IA indisponível ({reason}). Use um modelo pronto: `/modelos`."
+        reply = "**Texto para o cliente** (clique direito → Copiar mensagem):\n\n" + _message_text(message)
+        if masked != text:
+            reply += ("\n\n*Dados pessoais foram mascarados antes de ir para a IA: troque os "
+                      "marcadores como [CPF] pelos dados reais antes de enviar.*")
+        return reply
 
     def _team_dir(self, sub: str) -> Path | None:
         """Subpasta da pasta compartilhada da equipe (None se não configurada)."""

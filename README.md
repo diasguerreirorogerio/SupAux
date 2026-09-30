@@ -51,6 +51,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Base de conhecimento da equipe: documentos em `<pasta da equipe>/base` entram na busca de todos
 - [x] Notas por cliente (`/nota`, `/cliente`), também consultadas pela IA
 - [x] "Não perturbe" no menu da bandeja (segura os avisos por 30 min, 1 h ou até amanhã)
+- [x] "Reescrever para o cliente": resposta técnica vira texto simples e cordial (IA)
+- [x] `/hoje`: painel do dia com atendimentos, lembretes, monitores e avaliações
+- [x] Backup dos dados em .zip pelo menu da bandeja (sem o .env)
 
 ## Online × offline
 
@@ -87,6 +90,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
+| `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
+| `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
@@ -197,6 +202,28 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Reescrever para o cliente
+
+Clique com o botão direito numa resposta → **Reescrever para o cliente** (ou use
+`/para-cliente <texto>`): a IA transforma o texto técnico numa mensagem cordial,
+sem jargão, SQL ou detalhes internos, com passos numerados quando houver. Os
+dados pessoais continuam mascarados antes de ir para a IA; se algum marcador
+como `[CPF]` aparecer, troque pelo dado real antes de enviar. Sem IA, use os
+modelos prontos (`/modelos`).
+
+## Painel do dia e backup
+
+`/hoje` mostra num lugar só os atendimentos e avaliações do dia, os lembretes de
+hoje (com os atrasados marcados) e a situação de cada monitor.
+
+Menu da bandeja → **Fazer backup dos dados…** gera
+`SupAux_backup_AAAA-MM-DD_HHMM.zip` na pasta escolhida, com histórico, notas,
+consultas, modelos, base de conhecimento (com as soluções salvas), lembretes,
+monitores, avaliações e as configurações (`configuracoes.json`). Para restaurar
+num computador novo: extraia a pasta `data/` dentro da pasta do SupAux e use
+Configurações → **Importar…** com o `configuracoes.json`. O `.env` (chave da
+OpenAI e senhas) nunca vai no backup; o índice da busca é recriado sozinho.
 
 ## Notas por cliente
 
@@ -383,6 +410,7 @@ core/solutions.py       Salvar resposta na base e /salvar-consulta
 core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
 core/report.py          Relatório do mês (/relatorio)
 core/notes.py           Notas por cliente (/nota, /cliente)
+core/backup.py          Backup dos dados em .zip (sem o .env)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
