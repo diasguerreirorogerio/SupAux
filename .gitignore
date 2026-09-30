@@ -3,7 +3,7 @@ __pycache__/
 .venv/
 venv/
 .env
-data/vectorstore/
+data/index/
 *.log
 build/
 dist/

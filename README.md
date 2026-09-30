@@ -5,12 +5,57 @@ e abre um chat com um agente de IA de suporte técnico.
 
 ## Status
 
-- [x] **Fase 1 — Interface:** bandeja, menu de contexto, chat, configurações, atalho global
-- [x] **Agente OpenAI:** LangChain `create_agent` (LangGraph) com memória da conversa
-- [ ] **Tools:** RAG, PostgreSQL read-only, e-mail
+- [x] Interface: bandeja, menu de contexto, chat, configurações, atalho global
+- [x] Agente OpenAI (LangChain `create_agent`) com memória da conversa
+- [x] RAG local: busca por palavras-chave (BM25) + semântica (embeddings OpenAI)
+- [x] Tool PostgreSQL estritamente read-only
+- [x] Tool de e-mail com confirmação do usuário
+- [x] **Modo offline**: funciona sem chave, sem crédito ou sem internet
 
-Sem `OPENAI_API_KEY` configurada, o chat usa um backend de teste
-(`core/agent.py::EchoAgent`) e avisa isso na resposta.
+## Online × offline
+
+| Situação | Comportamento |
+|---|---|
+| Chave OpenAI válida e com crédito | IA responde usando as tools; busca híbrida na base |
+| Sem `OPENAI_API_KEY` | Modo offline desde o início |
+| Sem crédito / chave inválida | Cai para offline na hora e não tenta a IA por 30 min (`/online` força) |
+| Sem internet / instabilidade | Cai para offline e tenta a IA de novo após 1 min |
+
+No modo offline, texto livre vira busca na base de conhecimento, e os comandos
+abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atual.
+
+| Comando | O que faz |
+|---|---|
+| `/buscar <texto>` | Busca na base de conhecimento |
+| `/sql <SELECT ...>` | Consulta read-only no PostgreSQL |
+| `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
+| `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
+| `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
+| `/reindexar` | Reprocessa a base (também no menu da bandeja) |
+| `/status`, `/online`, `/ajuda` | Estado, reconectar à IA, ajuda |
+
+## Base de conhecimento
+
+Coloque os arquivos em `data/knowledge_base/` (subpastas são aceitas):
+`.md .txt .sql .pdf .docx .log .csv .json .xml .yaml .html ...`.
+A indexação roda em segundo plano ao iniciar e é incremental: só arquivos novos
+ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
+então não há custo repetido. Sem crédito, a base continua funcionando por
+palavras-chave. Os arquivos em `exemplos/` servem só para teste.
+
+## Segurança
+
+- **Banco:** a consulta precisa ser uma única instrução SELECT (verificada por
+  parser, inclusive dentro de CTEs). Também são bloqueados `SELECT INTO`,
+  `FOR UPDATE` e funções como `pg_sleep`, `dblink` e `lo_*`. Além disso, a
+  sessão abre como `read only` e sempre termina com rollback, com timeout e
+  limite de linhas. Use um usuário com apenas `GRANT SELECT` mesmo assim.
+- **E-mail:** todo envio abre uma janela de confirmação com a prévia. É possível
+  restringir os domínios de destino em Configurações → E-mail.
+- **Segredos** ficam só no `.env` (`OPENAI_API_KEY`, `PG_PASSWORD`, `SMTP_USER`,
+  `SMTP_PASSWORD`). As Configurações guardam apenas parâmetros não sensíveis.
+- Com a IA online, trechos da base e resultados de consultas são enviados à
+  OpenAI para compor a resposta.
 
 ## Instalação
 
@@ -21,8 +66,8 @@ pip install -r requirements.txt
 copy .env.example .env          # Linux/macOS: cp .env.example .env
 ```
 
-Edite o `.env` e preencha `OPENAI_API_KEY=sk-...`. O modelo (padrão `gpt-4.1-mini`)
-e a temperatura podem ser trocados em **Configurações → IA / RAG**, sem reiniciar.
+Edite o `.env` (tudo é opcional) e ajuste host/banco/SMTP em **Configurações**.
+O modelo (padrão `gpt-4.1-mini`) pode ser trocado sem reiniciar.
 
 ## Execução
 
@@ -52,14 +97,16 @@ Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 ```
 main.py                 Ponto de entrada: segundo plano, instância única, logging
 SupAux.pyw              Atalho Windows (sem console)
-core/agent.py           Agente OpenAI (LangChain/LangGraph) + backend de teste
+core/agent.py           HybridAgent: OpenAI + tools, fallback offline, comandos /
 core/config.py          Preferências persistentes (QSettings), sem segredos
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
 gui/hotkey.py           Atalho global de teclado (pynput)
 gui/theme.py            Tema escuro (QSS) + ícone desenhado via QPainter
-tools/                  database_tools.py, email_tools.py (fase 2)
-rag/                    ingestion.py, retrieval.py (fase 2)
+tools/database_tools.py Validação SQL read-only + execução segura no PostgreSQL
+tools/email_tools.py    SMTP com validação, domínios permitidos e confirmação
+rag/ingestion.py        Ingestão incremental, chunking, cache de embeddings
+rag/retrieval.py        Busca híbrida BM25 + vetores (RRF)
 data/knowledge_base/    Manuais, notas de versão e scripts SQL a indexar
 ```

@@ -1,5 +1,293 @@
 """Ingestão da base de conhecimento (manuais, notas de versão, scripts SQL).
 
-A implementar na FASE 2: carregar arquivos de `data/knowledge_base`, dividir em
-chunks (splitter específico para SQL/Markdown) e vetorizar em Chroma local.
+Fluxo incremental:
+1. Varre `knowledge_base_dir` e calcula o hash de cada arquivo suportado.
+2. Só relê e redivide em chunks os arquivos novos ou alterados.
+3. Salva os chunks em `data/index/chunks.json` — suficiente para a busca
+   lexical (BM25), que funciona 100% offline.
+4. Opcionalmente (com chave e crédito na OpenAI) gera embeddings apenas dos
+   chunks ainda sem vetor, com cache por hash do texto. Falha de rede ou falta
+   de crédito NÃO interrompe a ingestão: a base segue funcionando via BM25.
 """
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Callable
+
+log = logging.getLogger(__name__)
+
+INDEX_DIR = Path("data/index")
+CHUNKS_FILE = INDEX_DIR / "chunks.json"
+EMBEDDINGS_FILE = INDEX_DIR / "embeddings.npy"
+EMBEDDINGS_KEYS_FILE = INDEX_DIR / "embeddings_keys.json"
+
+TEXT_EXTENSIONS = {
+    ".txt", ".md", ".markdown", ".rst", ".sql", ".log", ".csv", ".json",
+    ".xml", ".yaml", ".yml", ".ini", ".cfg", ".conf", ".html", ".htm",
+}
+SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".pdf", ".docx"}
+
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 150
+EMBED_BATCH = 64
+
+
+@dataclass
+class Chunk:
+    id: str            # "<caminho relativo>::<n>"
+    source: str        # caminho relativo à pasta da base
+    file_hash: str
+    text: str
+    text_hash: str
+    page: int | None = None
+
+
+@dataclass
+class IngestionReport:
+    files_total: int = 0
+    files_updated: int = 0
+    files_removed: int = 0
+    chunks_total: int = 0
+    embedded_total: int = 0
+    errors: list[str] = field(default_factory=list)
+    embeddings_error: str | None = None
+
+    def summary(self) -> str:
+        lines = [
+            f"- Arquivos indexados: **{self.files_total}** "
+            f"({self.files_updated} novos/alterados, {self.files_removed} removidos)",
+            f"- Trechos (chunks): **{self.chunks_total}**",
+            f"- Trechos com vetor semântico: **{self.embedded_total}**",
+        ]
+        if self.embeddings_error:
+            lines.append(f"- ⚠ Busca semântica indisponível: {self.embeddings_error} "
+                         "(a busca por palavras-chave continua funcionando)")
+        for err in self.errors[:10]:
+            lines.append(f"- ⚠ {err}")
+        return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# Leitura de arquivos
+# --------------------------------------------------------------------------- #
+def _file_hash(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for block in iter(lambda: fh.read(1 << 16), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _load_pages(path: Path) -> list[tuple[str, int | None]]:
+    """Retorna [(texto, página)] — página só faz sentido para PDF."""
+    ext = path.suffix.lower()
+    if ext == ".pdf":
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+        return [(page.extract_text() or "", i + 1) for i, page in enumerate(reader.pages)]
+    if ext == ".docx":
+        import docx
+
+        document = docx.Document(str(path))
+        parts = [p.text for p in document.paragraphs]
+        for table in document.tables:
+            for row in table.rows:
+                parts.append(" | ".join(cell.text for cell in row.cells))
+        return [("\n".join(parts), None)]
+    return [(_read_text(path), None)]
+
+
+def _splitter_for(ext: str):
+    from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
+
+    if ext in (".md", ".markdown"):
+        return RecursiveCharacterTextSplitter.from_language(
+            Language.MARKDOWN, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP
+        )
+    if ext == ".sql":
+        # Prefere quebrar entre instruções / blocos de comentário
+        return RecursiveCharacterTextSplitter(
+            separators=[";\n\n", ";\n", "\n\n", "\n", " ", ""],
+            keep_separator="end",
+            chunk_size=CHUNK_SIZE,
+            chunk_overlap=CHUNK_OVERLAP,
+        )
+    return RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+
+
+def _chunk_file(path: Path, rel: str, file_hash: str) -> list[Chunk]:
+    splitter = _splitter_for(path.suffix.lower())
+    chunks: list[Chunk] = []
+    for text, page in _load_pages(path):
+        for piece in splitter.split_text(text):
+            piece = piece.strip()
+            if len(piece) < 20:  # descarta ruído (cabeçalhos soltos, números de página)
+                continue
+            chunks.append(Chunk(
+                id=f"{rel}::{len(chunks)}",
+                source=rel,
+                file_hash=file_hash,
+                text=piece,
+                text_hash=hashlib.sha256(piece.encode("utf-8")).hexdigest(),
+                page=page,
+            ))
+    return chunks
+
+
+# --------------------------------------------------------------------------- #
+# Persistência
+# --------------------------------------------------------------------------- #
+def load_chunks() -> list[Chunk]:
+    if not CHUNKS_FILE.exists():
+        return []
+    try:
+        data = json.loads(CHUNKS_FILE.read_text(encoding="utf-8"))
+        return [Chunk(**item) for item in data]
+    except (ValueError, TypeError) as exc:
+        log.warning("Índice de chunks corrompido (%s); será recriado.", exc)
+        return []
+
+
+def _save_chunks(chunks: list[Chunk]) -> None:
+    INDEX_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CHUNKS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps([asdict(c) for c in chunks], ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CHUNKS_FILE)
+
+
+def load_embeddings(model: str):
+    """Retorna (dict text_hash -> índice, matriz numpy) ou (None, None)."""
+    try:
+        import numpy as np
+
+        meta = json.loads(EMBEDDINGS_KEYS_FILE.read_text(encoding="utf-8"))
+        if meta.get("model") != model:
+            return None, None
+        matrix = np.load(EMBEDDINGS_FILE)
+        keys = meta["keys"]
+        if len(keys) != matrix.shape[0]:
+            return None, None
+        return {k: i for i, k in enumerate(keys)}, matrix
+    except (OSError, ValueError, KeyError, ImportError):
+        return None, None
+
+
+def _save_embeddings(model: str, keys: list[str], matrix) -> None:
+    import numpy as np
+
+    INDEX_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(EMBEDDINGS_FILE, matrix)
+    EMBEDDINGS_KEYS_FILE.write_text(json.dumps({"model": model, "keys": keys}), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# Ingestão
+# --------------------------------------------------------------------------- #
+def ingest(
+    kb_dir: str | Path,
+    embed_fn: Callable[[list[str]], list[list[float]]] | None = None,
+    embedding_model: str = "",
+) -> IngestionReport:
+    """Atualiza o índice de forma incremental. Nunca levanta exceção por falha de embeddings."""
+    report = IngestionReport()
+    kb_path = Path(kb_dir)
+    kb_path.mkdir(parents=True, exist_ok=True)
+
+    previous = load_chunks()
+    by_source: dict[str, list[Chunk]] = {}
+    for chunk in previous:
+        by_source.setdefault(chunk.source, []).append(chunk)
+
+    files = sorted(
+        p for p in kb_path.rglob("*")
+        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS and not p.name.startswith(".")
+    )
+    chunks: list[Chunk] = []
+    seen: set[str] = set()
+    for path in files:
+        rel = path.relative_to(kb_path).as_posix()
+        seen.add(rel)
+        try:
+            fhash = _file_hash(path)
+            old = by_source.get(rel)
+            if old and old[0].file_hash == fhash:
+                chunks.extend(old)
+                continue
+            chunks.extend(_chunk_file(path, rel, fhash))
+            report.files_updated += 1
+        except Exception as exc:  # noqa: BLE001 - um arquivo ruim não derruba a ingestão
+            log.warning("Falha ao ler %s: %s", rel, exc)
+            report.errors.append(f"{rel}: {exc}")
+    report.files_removed = len(set(by_source) - seen)
+    report.files_total = len(files) - len(report.errors)
+    report.chunks_total = len(chunks)
+    _save_chunks(chunks)
+
+    if embed_fn is not None:
+        try:
+            report.embedded_total = _update_embeddings(chunks, embed_fn, embedding_model)
+        except Exception as exc:  # noqa: BLE001 - sem crédito/rede: segue só com BM25
+            log.warning("Embeddings indisponíveis: %s", exc)
+            report.embeddings_error = describe_error(exc)
+            key_index, _ = load_embeddings(embedding_model)
+            if key_index:
+                report.embedded_total = sum(1 for c in chunks if c.text_hash in key_index)
+    log.info("Ingestão concluída: %s arquivos, %s chunks", report.files_total, report.chunks_total)
+    return report
+
+
+def _update_embeddings(chunks: list[Chunk], embed_fn, model: str) -> int:
+    import numpy as np
+
+    key_index, matrix = load_embeddings(model)
+    key_index = key_index or {}
+    wanted = list(dict.fromkeys(c.text_hash for c in chunks))
+    texts = {c.text_hash: c.text for c in chunks}
+    missing = [h for h in wanted if h not in key_index]
+
+    vectors: dict[str, np.ndarray] = {h: matrix[i] for h, i in key_index.items() if h in texts}
+    try:
+        for start in range(0, len(missing), EMBED_BATCH):
+            batch = missing[start:start + EMBED_BATCH]
+            for h, vec in zip(batch, embed_fn([texts[h] for h in batch])):
+                vectors[h] = np.asarray(vec, dtype=np.float32)
+    finally:
+        # Salva o que já foi calculado, mesmo se o crédito acabar no meio
+        if vectors:
+            keys = [h for h in wanted if h in vectors]
+            _save_embeddings(model, keys, np.vstack([vectors[h] for h in keys]))
+    return sum(1 for c in chunks if c.text_hash in vectors)
+
+
+def describe_error(exc: Exception) -> str:
+    """Mensagem curta e amigável para erros da OpenAI (sem chave, sem crédito, rede)."""
+    try:
+        import openai
+    except ImportError:  # pragma: no cover
+        return str(exc)
+    if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError)):
+        return "chave da OpenAI inválida ou sem permissão"
+    if isinstance(exc, openai.RateLimitError):
+        if getattr(exc, "code", None) == "insufficient_quota":
+            return "conta OpenAI sem créditos"
+        return "limite de requisições da OpenAI atingido"
+    if isinstance(exc, (openai.APIConnectionError, openai.APITimeoutError)):
+        return "sem conexão com a OpenAI"
+    if isinstance(exc, openai.NotFoundError):
+        return "modelo não encontrado na OpenAI"
+    return str(exc) or exc.__class__.__name__

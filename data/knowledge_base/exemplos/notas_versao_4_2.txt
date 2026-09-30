@@ -1,0 +1,6 @@
+NOTAS DE VERSÃO 4.2 (EXEMPLO)
+
+- Novo relatório de faturamento por centro de custo.
+- Correção: nota fiscal eletrônica rejeitada com código 539 (duplicidade) quando
+  o número da nota era reaproveitado após cancelamento.
+- O tempo de bloqueio de login após tentativas inválidas passou de 15 para 30 minutos.

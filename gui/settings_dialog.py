@@ -109,7 +109,8 @@ class SettingsDialog(QDialog):
         form.addRow("Usuário (read-only):", self.pg_user)
         form.addRow("Timeout por consulta:", self.pg_timeout)
         form.addRow("Máx. de linhas:", self.pg_max_rows)
-        form.addRow(_hint("Apenas SELECT é permitido. Use um usuário com GRANT SELECT somente."))
+        form.addRow(_hint("Apenas SELECT é permitido. Use um usuário com GRANT SELECT somente. "
+                          "Senha no .env (PG_PASSWORD); PG_DSN no .env substitui estes campos."))
         return w
 
     def _email_tab(self) -> QWidget:
@@ -121,11 +122,16 @@ class SettingsDialog(QDialog):
         self.smtp_tls = QCheckBox("Usar STARTTLS", checked=s.smtp_use_tls)
         self.smtp_from = QLineEdit(s.smtp_from)
         self.email_to = QLineEdit(s.email_default_to)
+        self.email_domains = QLineEdit(s.email_allowed_domains)
+        self.email_domains.setPlaceholderText("vazio = qualquer domínio")
         form.addRow("Servidor SMTP:", self.smtp_host)
         form.addRow("Porta:", self.smtp_port)
         form.addRow(self.smtp_tls)
         form.addRow("Remetente:", self.smtp_from)
         form.addRow("Destinatário padrão:", self.email_to)
+        form.addRow("Domínios permitidos:", self.email_domains)
+        form.addRow(_hint("Ex.: empresa.com, cliente.com.br. Todo envio pede confirmação. "
+                          "Usuário e senha SMTP ficam no .env (SMTP_USER / SMTP_PASSWORD)."))
         return w
 
     # ----------------------------- resultado ----------------------------- #
@@ -150,4 +156,5 @@ class SettingsDialog(QDialog):
             smtp_use_tls=self.smtp_tls.isChecked(),
             smtp_from=self.smtp_from.text().strip(),
             email_default_to=self.email_to.text().strip(),
+            email_allowed_domains=self.email_domains.text().strip(),
         )

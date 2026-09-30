@@ -50,6 +50,9 @@ class TrayApp(QObject):
         self.open_action.setFont(font)
         self.open_action.triggered.connect(self.chat.show_and_raise)
 
+        reindex_action = QAction("Reindexar base de conhecimento", menu)
+        reindex_action.triggered.connect(self.chat.reindex)
+
         settings_action = QAction("Configurações", menu)
         settings_action.triggered.connect(self.open_settings)
 
@@ -57,6 +60,7 @@ class TrayApp(QObject):
         quit_action.triggered.connect(self.quit)
 
         menu.addAction(self.open_action)
+        menu.addAction(reindex_action)
         menu.addAction(settings_action)
         menu.addSeparator()
         menu.addAction(quit_action)
@@ -108,9 +112,7 @@ class TrayApp(QObject):
                 old, self.settings = self.settings, self._settings_dialog.result_settings()
                 self.settings.save()
                 self._apply_hotkey()
-                if (old.llm_model, old.llm_temperature) != (
-                    self.settings.llm_model, self.settings.llm_temperature
-                ):
+                if _agent_fields(old) != _agent_fields(self.settings):
                     self.chat.set_agent(build_agent(self.settings))
                 log.info("Configurações salvas.")
         finally:
@@ -130,3 +132,11 @@ class TrayApp(QObject):
         self.tray.hide()
         self.chat.shutdown()
         self.app.quit()
+
+
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "show_tray_notifications"}
+
+
+def _agent_fields(settings: AppSettings) -> dict:
+    """Configurações que exigem recriar o agente (IA, base, banco, e-mail)."""
+    return {k: v for k, v in vars(settings).items() if k not in _UI_ONLY_FIELDS}

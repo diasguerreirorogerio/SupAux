@@ -6,7 +6,9 @@
 """
 from __future__ import annotations
 
+import html
 import logging
+import threading
 from datetime import datetime
 
 from PyQt6.QtCore import QObject, QSize, Qt, QThread, QTimer, pyqtSignal, pyqtSlot
@@ -15,6 +17,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -25,6 +28,7 @@ from PyQt6.QtWidgets import (
 
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
+from tools.email_tools import EmailDraft
 from gui import theme
 
 log = logging.getLogger(__name__)
@@ -32,20 +36,81 @@ log = logging.getLogger(__name__)
 WELCOME_MESSAGE = (
     "Olá! Sou o **SupAux**, seu assistente de suporte técnico.\n\n"
     "Posso consultar manuais e notas de versão, rodar consultas de diagnóstico "
-    "(somente leitura) no banco e enviar e-mails técnicos. Como posso ajudar?"
+    "(somente leitura) no banco e enviar e-mails técnicos. Como posso ajudar?\n\n"
+    "*Digite `/ajuda` para ver os comandos.*"
 )
 
 
 # --------------------------------------------------------------------------- #
 # Worker: executa o agente fora da thread da GUI
 # --------------------------------------------------------------------------- #
+class ConfirmationRequest:
+    """Pergunta da thread do worker para a GUI; o worker aguarda a resposta."""
+
+    def __init__(self, draft: EmailDraft) -> None:
+        self.draft = draft
+        self.approved = False
+        self._done = threading.Event()
+
+    def answer(self, approved: bool) -> None:
+        self.approved = approved
+        self._done.set()
+
+    def wait(self) -> bool:
+        self._done.wait()
+        return self.approved
+
+
 class AgentWorker(QObject):
     response_ready = pyqtSignal(str)
     error = pyqtSignal(str)
+    notice = pyqtSignal(str)                  # aviso espontâneo (ex.: modo offline)
+    status_changed = pyqtSignal(str, bool)    # (texto, online?)
+    confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
 
     def __init__(self, agent: SupportAgent) -> None:
         super().__init__()
+        self._pending: ConfirmationRequest | None = None
+        self._shutting_down = False
         self._agent = agent
+        self._attach(agent)
+
+    def _attach(self, agent: SupportAgent) -> None:
+        self._agent = agent
+        if hasattr(agent, "confirm_email"):
+            agent.confirm_email = self._confirm_email
+
+    def _confirm_email(self, draft: EmailDraft) -> bool:
+        """Chamado pelo agente NA THREAD DO WORKER: bloqueia até o usuário responder."""
+        if self._shutting_down:
+            return False
+        self._pending = ConfirmationRequest(draft)
+        self.confirmation_needed.emit(self._pending)
+        approved = self._pending.wait()
+        self._pending = None
+        return approved
+
+    def cancel_pending(self) -> None:
+        """Chamado pela GUI no encerramento, para não deixar o worker travado."""
+        self._shutting_down = True
+        if self._pending is not None:
+            self._pending.answer(False)
+
+    def _emit_status(self) -> None:
+        if hasattr(self._agent, "status"):
+            self.status_changed.emit(*self._agent.status())
+
+    @pyqtSlot()
+    def warmup(self) -> None:
+        try:
+            if hasattr(self._agent, "warmup"):
+                text = self._agent.warmup()
+                if text:
+                    self.notice.emit(text)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("Falha ao preparar o agente")
+            self.error.emit(f"falha ao carregar a base de conhecimento: {exc}")
+        self._emit_status()
 
     @pyqtSlot(str)
     def process(self, message: str) -> None:
@@ -54,6 +119,7 @@ class AgentWorker(QObject):
         except Exception as exc:  # noqa: BLE001 - qualquer falha vira mensagem na UI
             log.exception("Erro ao processar mensagem")
             self.error.emit(str(exc) or exc.__class__.__name__)
+        self._emit_status()
 
     @pyqtSlot()
     def reset(self) -> None:
@@ -61,7 +127,8 @@ class AgentWorker(QObject):
 
     @pyqtSlot(object)
     def set_agent(self, agent: SupportAgent) -> None:
-        self._agent = agent
+        self._attach(agent)
+        self.warmup()
 
 
 # --------------------------------------------------------------------------- #
@@ -161,6 +228,7 @@ class ChatWindow(QWidget):
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str)
     _reset_request = pyqtSignal()
+    _warmup_request = pyqtSignal()
     _agent_changed = pyqtSignal(object)
 
     DEFAULT_SIZE = QSize(420, 620)
@@ -203,11 +271,12 @@ class ChatWindow(QWidget):
         titles.setSpacing(0)
         titles.addWidget(QLabel("SupAux", objectName="HeaderTitle"))
         self.status_label = QLabel(objectName="HeaderSubtitle")
+        # Textos longos (ex.: motivo do modo offline) são cortados em vez de alargar a janela
+        self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         titles.addWidget(self.status_label)
         h.addWidget(avatar)
         h.addSpacing(6)
-        h.addLayout(titles)
-        h.addStretch(1)
+        h.addLayout(titles, 1)
         clear_btn = QPushButton("⟲", objectName="IconButton", toolTip="Nova conversa (Ctrl+L)")
         clear_btn.clicked.connect(self.clear_conversation)
         settings_btn = QPushButton("⚙", objectName="IconButton", toolTip="Configurações")
@@ -252,7 +321,9 @@ class ChatWindow(QWidget):
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         root.addWidget(bar)
 
-        self._set_status("Online", theme.SUCCESS)
+        self._online = True
+        self._status_text = "Iniciando…"
+        self._set_status(self._status_text, theme.TEXT_MUTED)
         self._update_send_state()
 
     def _setup_worker(self, agent: SupportAgent) -> None:
@@ -262,11 +333,16 @@ class ChatWindow(QWidget):
         self._worker.moveToThread(self._thread)
         self._request.connect(self._worker.process)
         self._reset_request.connect(self._worker.reset)
+        self._warmup_request.connect(self._worker.warmup)
+        self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
+        self._worker.status_changed.connect(self._on_status_changed)
+        self._worker.confirmation_needed.connect(self._confirm_email)
         self._agent_changed.connect(self._worker.set_agent)
         self._worker.response_ready.connect(self._on_response)
         self._worker.error.connect(self._on_error)
         self._thread.finished.connect(self._worker.deleteLater)
         self._thread.start()
+        self._warmup_request.emit()  # indexa a base em segundo plano
 
     def _setup_shortcuts(self) -> None:
         QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
@@ -287,7 +363,7 @@ class ChatWindow(QWidget):
         """Troca o backend (ex.: após mudar o modelo). Aplicado na thread do worker,
         depois de qualquer mensagem em andamento; a conversa recomeça do zero."""
         self._agent_changed.emit(agent)
-        self.add_message("_Configurações aplicadas. Nova conversa iniciada._", "bot")
+        self.add_message("*Configurações aplicadas. Nova conversa iniciada.*", "bot")
 
     def add_message(self, text: str, role: str) -> None:
         bubble = MessageBubble(text, role)
@@ -329,13 +405,51 @@ class ChatWindow(QWidget):
         else:
             self._typing_timer.stop()
             self.typing_label.hide()
-            self._set_status("Online", theme.SUCCESS)
+            self._show_idle_status()
             self.input.setFocus()
         self._update_send_state()
 
     def _animate_typing(self) -> None:
         self._typing_dots = self._typing_dots % 3 + 1
         self.typing_label.setText("SupAux está digitando" + "." * self._typing_dots)
+
+    @pyqtSlot(str, bool)
+    def _on_status_changed(self, text: str, online: bool) -> None:
+        self._status_text, self._online = text, online
+        if not self._busy:
+            self._show_idle_status()
+
+    def _show_idle_status(self) -> None:
+        self._set_status(self._status_text, theme.SUCCESS if self._online else theme.WARNING)
+        self.status_label.setToolTip(self._status_text)
+
+    @pyqtSlot(object)
+    def _confirm_email(self, request: ConfirmationRequest) -> None:
+        """Pré-visualiza o e-mail e pede confirmação explícita (thread da GUI)."""
+        draft = request.draft
+        self.show_and_raise()
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Confirmar envio de e-mail")
+        box.setText(f"<b>Enviar este e-mail?</b><br><br>"
+                    f"<b>Para:</b> {html.escape(', '.join(draft.to))}<br>"
+                    f"<b>Assunto:</b> {html.escape(draft.subject)}")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        details = draft.body
+        if draft.attachment_name:
+            details += f"\n\n[Anexo: {draft.attachment_name}]\n\n{draft.attachment_text or ''}"
+        box.setDetailedText(details)
+        send = box.addButton("Enviar", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(send)
+        box.exec()
+        request.answer(box.clickedButton() is send)
+
+    def reindex(self) -> None:
+        """Reindexa a base de conhecimento (menu da bandeja)."""
+        self.show_and_raise()
+        self.input.setPlainText("/reindexar")
+        self.send_message()
 
     def _set_status(self, text: str, color: str) -> None:
         self.status_label.setText(f'<span style="color:{color}">●</span> {text}')
@@ -393,6 +507,7 @@ class ChatWindow(QWidget):
 
     def shutdown(self) -> None:
         """Encerra a thread do worker (chamado apenas no 'Sair' real)."""
+        self._worker.cancel_pending()
         self._thread.quit()
         if not self._thread.wait(3000):
             log.warning("Worker do agente não finalizou a tempo; encerrando mesmo assim.")

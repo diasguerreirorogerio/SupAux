@@ -18,7 +18,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from dotenv import load_dotenv
-from PyQt6.QtCore import QStandardPaths
+from PyQt6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
@@ -124,6 +124,14 @@ def start_instance_server(tray: TrayApp) -> QLocalServer:
     return server
 
 
+def install_translations(app: QApplication) -> None:
+    """Traduz os textos padrão do Qt (botões de diálogos, menus de contexto) para pt-BR."""
+    translator = QTranslator(app)
+    path = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if translator.load(QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil), "qtbase", "_", path):
+        app.installTranslator(translator)
+
+
 # --------------------------------------------------------------------------- #
 def main() -> int:
     parser = argparse.ArgumentParser(description=APP_DISPLAY_NAME)
@@ -147,6 +155,7 @@ def main() -> int:
     app.setWindowIcon(theme.create_app_icon())
     app.setFont(theme.app_font())
     app.setStyleSheet(theme.STYLESHEET)
+    install_translations(app)
 
     log_file = setup_logging(console=opts.foreground)
     log = logging.getLogger("supaux")

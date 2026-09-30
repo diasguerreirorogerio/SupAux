@@ -41,6 +41,7 @@ class AppSettings:
     smtp_use_tls: bool = True
     smtp_from: str = ""
     email_default_to: str = ""
+    email_allowed_domains: str = ""  # ex.: "empresa.com, cliente.com.br"; vazio = qualquer
 
     @classmethod
     def load(cls) -> "AppSettings":

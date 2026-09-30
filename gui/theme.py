@@ -17,6 +17,7 @@ USER_BUBBLE = "#3867d6"
 BOT_BUBBLE = "#2f323a"
 ERROR = "#ff6b6b"
 SUCCESS = "#3ecf8e"
+WARNING = "#f5a524"
 
 STYLESHEET = f"""
 QWidget {{
