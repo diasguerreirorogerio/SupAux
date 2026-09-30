@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QSettings, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot
@@ -10,6 +11,8 @@ from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from core import autostart
+from core.export import EXPORT_DIR
+from core.reminders import ReminderStore
 from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, ORG_NAME, AppSettings
 from gui import theme
@@ -23,6 +26,8 @@ log = logging.getLogger(__name__)
 
 ONBOARDING_KEY = "onboarding/api_key_offered"
 KB_POLL_INTERVAL_MS = 15_000
+REMINDER_POLL_INTERVAL_MS = 20_000
+MAX_CLIPBOARD_CHARS = 4000
 
 
 def _folder_signature(folder: Path) -> frozenset:
@@ -74,6 +79,13 @@ class TrayApp(QObject):
         self._kb_timer.timeout.connect(self._check_knowledge_base)
         self._kb_timer.start()
 
+        # Lembretes (/lembrar): gravados pelo agente em data/lembretes.json
+        self.reminders = ReminderStore()
+        self._reminder_timer = QTimer(self, interval=REMINDER_POLL_INTERVAL_MS)
+        self._reminder_timer.timeout.connect(self.check_reminders)
+        self._reminder_timer.start()
+        QTimer.singleShot(3000, self.check_reminders)  # os que venceram com o app fechado
+
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
         self.tray.messageClicked.connect(self.chat.show_and_raise)
@@ -96,6 +108,9 @@ class TrayApp(QObject):
         self.open_action.setFont(font)
         self.open_action.triggered.connect(self.chat.show_and_raise)
 
+        ask_clip_action = QAction("Perguntar sobre o texto copiado", menu)
+        ask_clip_action.triggered.connect(self.ask_about_clipboard)
+
         reindex_action = QAction("Reindexar base de conhecimento", menu)
         reindex_action.triggered.connect(self.chat.reindex)
 
@@ -110,6 +125,7 @@ class TrayApp(QObject):
                           lambda: _open_folder(Path(self.settings.knowledge_base_dir)))
         folders.addAction("Consultas salvas", lambda: _open_folder(Path("data/consultas")))
         folders.addAction("Modelos de resposta", lambda: _open_folder(Path("data/modelos")))
+        folders.addAction("Exportações (planilhas)", lambda: _open_folder(EXPORT_DIR))
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
         self.team_folder_action = folders.addAction(
@@ -125,6 +141,7 @@ class TrayApp(QObject):
         quit_action.triggered.connect(self.quit)
 
         menu.addAction(self.open_action)
+        menu.addAction(ask_clip_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
         menu.addSeparator()
@@ -296,6 +313,33 @@ class TrayApp(QObject):
             # a reindexação explícita abaixo já cobre a mudança: evita repetir no automático
             self._kb_signature = _folder_signature(Path(self.settings.knowledge_base_dir))
             self.chat.reindex()
+
+    @pyqtSlot()
+    def ask_about_clipboard(self) -> None:
+        """Abre o chat com o texto copiado (erro, log, e-mail do cliente) já citado."""
+        text = QApplication.clipboard().text().strip()
+        if not text:
+            self.chat.show_and_raise()
+            self.chat.add_message("A área de transferência está vazia: copie o texto do erro "
+                                  "(Ctrl+C) e tente de novo.", "error")
+            return
+        if len(text) > MAX_CLIPBOARD_CHARS:
+            text = text[:MAX_CLIPBOARD_CHARS] + "\n[…texto cortado…]"
+        self.chat.ask_about(text)
+
+    @pyqtSlot()
+    def check_reminders(self) -> None:
+        now = datetime.now()
+        for reminder in self.reminders.pop_due(now):
+            late = now - reminder.due
+            suffix = f" (era para {reminder.due:%H:%M})" if late.total_seconds() > 120 else ""
+            self.chat.add_message(f"⏰ **Lembrete:** {reminder.text}{suffix}", "bot")
+            # lembrete foi pedido explicitamente: avisa mesmo com as notificações desligadas
+            if self.tray.isVisible():
+                self.tray.showMessage("⏰ Lembrete - SupAux", reminder.text + suffix,
+                                      QSystemTrayIcon.MessageIcon.Information, 15000)
+            else:
+                self.chat.show_and_raise()
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible():

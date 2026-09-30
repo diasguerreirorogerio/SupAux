@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from typing import Callable
 
 import sqlglot
 from sqlglot import exp
@@ -264,10 +265,15 @@ def describe_table(cfg: DbConfig, table: str) -> QueryResult:
     return run_readonly_query(sql, cfg, params)
 
 
-def safe_run(fn, *args) -> str:
-    """Executa e devolve texto (para tools/comandos) — nunca propaga exceção."""
+def safe_run(fn, *args, keep: Callable[[QueryResult], None] | None = None) -> str:
+    """Executa e devolve texto (para tools/comandos) — nunca propaga exceção.
+
+    `keep` recebe o resultado bruto (ex.: para `/exportar` depois)."""
     try:
-        return fn(*args).to_markdown()
+        result = fn(*args)
+        if keep is not None:
+            keep(result)
+        return result.to_markdown()
     except QueryRejected as exc:
         return f"⛔ Consulta bloqueada: {exc}"
     except DatabaseUnavailable as exc:

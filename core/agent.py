@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
+from core import export, reminders
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
@@ -58,6 +59,10 @@ Ferramentas:
   na base de conhecimento e diga em que tela/campo ela aparece.
 - Dados pessoais podem chegar mascarados ([CPF], [CNPJ], [TELEFONE], m***@...):
   não tente reconstruí-los; oriente o analista a consultar o dado localmente.
+- criar_lembrete: quando o usuário pedir para ser lembrado de algo (ex.: retornar
+  ao cliente em 30 minutos).
+- Resultados do banco podem ser salvos em planilha com o comando `/exportar`;
+  sugira-o quando o usuário quiser a lista completa ou enviar a alguém.
 - enviar_email: só quando o usuário pedir explicitamente. O usuário sempre
   confirma o envio numa janela antes de o e-mail sair.
 
@@ -89,6 +94,9 @@ HELP_TEXT = """\
 | `/modelos` | Lista os modelos de resposta ao cliente |
 | `/modelo <nome> [campo=valor ...]` | Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`) |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o banco ativo |
+| `/exportar [xlsx\\|csv]` | Salva o último resultado do banco em planilha |
+| `/lembrar <quando> <texto>` | Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`) |
+| `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/status` | Mostra o estado da IA, base e configurações |
@@ -131,6 +139,8 @@ class HybridAgent:
         self.usage = UsageTracker()
         self._history_file: Path | None = None
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
+        self._last_result: tuple[db.QueryResult, str] | None = None  # para /exportar
+        self.reminders = reminders.ReminderStore()
 
         self._graph = None
         self._llm = None
@@ -355,7 +365,14 @@ class HybridAgent:
                 name, values = saved.parse_run_args(arg)
             except db.QueryRejected as exc:
                 return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
-            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries())
+            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
+                               keep=self._keep(name))
+        if cmd == "/exportar":
+            return self._export(arg)
+        if cmd == "/lembrar":
+            return reminders.create(self.reminders, arg)
+        if cmd == "/lembretes":
+            return reminders.report(self.reminders, arg)
         if cmd in ("/sql", "/tabelas", "/tabela"):
             self._progress("Consultando o banco de dados")
         elif cmd in ("/email", "/enviar-log"):
@@ -363,11 +380,15 @@ class HybridAgent:
         elif cmd == "/reindexar":
             self._progress("Reindexando a base de conhecimento")
         if cmd == "/sql":
-            return db.safe_run(db.run_readonly_query, arg, self.db_cfg) if arg else "Uso: `/sql SELECT ...`"
+            if not arg:
+                return "Uso: `/sql SELECT ...`"
+            return db.safe_run(db.run_readonly_query, arg, self.db_cfg, keep=self._keep("sql"))
         if cmd == "/tabelas":
-            return db.safe_run(db.list_tables, self.db_cfg, arg or None)
+            return db.safe_run(db.list_tables, self.db_cfg, arg or None, keep=self._keep("tabelas"))
         if cmd == "/tabela":
-            return db.safe_run(db.describe_table, self.db_cfg, arg) if arg else "Uso: `/tabela <nome>`"
+            if not arg:
+                return "Uso: `/tabela <nome>`"
+            return db.safe_run(db.describe_table, self.db_cfg, arg, keep=self._keep(f"tabela {arg}"))
         if cmd == "/email":
             parts = [p.strip() for p in arg.split("|", 2)]
             if len(parts) != 3:
@@ -442,6 +463,28 @@ class HybridAgent:
                     + ", ".join(x.name for x in profiles) + ".")
         return db.DbConfig(p.host, p.port, p.database, p.user, p.statement_timeout_ms,
                            p.max_rows, password_env=password_env_var(p.name), profile=p.name)
+
+    def _keep(self, label: str) -> Callable[[db.QueryResult], None]:
+        """Guarda o resultado bruto da última consulta para `/exportar`."""
+        def keep(result: db.QueryResult) -> None:
+            if result.columns:
+                self._last_result = (result, label)
+        return keep
+
+    def _export(self, arg: str) -> str:
+        if self._last_result is None:
+            return ("Nada para exportar ainda. Rode uma consulta (`/sql`, `/rodar` ou peça à IA) "
+                    "e depois use `/exportar` (planilha Excel) ou `/exportar csv`.")
+        result, label = self._last_result
+        try:
+            path = export.export_result(result, arg.strip() or "xlsx", label)
+        except ValueError as exc:
+            return f"⚠ {exc}"
+        except OSError as exc:
+            return f"⚠ Não foi possível salvar a exportação: {exc}"
+        note = " (resultado truncado pelo limite de linhas)" if result.truncated else ""
+        return (f"📄 {len(result.rows)} linha(s) de **{label}** exportada(s){note}: "
+                f"[{path.name}]({path.resolve().as_uri()})")
 
     def _switch_database(self, name: str) -> str:
         """/banco lista os perfis; /banco <nome> troca o banco ativo (e grava a escolha)."""
@@ -577,13 +620,15 @@ class HybridAgent:
         def listar_tabelas(esquema: str = "") -> str:
             """Lista as tabelas e views do PostgreSQL (opcionalmente de um schema, ex.: 'public')."""
             agent._progress("Listando tabelas do banco")
-            return db.safe_run(db.list_tables, agent.db_cfg, esquema or None)
+            return db.safe_run(db.list_tables, agent.db_cfg, esquema or None,
+                               keep=agent._keep("tabelas"))
 
         @tool
         def descrever_tabela(tabela: str) -> str:
             """Mostra colunas, tipos e nulabilidade de uma tabela ('schema.tabela' ou 'tabela')."""
             agent._progress(f"Lendo a estrutura de {tabela}")
-            return db.safe_run(db.describe_table, agent.db_cfg, tabela)
+            return db.safe_run(db.describe_table, agent.db_cfg, tabela,
+                               keep=agent._keep(f"tabela {tabela}"))
 
         @tool
         def consultar_banco(sql: str, perfil: str = "") -> str:
@@ -595,7 +640,8 @@ class HybridAgent:
             if isinstance(cfg, str):
                 return cfg
             agent._progress(f"Consultando o banco {cfg.profile or ''}".rstrip())
-            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, cfg))
+            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, cfg,
+                                              keep=agent._keep("consulta")))
 
         @tool
         def listar_modelos_resposta() -> str:
@@ -632,7 +678,14 @@ class HybridAgent:
             if isinstance(cfg, str):
                 return cfg
             agent._progress(f"Executando a consulta {nome}")
-            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg, agent._queries()))
+            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg,
+                                              agent._queries(), keep=agent._keep(nome)))
+
+        @tool
+        def criar_lembrete(quando: str, texto: str) -> str:
+            """Cria um lembrete para o analista (aviso na bandeja no horário). Use quando ele
+            pedir "me lembre de...". `quando`: prazo como '30m', '2h', '1h30' ou horário '14:30'."""
+            return reminders.create(agent.reminders, f"{quando.strip()} {texto}")
 
         @tool
         def enviar_email(destinatarios: str, assunto: str, corpo: str,
@@ -647,7 +700,8 @@ class HybridAgent:
             return mail.send_email(draft, agent.smtp_cfg, agent.confirm_email)
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
-                listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas, descrever_tabela, consultar_banco, enviar_email]
+                listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
+                descrever_tabela, consultar_banco, criar_lembrete, enviar_email]
 
 
 # --------------------------------------------------------------------------- #

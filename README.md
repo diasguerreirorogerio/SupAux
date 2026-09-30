@@ -40,6 +40,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Base de conhecimento lê páginas HTML salvas, e-mails `.eml` e planilhas `.xlsx`
 - [x] Pasta compartilhada da equipe para consultas salvas e modelos de resposta
 - [x] Ícone da bandeja mostra o status: verde = IA online, amarelo = modo offline
+- [x] `/exportar`: último resultado do banco em planilha Excel (.xlsx) ou CSV
+- [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja
+- [x] "Perguntar sobre o texto copiado" no menu da bandeja
 
 ## Online × offline
 
@@ -67,6 +70,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
 | `/fontes` | Lista os documentos da base, com links para abrir |
+| `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
+| `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
+| `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
@@ -145,6 +151,24 @@ todos, marcados com 👥 em `/consultas` e `/modelos`. Se um arquivo local tiver
 mesmo nome, vale o local; se a pasta de rede estiver fora do ar, o SupAux segue
 só com os arquivos locais. A pasta abre pelo menu da bandeja → *Abrir pasta* →
 *Pasta da equipe*.
+
+### Exportar para planilha
+
+Depois de qualquer consulta (`/sql`, `/rodar`, `/tabelas` ou uma consulta feita
+pela IA), `/exportar` salva o resultado em Excel e `/exportar csv` em CSV (separado
+por `;`, abre direto no Excel em português). Os arquivos ficam em
+`data/exportacoes/` e a resposta traz um link para abrir. A planilha tem os
+valores completos (sem mascarar), porque não sai do computador.
+
+## Lembretes
+
+`/lembrar 30m retornar ao cliente do chamado 123` cria um lembrete; também vale
+`2h`, `1h30` ou um horário, como `/lembrar 14:30 conferir o backup`. Com a IA
+online, basta pedir "me lembre de ver a fila em 15 minutos". No horário aparece
+um aviso na bandeja e a mensagem no chat, mesmo com as notificações desligadas.
+Os lembretes ficam em `data/lembretes.json`: se o SupAux estiver fechado na hora,
+o aviso aparece ao abrir. `/lembretes` lista os pendentes e
+`/lembretes cancelar 2` cancela.
 
 ## Segurança
 
@@ -230,6 +254,9 @@ O CI (GitHub Actions) faz isso automaticamente.
 
 - **Duplo clique** no ícone da bandeja: abre o chat (perto do relógio).
 - **Botão direito** no ícone: *Abrir Chat*, *Configurações*, *Sair*.
+- **Perguntar sobre o texto copiado:** copie um erro, log ou e-mail do cliente
+  (Ctrl+C) e use este item do menu da bandeja: o chat abre com o texto já citado,
+  é só completar a pergunta.
 - **Bolinha no ícone:** verde = IA online; amarela = modo offline (sem chave,
   sem crédito ou sem rede). Passe o mouse no ícone para ver o motivo.
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
@@ -249,7 +276,8 @@ O CI (GitHub Actions) faz isso automaticamente.
 
 Dados locais (fora do git): `data/feedback.jsonl`, `data/conversas/` (uma conversa por arquivo `.md`,
 pode ser desligado em Configurações), `data/usage.json` (tokens por mês) e
-`data/index/` (índice da base).
+`data/index/` (índice da base), `data/exportacoes/` (planilhas exportadas) e
+`data/lembretes.json` (lembretes pendentes).
 
 Logs: `%APPDATA%\SupAux\SupAux\supaux.log` (Windows) ou
 `~/.local/share/SupAux/SupAux/supaux.log` (Linux).
@@ -271,6 +299,8 @@ core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
 core/history.py         Consulta às conversas salvas (/historico)
 core/db_profiles.py     Perfis de banco (Produção, Homologação...)
 core/templates.py       Modelos de resposta ao cliente (data/modelos)
+core/export.py          Exportação do último resultado para .xlsx/.csv (/exportar)
+core/reminders.py       Lembretes (/lembrar, /lembretes) em data/lembretes.json
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
