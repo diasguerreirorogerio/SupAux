@@ -29,6 +29,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Citações clicáveis (abrem o documento original) e `/fontes`
 - [x] Busca offline entende plural/singular ("licenças" encontra "licença")
 - [x] Instalador `instalar.bat` + atalhos, e assistente de primeiro uso para a chave da OpenAI
+- [x] Tema claro ou escuro e tamanho da fonte (Ctrl + / Ctrl − / Ctrl 0 no chat)
+- [x] Base de conhecimento se atualiza sozinha ao adicionar/alterar documentos na pasta
+- [x] `/historico [termo]`: lista e busca conversas anteriores
 
 ## Online × offline
 
@@ -54,6 +57,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
 | `/fontes` | Lista os documentos da base, com links para abrir |
+| `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
@@ -61,7 +65,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 
 Coloque os arquivos em `data/knowledge_base/` (subpastas são aceitas):
 `.md .txt .sql .pdf .docx .log .csv .json .xml .yaml .html ...`.
-A indexação roda em segundo plano ao iniciar e é incremental: só arquivos novos
+A indexação roda em segundo plano ao iniciar e, com o app aberto, se atualiza
+sozinha em até 15 s quando você adiciona, altera ou remove documentos na pasta
+(opção em Configurações → Geral). Ela é incremental: só arquivos novos
 ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
 então não há custo repetido. Sem crédito, a base continua funcionando por
 palavras-chave. Os arquivos em `exemplos/` servem só para teste.
@@ -203,6 +209,7 @@ core/envfile.py         Gravação pontual no .env (assistente de primeiro uso)
 core/privacy.py         Mascaramento de dados pessoais (LGPD)
 core/summary.py         Resumo do atendimento (com IA e sem IA)
 core/feedback.py        Avaliações 👍/👎 e relatório de lacunas
+core/history.py         Consulta às conversas salvas (/historico)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações

@@ -23,7 +23,7 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
 from core.agent import build_agent
-from core.config import APP_DISPLAY_NAME, APP_NAME, ORG_NAME
+from core.config import APP_DISPLAY_NAME, APP_NAME, ORG_NAME, AppSettings
 from gui import theme
 from gui.tray_app import TrayApp
 
@@ -156,7 +156,8 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)  # fechar a janela NÃO encerra o app
     app.setWindowIcon(theme.create_app_icon())
     app.setFont(theme.app_font())
-    theme.apply_theme(app)
+    prefs = AppSettings.load()
+    theme.apply_theme(app, prefs.theme, prefs.font_size)
     install_translations(app)
 
     log_file = setup_logging(console=opts.foreground)

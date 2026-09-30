@@ -194,6 +194,19 @@ def test_notifies_when_answer_arrives_with_window_hidden(app, chat):
     assert notified == ["resposta longa demorada aqui."]
 
 
+def test_zoom_shortcuts_emit_requests(app, chat):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    chat.show_and_raise()  # atalhos valem com a janela ativa (foco no campo de texto)
+    app.processEvents()
+    requests = []
+    chat.zoom_requested.connect(requests.append)
+    for key in (Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_0):
+        QTest.keyClick(chat.input, key, Qt.KeyboardModifier.ControlModifier)
+    assert requests == [1, -1, 0]
+
+
 def test_settings_dialog_round_trip(app):
     from core.config import AppSettings
     from gui.settings_dialog import SettingsDialog

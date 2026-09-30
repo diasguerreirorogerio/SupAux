@@ -14,148 +14,171 @@ from PyQt6.QtGui import (
     QPixmap,
 )
 
-# Paleta escura inspirada em apps de chat modernos
-BG = "#1e1f24"
-SURFACE = "#26282e"
-SURFACE_ALT = "#2f323a"
-BORDER = "#3a3d46"
-TEXT = "#e8e9ed"
-TEXT_MUTED = "#9a9ca5"
-ACCENT = "#4f8cff"
-ACCENT_HOVER = "#6a9fff"
-USER_BUBBLE = "#3867d6"
-BOT_BUBBLE = "#2f323a"
-ERROR = "#ff6b6b"
-SUCCESS = "#3ecf8e"
-WARNING = "#f5a524"
+# Paletas: os nomes em maiúsculas abaixo continuam valendo como cores de status
+# (sucesso/aviso/erro), que funcionam bem nos dois temas.
+DARK = {
+    "BG": "#1e1f24", "SURFACE": "#26282e", "SURFACE_ALT": "#2f323a", "BORDER": "#3a3d46",
+    "TEXT": "#e8e9ed", "TEXT_MUTED": "#9a9ca5", "ACCENT": "#4f8cff", "ACCENT_HOVER": "#6a9fff",
+    "USER_BUBBLE": "#3867d6", "BOT_BUBBLE": "#2f323a", "ERROR": "#ff6b6b",
+    "ERROR_BG": "#3a2327", "ERROR_BORDER": "#5a2e33", "LINK": "#8ab4ff", "LINK_VISITED": "#b39dff",
+}
+LIGHT = {
+    "BG": "#f7f8fa", "SURFACE": "#ffffff", "SURFACE_ALT": "#eef0f4", "BORDER": "#d5d8df",
+    "TEXT": "#1f2328", "TEXT_MUTED": "#6b7280", "ACCENT": "#2f6fdf", "ACCENT_HOVER": "#4a84e8",
+    "USER_BUBBLE": "#2f6fdf", "BOT_BUBBLE": "#e9ecf2", "ERROR": "#b42318",
+    "ERROR_BG": "#fdecec", "ERROR_BORDER": "#f5c2c0", "LINK": "#1a56db", "LINK_VISITED": "#6d3fc4",
+}
+THEMES = {"escuro": DARK, "claro": LIGHT}
+DEFAULT_FONT_PT = 10
+MIN_FONT_PT, MAX_FONT_PT = 8, 18
 
-STYLESHEET = f"""
+BG = DARK["BG"]
+SURFACE = DARK["SURFACE"]
+SURFACE_ALT = DARK["SURFACE_ALT"]
+BORDER = DARK["BORDER"]
+TEXT = DARK["TEXT"]
+TEXT_MUTED = DARK["TEXT_MUTED"]
+ACCENT = DARK["ACCENT"]
+ACCENT_HOVER = DARK["ACCENT_HOVER"]
+USER_BUBBLE = DARK["USER_BUBBLE"]
+BOT_BUBBLE = DARK["BOT_BUBBLE"]
+ERROR = "#e5484d"
+SUCCESS = "#2fb67c"
+WARNING = "#e29512"
+
+
+def build_stylesheet(p: dict, font_pt: float = DEFAULT_FONT_PT) -> str:
+    return f"""
 QWidget {{
-    background-color: {BG};
-    color: {TEXT};
+    background-color: {p['BG']};
+    color: {p['TEXT']};
     font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-    font-size: 10pt;
+    font-size: {font_pt:g}pt;
 }}
 QToolTip {{
-    background-color: {SURFACE_ALT};
-    color: {TEXT};
-    border: 1px solid {BORDER};
+    background-color: {p['SURFACE_ALT']};
+    color: {p['TEXT']};
+    border: 1px solid {p['BORDER']};
     padding: 4px;
 }}
 
 /* ---------- Cabeçalho ---------- */
 #Header {{
-    background-color: {SURFACE};
-    border-bottom: 1px solid {BORDER};
+    background-color: {p['SURFACE']};
+    border-bottom: 1px solid {p['BORDER']};
 }}
 #HeaderTitle {{ font-size: 12pt; font-weight: 600; background: transparent; }}
-#HeaderSubtitle {{ color: {TEXT_MUTED}; font-size: 8.5pt; background: transparent; }}
+#HeaderSubtitle {{ color: {p['TEXT_MUTED']}; font-size: 8.5pt; background: transparent; }}
 
 /* ---------- Área de mensagens ---------- */
-QScrollArea, #MessagesContainer {{ border: none; background-color: {BG}; }}
+QScrollArea, #MessagesContainer {{ border: none; background-color: {p['BG']}; }}
 QScrollBar:vertical {{
     background: transparent; width: 8px; margin: 2px;
 }}
 QScrollBar::handle:vertical {{
-    background: {BORDER}; border-radius: 4px; min-height: 24px;
+    background: {p['BORDER']}; border-radius: 4px; min-height: 24px;
 }}
-QScrollBar::handle:vertical:hover {{ background: {TEXT_MUTED}; }}
+QScrollBar::handle:vertical:hover {{ background: {p['TEXT_MUTED']}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ height: 0; background: none; }}
 
 #UserBubble {{
-    background-color: {USER_BUBBLE};
+    background-color: {p['USER_BUBBLE']};
     color: white;
     border-radius: 14px;
     border-bottom-right-radius: 4px;
     padding: 9px 13px;
 }}
 #BotBubble {{
-    background-color: {BOT_BUBBLE};
-    color: {TEXT};
+    background-color: {p['BOT_BUBBLE']};
+    color: {p['TEXT']};
     border-radius: 14px;
     border-bottom-left-radius: 4px;
     padding: 9px 13px;
 }}
 #ErrorBubble {{
-    background-color: #3a2327;
-    color: {ERROR};
-    border: 1px solid #5a2e33;
+    background-color: {p['ERROR_BG']};
+    color: {p['ERROR']};
+    border: 1px solid {p['ERROR_BORDER']};
     border-radius: 10px;
     padding: 8px 12px;
 }}
-#Timestamp {{ color: {TEXT_MUTED}; font-size: 7.5pt; background: transparent; }}
-#TypingLabel {{ color: {TEXT_MUTED}; font-style: italic; background: transparent; padding-left: 16px; }}
+#Timestamp {{ color: {p['TEXT_MUTED']}; font-size: 7.5pt; background: transparent; }}
+#TypingLabel {{ color: {p['TEXT_MUTED']}; font-style: italic; background: transparent; padding-left: 16px; }}
 
 /* ---------- Área de entrada ---------- */
 #InputBar {{
-    background-color: {SURFACE};
-    border-top: 1px solid {BORDER};
+    background-color: {p['SURFACE']};
+    border-top: 1px solid {p['BORDER']};
 }}
 #MessageInput {{
-    background-color: {SURFACE_ALT};
-    border: 1px solid {BORDER};
+    background-color: {p['SURFACE_ALT']};
+    border: 1px solid {p['BORDER']};
     border-radius: 10px;
     padding: 6px 8px;
-    selection-background-color: {ACCENT};
+    selection-background-color: {p['ACCENT']};
 }}
-#MessageInput:focus {{ border: 1px solid {ACCENT}; }}
+#MessageInput:focus {{ border: 1px solid {p['ACCENT']}; }}
 
 QPushButton {{
-    background-color: {SURFACE_ALT};
-    border: 1px solid {BORDER};
+    background-color: {p['SURFACE_ALT']};
+    border: 1px solid {p['BORDER']};
     border-radius: 8px;
     padding: 6px 14px;
 }}
-QPushButton:hover {{ background-color: {BORDER}; }}
-QPushButton:disabled {{ color: {TEXT_MUTED}; }}
+QPushButton:hover {{ background-color: {p['BORDER']}; }}
+QPushButton:disabled {{ color: {p['TEXT_MUTED']}; }}
 #SendButton {{
-    background-color: {ACCENT};
+    background-color: {p['ACCENT']};
     border: none;
     color: white;
     font-weight: 600;
     border-radius: 10px;
     min-width: 40px; min-height: 36px;
 }}
-#SendButton:hover {{ background-color: {ACCENT_HOVER}; }}
-#SendButton:disabled {{ background-color: {BORDER}; color: {TEXT_MUTED}; }}
+#SendButton:hover {{ background-color: {p['ACCENT_HOVER']}; }}
+#SendButton:disabled {{ background-color: {p['BORDER']}; color: {p['TEXT_MUTED']}; }}
 #IconButton {{
-    background: transparent; border: none; padding: 4px 8px; color: {TEXT_MUTED};
+    background: transparent; border: none; padding: 4px 8px; color: {p['TEXT_MUTED']};
 }}
-#IconButton:hover {{ color: {TEXT}; background-color: {SURFACE_ALT}; }}
+#IconButton:hover {{ color: {p['TEXT']}; background-color: {p['SURFACE_ALT']}; }}
 #RateButton {{
     background: transparent; border: none; padding: 0 3px; font-size: 8pt;
     min-width: 0; min-height: 0;
 }}
-#RateButton:hover {{ background-color: {SURFACE_ALT}; border-radius: 4px; }}
+#RateButton:hover {{ background-color: {p['SURFACE_ALT']}; border-radius: 4px; }}
 
 /* ---------- Diálogos / formulários ---------- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-    background-color: {SURFACE_ALT};
-    border: 1px solid {BORDER};
+    background-color: {p['SURFACE_ALT']};
+    border: 1px solid {p['BORDER']};
     border-radius: 6px;
     padding: 5px 7px;
 }}
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border: 1px solid {ACCENT}; }}
-QTabWidget::pane {{ border: 1px solid {BORDER}; border-radius: 6px; top: -1px; }}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border: 1px solid {p['ACCENT']}; }}
+QTabWidget::pane {{ border: 1px solid {p['BORDER']}; border-radius: 6px; top: -1px; }}
 QTabBar::tab {{
-    background: {SURFACE}; color: {TEXT_MUTED};
-    padding: 7px 14px; border: 1px solid {BORDER}; border-bottom: none;
+    background: {p['SURFACE']}; color: {p['TEXT_MUTED']};
+    padding: 7px 14px; border: 1px solid {p['BORDER']}; border-bottom: none;
     border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px;
 }}
-QTabBar::tab:selected {{ background: {SURFACE_ALT}; color: {TEXT}; }}
+QTabBar::tab:selected {{ background: {p['SURFACE_ALT']}; color: {p['TEXT']}; }}
 QCheckBox {{ background: transparent; }}
-#HintLabel {{ color: {TEXT_MUTED}; font-size: 8.5pt; }}
+#HintLabel {{ color: {p['TEXT_MUTED']}; font-size: 8.5pt; }}
 
 QMenu {{
-    background-color: {SURFACE};
-    border: 1px solid {BORDER};
+    background-color: {p['SURFACE']};
+    border: 1px solid {p['BORDER']};
     padding: 4px;
 }}
 QMenu::item {{ padding: 6px 22px; border-radius: 4px; }}
-QMenu::item:selected {{ background-color: {ACCENT}; color: white; }}
-QMenu::separator {{ height: 1px; background: {BORDER}; margin: 4px 8px; }}
+QMenu::item:selected {{ background-color: {p['ACCENT']}; color: white; }}
+QMenu::separator {{ height: 1px; background: {p['BORDER']}; margin: 4px 8px; }}
 """
+
+
+STYLESHEET = build_stylesheet(DARK)
+
 
 
 def create_app_icon(status_color: str | None = None) -> QIcon:
@@ -214,10 +237,15 @@ def app_font() -> QFont:
     return f
 
 
-def apply_theme(app) -> None:
-    """Folha de estilos + cores que o QSS não alcança (links em textos Markdown)."""
-    app.setStyleSheet(STYLESHEET)
+def apply_theme(app, name: str = "escuro", font_pt: float = DEFAULT_FONT_PT) -> None:
+    """Folha de estilos + cores que o QSS não alcança (links em textos Markdown).
+
+    Pode ser chamada de novo a qualquer momento (troca de tema ou zoom).
+    """
+    p = THEMES.get(name, DARK)
+    font_pt = max(MIN_FONT_PT, min(MAX_FONT_PT, font_pt))
+    app.setStyleSheet(build_stylesheet(p, font_pt))
     palette = app.palette()
-    palette.setColor(QPalette.ColorRole.Link, QColor("#8ab4ff"))
-    palette.setColor(QPalette.ColorRole.LinkVisited, QColor("#b39dff"))
+    palette.setColor(QPalette.ColorRole.Link, QColor(p["LINK"]))
+    palette.setColor(QPalette.ColorRole.LinkVisited, QColor(p["LINK_VISITED"]))
     app.setPalette(palette)
