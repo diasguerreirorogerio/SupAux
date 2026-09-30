@@ -177,7 +177,7 @@ def test_dropped_log_is_analyzed_not_imported(app, log_file, tmp_path):
         window.dropEvent(event)
         app.processEvents()
         assert sent == [f'/log "{log_file}"']
-        assert imported == [[str(doc)]]
+        assert len(imported) == 1 and [Path(p) for p in imported[0]] == [doc]
         assert "servidor app.log" in window._bubbles[-1].raw_text
         window._set_busy(False)
     finally:

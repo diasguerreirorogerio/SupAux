@@ -981,6 +981,7 @@ class ChatWindow(QWidget):
 
     def analyze_log(self, path: str) -> None:
         """Pede ao agente a análise de um arquivo de log (arrastado ou escolhido no menu)."""
+        path = str(Path(path))  # arrastar entrega C:/...; no Windows vira C:\...
         self.show_and_raise()
         self.run_command(f'/log "{path}"', f"📄 Analisar o log {Path(path).name}")
 
