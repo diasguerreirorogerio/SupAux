@@ -20,6 +20,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Contagem de tokens OpenAI por sessão e por mês (`/status`)
 - [x] Histórico automático das conversas + exportar conversa (.md)
 - [x] Arrastar e soltar documentos no chat para adicioná-los à base
+- [x] Biblioteca de consultas de diagnóstico salvas, com parâmetros (`/consultas`, `/rodar`)
+- [x] LGPD: dados pessoais mascarados antes de irem para a OpenAI
+- [x] Botão Parar (interrompe a resposta) e ↑/↓ para repetir mensagens anteriores
 
 ## Online × offline
 
@@ -38,6 +41,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/buscar <texto>` | Busca na base de conhecimento |
 | `/sql <SELECT ...>` | Consulta read-only no PostgreSQL |
 | `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
+| `/consultas` | Lista as consultas de diagnóstico salvas |
+| `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
@@ -52,6 +57,23 @@ ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
 então não há custo repetido. Sem crédito, a base continua funcionando por
 palavras-chave. Os arquivos em `exemplos/` servem só para teste.
 
+## Consultas de diagnóstico salvas
+
+Cada arquivo `.sql` em `data/consultas/` é uma consulta que a equipe revisou. A
+primeira linha de comentário vira a descrição, e os parâmetros são escritos
+como `:nome`:
+
+```sql
+-- Sessões abertas de um usuário do banco (ex.: usuario=erp_app)
+SELECT pid, client_addr, state FROM pg_stat_activity WHERE usename = :usuario
+```
+
+Rode com `/rodar sessoes_do_usuario usuario=erp_app`. A IA também lista e usa
+essas consultas, e as prefere a escrever SQL do zero. Os valores são enviados ao
+banco como parâmetros, nunca colados no texto do SQL, então não há SQL injection.
+Todas passam pela mesma validação read-only. Já vêm prontas: `sessoes_lentas`,
+`bloqueios`, `conexoes_por_usuario`, `sessoes_do_usuario` e `maiores_tabelas`.
+
 ## Segurança
 
 - **Banco:** a consulta precisa ser uma única instrução SELECT (verificada por
@@ -59,6 +81,12 @@ palavras-chave. Os arquivos em `exemplos/` servem só para teste.
   `FOR UPDATE` e funções como `pg_sleep`, `dblink` e `lo_*`. Além disso, a
   sessão abre como `read only` e sempre termina com rollback, com timeout e
   limite de linhas. Use um usuário com apenas `GRANT SELECT` mesmo assim.
+- **LGPD:** antes de irem para a OpenAI, os resultados do banco e os trechos da base
+  passam por um mascaramento. CPF, CNPJ, e-mail, telefone e cartão viram
+  `[CPF]`, `m***@dominio` etc. CPF e CNPJ sem pontuação só são mascarados se os
+  dígitos verificadores forem válidos. Cartão exige bandeira e o algoritmo de Luhn,
+  para não mascarar IDs e protocolos. O que você vê localmente (`/sql`, `/rodar`,
+  modo offline) não é alterado. Dá para desligar em Configurações → IA / RAG.
 - **E-mail:** todo envio abre uma janela de confirmação com a prévia. É possível
   restringir os domínios de destino em Configurações → E-mail.
 - **Segredos** ficam só no `.env` (`OPENAI_API_KEY`, `PG_PASSWORD`, `SMTP_USER`,
@@ -141,6 +169,7 @@ core/config.py          Preferências persistentes (QSettings), sem segredos
 core/diagnostics.py     Testes de conexão (OpenAI, PostgreSQL, SMTP)
 core/autostart.py       Início automático (registro do Windows / XDG no Linux)
 core/usage.py           Contagem de tokens (sessão e mês)
+core/privacy.py         Mascaramento de dados pessoais (LGPD)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
 gui/settings_dialog.py  Diálogo de configurações
@@ -149,6 +178,7 @@ gui/theme.py            Tema escuro (QSS) + ícone desenhado via QPainter
 gui/background.py       Execução de tarefas bloqueantes fora da thread da GUI
 tools/database_tools.py Validação SQL read-only + execução segura no PostgreSQL
 tools/email_tools.py    SMTP com validação, domínios permitidos e confirmação
+tools/saved_queries.py  Consultas salvas em data/consultas (/consultas, /rodar)
 rag/ingestion.py        Ingestão incremental, chunking, cache de embeddings
 rag/retrieval.py        Busca híbrida BM25 + vetores (RRF)
 data/knowledge_base/    Manuais, notas de versão e scripts SQL a indexar

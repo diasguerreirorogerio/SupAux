@@ -8,18 +8,27 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 class EchoAgent:
     def __init__(self):
+        import threading
+
         self.confirm_email = None
         self.on_progress = None
         self.on_token = None
+        self._cancel = threading.Event()
+
+    def cancel(self):
+        self._cancel.set()
 
     def invoke(self, message):
         import time
 
+        self._cancel.clear()
         if message == "/erro":
             raise RuntimeError("falha simulada")
         if message.startswith("stream:"):
             words = message.removeprefix("stream:").split()
             for i in range(1, len(words) + 1):
+                if self._cancel.is_set():
+                    return " ".join(words[:i - 1]) + " (interrompida)"
                 self.on_token(" ".join(words[:i]))
                 time.sleep(0.08)  # acima do limite de taxa do worker
             return " ".join(words) + "."
@@ -104,6 +113,38 @@ def test_streaming_grows_a_single_bubble(app, chat):
     assert len(chat._bubbles) == before + 2  # user + UMA bolha do bot
     assert chat._bubbles[-1].raw_text == "uma resposta longa em partes."
     assert seen[0] != chat._bubbles[-1].raw_text  # houve texto parcial antes do final
+
+
+def test_send_button_becomes_stop_and_interrupts(app, chat):
+    chat.input.setPlainText("stream:" + " ".join(f"palavra{i}" for i in range(40)))
+    chat.send_message()
+    assert wait_until(app, lambda: chat._streaming_bubble is not None)
+    assert chat.send_btn.text() == "■" and chat.send_btn.isEnabled()
+    chat.send_btn.click()
+    assert not chat.send_btn.isEnabled()  # evita cliques repetidos enquanto interrompe
+    assert wait_until(app, lambda: not chat._busy)
+    assert chat._bubbles[-1].raw_text.endswith("(interrompida)")
+    assert chat.send_btn.text() == "➤"
+
+
+def test_input_history_with_arrow_keys(app, chat):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    for text in ("primeira", "segunda"):
+        chat.input.setPlainText(text)
+        chat.send_message()
+        assert wait_until(app, lambda: not chat._busy)
+    chat.input.setPlainText("rascunho")
+    QTest.keyClick(chat.input, Qt.Key.Key_Up)
+    assert chat.input.toPlainText() == "segunda"
+    QTest.keyClick(chat.input, Qt.Key.Key_Up)
+    assert chat.input.toPlainText() == "primeira"
+    QTest.keyClick(chat.input, Qt.Key.Key_Up)  # já no começo: fica
+    assert chat.input.toPlainText() == "primeira"
+    QTest.keyClick(chat.input, Qt.Key.Key_Down)
+    QTest.keyClick(chat.input, Qt.Key.Key_Down)
+    assert chat.input.toPlainText() == "rascunho"  # rascunho preservado
 
 
 def test_export_conversation_markdown(app, chat):

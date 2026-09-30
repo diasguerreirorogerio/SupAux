@@ -149,6 +149,55 @@ def test_no_credit_falls_back_offline_and_suspends_llm(workdir, monkeypatch):
     assert len(calls) == 2
 
 
+@pytest.mark.parametrize("mask", [True, False])
+def test_personal_data_is_masked_before_reaching_the_llm(workdir, monkeypatch, mask):
+    (workdir / "data/knowledge_base/cliente.txt").write_text(
+        "Cliente Maria, CPF 529.982.247-25, e-mail maria@cliente.com, relatou erro 7788.",
+        encoding="utf-8")
+    model = use_script(
+        monkeypatch,
+        AIMessage("", tool_calls=[{"name": "buscar_base_conhecimento",
+                                   "args": {"consulta": "erro 7788"}, "id": "c1"}]),
+        AIMessage("ok"),
+    )
+    agent_mod.build_agent(AppSettings(mask_personal_data=mask)).invoke("erro 7788?")
+    tool_output = next(m.content for m in model.seen[1] if m.type == "tool")
+    assert "erro 7788" in tool_output
+    assert ("529.982.247-25" in tool_output) is not mask
+    assert ("maria@cliente.com" in tool_output) is not mask
+
+
+def test_stop_button_interrupts_streaming_and_conversation_continues(workdir, monkeypatch):
+    use_script(monkeypatch,
+               AIMessage("uma resposta bem longa que o usuário vai interromper no meio"),
+               AIMessage("próxima resposta normal"))
+    agent = agent_mod.build_agent(SETTINGS)
+    seen = []
+
+    def on_token(text):
+        seen.append(text)
+        if len(seen) == 3:
+            agent.cancel()  # como o botão Parar, chamado durante o streaming
+
+    agent.on_token = on_token
+    reply = agent.invoke("pergunta")
+    assert reply.startswith(seen[-1]) and "Resposta interrompida" in reply
+    assert len(seen) == 3  # parou logo após o pedido
+    assert agent.invoke("outra pergunta") == "próxima resposta normal"
+
+
+def test_saved_query_commands(workdir, no_openai_key):
+    (workdir / "data/consultas").mkdir(parents=True)
+    (workdir / "data/consultas/usuario.sql").write_text(
+        "-- Situação de um usuário\nSELECT * FROM usuarios WHERE login = :login", encoding="utf-8")
+    agent = agent_mod.build_agent(AppSettings(pg_host="127.0.0.1", pg_port=1))
+    assert "`usuario`" in agent.invoke("/consultas") and "login=…" in agent.invoke("/consultas")
+    assert "informe o(s) parâmetro(s): login" in agent.invoke("/rodar usuario")
+    assert "não encontrada" in agent.invoke("/rodar outra")
+    assert "Uso:" in agent.invoke("/rodar")
+    assert "Banco indisponível" in agent.invoke("/rodar usuario login=maria")
+
+
 def test_connection_drop_in_the_middle_of_streaming_falls_back_offline(workdir, monkeypatch):
     import httpx
     import openai

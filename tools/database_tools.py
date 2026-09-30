@@ -173,9 +173,46 @@ def _connect(cfg: DbConfig):
     return conn
 
 
-def run_readonly_query(sql: str, cfg: DbConfig, params: tuple | None = None) -> QueryResult:
-    """Valida e executa. Levanta QueryRejected, DatabaseUnavailable ou psycopg.Error."""
-    safe_sql = validate_select(sql)
+def query_parameters(sql: str) -> list[str]:
+    """Nomes dos parâmetros `:nome` de uma consulta, na ordem em que aparecem."""
+    try:
+        tree = sqlglot.parse_one(sql, read="postgres")
+    except ParseError as exc:
+        raise QueryRejected(f"SQL inválido: {str(exc).splitlines()[0]}") from exc
+    return list(dict.fromkeys(p.name for p in tree.find_all(exp.Placeholder) if p.name))
+
+
+def _bind_named(sql: str, values: dict) -> tuple[str, dict]:
+    """Valida e converte `:nome` em `%(nome)s` (psycopg), sem interpolar valores no SQL.
+
+    Os valores seguem separados até o driver, então não há risco de SQL injection.
+    """
+    validate_select(sql)
+    tree = sqlglot.parse_one(sql, read="postgres")
+    names = query_parameters(sql)
+    missing = [n for n in names if n not in values]
+    if missing:
+        raise QueryRejected("informe o(s) parâmetro(s): " + ", ".join(missing))
+    markers = {n: f"__supaux_param_{i}__" for i, n in enumerate(names)}
+    for node in list(tree.find_all(exp.Placeholder)):
+        if node.name in markers:
+            node.replace(exp.Var(this=markers[node.name]))
+    # Com parâmetros, o psycopg interpreta '%': literais como LIKE 'a%' precisam de '%%'
+    text = tree.sql(dialect="postgres").replace("%", "%%")
+    for name, marker in markers.items():
+        text = text.replace(marker, f"%({name})s")
+    return text, {n: values[n] for n in names}
+
+
+def run_readonly_query(sql: str, cfg: DbConfig, params: tuple | dict | None = None) -> QueryResult:
+    """Valida e executa. `params` como dict preenche parâmetros `:nome` da consulta.
+
+    Levanta QueryRejected, DatabaseUnavailable ou psycopg.Error.
+    """
+    if isinstance(params, dict):
+        safe_sql, params = _bind_named(sql, params)
+    else:
+        safe_sql = validate_select(sql)
     conn = _connect(cfg)
     try:
         with conn.cursor() as cur:

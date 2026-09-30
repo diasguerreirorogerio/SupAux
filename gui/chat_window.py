@@ -78,10 +78,10 @@ class AgentWorker(QObject):
     notice = pyqtSignal(str)                  # aviso espontâneo (ex.: modo offline)
     progress = pyqtSignal(str)                # etapa atual (ex.: "Consultando o banco")
     partial = pyqtSignal(str)                 # texto parcial da resposta (streaming)
-
-    STREAM_MIN_INTERVAL_S = 0.06  # ~16 atualizações/s: fluido sem sobrecarregar o Markdown
     status_changed = pyqtSignal(str, bool)    # (texto, online?)
     confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
+
+    STREAM_MIN_INTERVAL_S = 0.06  # ~16 atualizações/s: fluido sem sobrecarregar o Markdown
 
     def __init__(self, agent: SupportAgent) -> None:
         super().__init__()
@@ -107,6 +107,12 @@ class AgentWorker(QObject):
         if now - self._last_partial >= self.STREAM_MIN_INTERVAL_S:
             self._last_partial = now
             self.partial.emit(text)
+
+    def cancel_current(self) -> None:
+        """Chamado DIRETO da thread da GUI (a do worker está ocupada respondendo):
+        só sinaliza o agente, que interrompe no próximo pedaço de texto."""
+        if hasattr(self._agent, "cancel"):
+            self._agent.cancel()
 
     def _confirm_email(self, draft: EmailDraft) -> bool:
         """Chamado pelo agente NA THREAD DO WORKER: bloqueia até o usuário responder."""
@@ -233,21 +239,35 @@ class MessageBubble(QWidget):
 
 
 class MessageInput(QPlainTextEdit):
-    """Campo de texto: Enter envia, Shift+Enter quebra linha, cresce até 5 linhas."""
+    """Campo de texto: Enter envia, Shift+Enter quebra linha, cresce até 5 linhas.
+
+    ↑/↓ na primeira/última linha navegam pelas mensagens já enviadas (como num terminal),
+    preservando o rascunho que estava sendo digitado.
+    """
 
     submitted = pyqtSignal()
 
     MIN_LINES, MAX_LINES = 1, 5
+    HISTORY_LIMIT = 50
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("MessageInput")
         self.setPlaceholderText("Descreva o problema…")
-        self.setToolTip("Enter envia · Shift+Enter nova linha")
+        self.setToolTip("Enter envia · Shift+Enter nova linha · ↑/↓ mensagens anteriores")
         self.setTabChangesFocus(True)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.textChanged.connect(self._adjust_height)
+        self._history: list[str] = []
+        self._hist_pos = 0       # == len(_history) significa "rascunho atual"
+        self._draft = ""
         self._adjust_height()
+
+    def remember(self, text: str) -> None:
+        if text and (not self._history or self._history[-1] != text):
+            self._history.append(text)
+            del self._history[:-self.HISTORY_LIMIT]
+        self._hist_pos, self._draft = len(self._history), ""
 
     def keyPressEvent(self, e: QKeyEvent) -> None:  # noqa: N802
         if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (
@@ -255,7 +275,24 @@ class MessageInput(QPlainTextEdit):
         ):
             self.submitted.emit()
             return
+        cursor = self.textCursor()
+        if e.key() == Qt.Key.Key_Up and cursor.blockNumber() == 0 and self._hist_pos > 0:
+            if self._hist_pos == len(self._history):
+                self._draft = self.toPlainText()
+            self._hist_pos -= 1
+            self._show(self._history[self._hist_pos])
+            return
+        last_block = cursor.blockNumber() == self.document().blockCount() - 1
+        if e.key() == Qt.Key.Key_Down and last_block and self._hist_pos < len(self._history):
+            self._hist_pos += 1
+            at_draft = self._hist_pos == len(self._history)
+            self._show(self._draft if at_draft else self._history[self._hist_pos])
+            return
         super().keyPressEvent(e)
+
+    def _show(self, text: str) -> None:
+        self.setPlainText(text)
+        self.moveCursor(self.textCursor().MoveOperation.End)
 
     def _adjust_height(self) -> None:
         line_h = self.fontMetrics().lineSpacing()
@@ -289,6 +326,7 @@ class ChatWindow(QWidget):
         self.resize(self.DEFAULT_SIZE)
 
         self._busy = False
+        self._stop_requested = False
         self._streaming_bubble: MessageBubble | None = None
         self.setAcceptDrops(True)
         self._positioned = False
@@ -369,7 +407,7 @@ class ChatWindow(QWidget):
         self.input.textChanged.connect(self._update_send_state)
         self.send_btn = QPushButton("➤", objectName="SendButton", toolTip="Enviar (Enter)")
         self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.send_btn.clicked.connect(self.send_message)
+        self.send_btn.clicked.connect(self._on_send_clicked)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         root.addWidget(bar)
@@ -410,6 +448,7 @@ class ChatWindow(QWidget):
         text = self.input.toPlainText().strip()
         if not text or self._busy:
             return
+        self.input.remember(text)
         self.input.clear()
         self.add_message(text, "user")
         self._set_busy(True)
@@ -505,6 +544,7 @@ class ChatWindow(QWidget):
     # --------------------------- estado visual --------------------------- #
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
+        self._stop_requested = False
         if busy:
             self._typing_dots = 0
             self._typing_text = "SupAux está digitando"
@@ -572,7 +612,29 @@ class ChatWindow(QWidget):
         self.status_label.setText(f'<span style="color:{color}">●</span> {text}')
 
     def _update_send_state(self) -> None:
-        self.send_btn.setEnabled(not self._busy and bool(self.input.toPlainText().strip()))
+        if self._busy:  # enquanto responde, o botão vira "Parar"
+            self.send_btn.setText("■")
+            self.send_btn.setToolTip("Parar a resposta")
+            self.send_btn.setEnabled(not self._stop_requested)
+        else:
+            self.send_btn.setText("➤")
+            self.send_btn.setToolTip("Enviar (Enter)")
+            self.send_btn.setEnabled(bool(self.input.toPlainText().strip()))
+
+    @pyqtSlot()
+    def _on_send_clicked(self) -> None:
+        if self._busy:
+            self.stop_response()
+        else:
+            self.send_message()
+
+    @pyqtSlot()
+    def stop_response(self) -> None:
+        if self._busy and not self._stop_requested:
+            self._stop_requested = True
+            self._worker.cancel_current()
+            self._typing_text = "Interrompendo"
+            self._update_send_state()
 
     # ---------------------- mostrar / ocultar (tray) ---------------------- #
     def show_and_raise(self) -> None:
@@ -625,6 +687,7 @@ class ChatWindow(QWidget):
     def shutdown(self) -> None:
         """Encerra a thread do worker (chamado apenas no 'Sair' real)."""
         self._worker.cancel_pending()
+        self._worker.cancel_current()
         self._thread.quit()
         if not self._thread.wait(3000):
             log.warning("Worker do agente não finalizou a tempo; encerrando mesmo assim.")
