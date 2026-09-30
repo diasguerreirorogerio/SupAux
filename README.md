@@ -37,6 +37,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Prints de tela: cole com Ctrl+V (ou arraste a imagem) e a IA lê o erro
 - [x] Modelos de resposta ao cliente (`/modelos`, `/modelo`), também usados pela IA
 - [x] IA consulta outro perfil de banco sem trocar o ativo (comparar ambientes)
+- [x] Base de conhecimento lê páginas HTML salvas, e-mails `.eml` e planilhas `.xlsx`
+- [x] Pasta compartilhada da equipe para consultas salvas e modelos de resposta
+- [x] Ícone da bandeja mostra o status: verde = IA online, amarelo = modo offline
 
 ## Online × offline
 
@@ -71,7 +74,11 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 ## Base de conhecimento
 
 Coloque os arquivos em `data/knowledge_base/` (subpastas são aceitas):
-`.md .txt .sql .pdf .docx .log .csv .json .xml .yaml .html ...`.
+`.md .txt .sql .pdf .docx .log .csv .json .xml .yaml .html .eml .xlsx ...`.
+Páginas HTML (ex.: wiki salva com *Salvar como*) entram sem menus e scripts;
+e-mails `.eml` (arraste do Outlook/Thunderbird para a pasta) entram com
+remetente, data e assunto; planilhas `.xlsx` entram aba por aba, cada linha como
+`Coluna: valor`, e a citação indica a aba.
 A indexação roda em segundo plano ao iniciar e, com o app aberto, se atualiza
 sozinha em até 15 s quando você adiciona, altera ou remove documentos na pasta
 (opção em Configurações → Geral). Ela é incremental: só arquivos novos
@@ -128,6 +135,16 @@ essas consultas, e as prefere a escrever SQL do zero. Os valores são enviados a
 banco como parâmetros, nunca colados no texto do SQL, então não há SQL injection.
 Todas passam pela mesma validação read-only. Já vêm prontas: `sessoes_lentas`,
 `bloqueios`, `conexoes_por_usuario`, `sessoes_do_usuario` e `maiores_tabelas`.
+
+### Pasta compartilhada da equipe
+
+Em Configurações → IA / RAG → **Pasta compartilhada da equipe**, aponte para uma
+pasta de rede (ex.: `\\servidor\suporte\supaux`). As consultas de
+`<pasta>/consultas` e os modelos de `<pasta>/modelos` passam a aparecer para
+todos, marcados com 👥 em `/consultas` e `/modelos`. Se um arquivo local tiver o
+mesmo nome, vale o local; se a pasta de rede estiver fora do ar, o SupAux segue
+só com os arquivos locais. A pasta abre pelo menu da bandeja → *Abrir pasta* →
+*Pasta da equipe*.
 
 ## Segurança
 
@@ -213,6 +230,8 @@ O CI (GitHub Actions) faz isso automaticamente.
 
 - **Duplo clique** no ícone da bandeja: abre o chat (perto do relógio).
 - **Botão direito** no ícone: *Abrir Chat*, *Configurações*, *Sair*.
+- **Bolinha no ícone:** verde = IA online; amarela = modo offline (sem chave,
+  sem crédito ou sem rede). Passe o mouse no ícone para ver o motivo.
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
 - **X** ou **Esc** na janela: oculta na bandeja, sem encerrar. Só *Sair* encerra.
 - **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.

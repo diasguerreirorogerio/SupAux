@@ -29,7 +29,7 @@ TEXT_EXTENSIONS = {
     ".txt", ".md", ".markdown", ".rst", ".sql", ".log", ".csv", ".json",
     ".xml", ".yaml", ".yml", ".ini", ".cfg", ".conf", ".html", ".htm",
 }
-SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".pdf", ".docx"}
+SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".pdf", ".docx", ".eml", ".xlsx"}
 
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 150
@@ -109,7 +109,96 @@ def _load_pages(path: Path) -> list[tuple[str, int | None]]:
             for row in table.rows:
                 parts.append(" | ".join(cell.text for cell in row.cells))
         return [("\n".join(parts), None)]
+    if ext in (".html", ".htm"):
+        return [(html_to_text(_read_text(path)), None)]
+    if ext == ".eml":
+        return [(_email_to_text(path.read_bytes()), None)]
+    if ext == ".xlsx":
+        return _xlsx_pages(path)
     return [(_read_text(path), None)]
+
+
+# --------------------------------------------------------------------------- #
+# HTML, e-mails e planilhas
+# --------------------------------------------------------------------------- #
+def html_to_text(markup: str) -> str:
+    """Texto legível de um HTML: ignora scripts/estilos e quebra linha nos blocos."""
+    from html.parser import HTMLParser
+
+    class _Extractor(HTMLParser):
+        BLOCKS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
+                  "table", "section", "article", "pre", "blockquote"}
+
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.parts: list[str] = []
+            self._skip = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in ("script", "style", "head", "noscript"):
+                self._skip += 1
+            elif tag in self.BLOCKS:
+                self.parts.append("\n")
+            elif tag in ("td", "th"):
+                self.parts.append(" | ")
+
+        def handle_endtag(self, tag):
+            if tag in ("script", "style", "head", "noscript") and self._skip:
+                self._skip -= 1
+            elif tag in self.BLOCKS:
+                self.parts.append("\n")
+
+        def handle_data(self, data):
+            if not self._skip:
+                self.parts.append(data)
+
+    extractor = _Extractor()
+    extractor.feed(markup)
+    lines = (" ".join(line.split()) for line in "".join(extractor.parts).splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _email_to_text(raw: bytes) -> str:
+    """Cabeçalhos principais + corpo (texto puro ou, na falta, o HTML convertido)."""
+    from email import policy
+    from email.parser import BytesParser
+
+    message = BytesParser(policy=policy.default).parsebytes(raw)
+    header = "\n".join(f"{name}: {message[name]}" for name in ("From", "To", "Date", "Subject")
+                       if message[name])
+    body = message.get_body(preferencelist=("plain", "html"))
+    text = ""
+    if body is not None:
+        text = body.get_content()
+        if body.get_content_type() == "text/html":
+            text = html_to_text(text)
+    return f"{header}\n\n{text}".strip()
+
+
+def _xlsx_pages(path: Path) -> list[tuple[str, int | None]]:
+    """Uma "página" por aba; cada linha vira 'Coluna: valor | Coluna: valor'."""
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    pages: list[tuple[str, int | None]] = []
+    try:
+        for number, sheet in enumerate(workbook.worksheets, 1):
+            rows = sheet.iter_rows(values_only=True)
+            header = next(rows, None)
+            if not header:
+                continue
+            names = [str(h).strip() if h is not None else f"Coluna {i + 1}"
+                     for i, h in enumerate(header)]
+            lines = [f"Planilha: {sheet.title}"]
+            for row in rows:
+                cells = [f"{names[i]}: {v}" for i, v in enumerate(row)
+                         if v not in (None, "") and i < len(names)]
+                if cells:
+                    lines.append(" | ".join(cells))
+            pages.append(("\n".join(lines), number))
+    finally:
+        workbook.close()
+    return pages
 
 
 def _splitter_for(ext: str):

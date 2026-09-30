@@ -26,6 +26,7 @@ langchain-openai>=1.0      # LLM (chat) + embeddings da OpenAI
 numpy>=1.26
 pypdf>=4.0                 # Leitura de manuais em PDF
 python-docx>=1.1           # Leitura de .docx
+openpyxl>=3.1              # Leitura de planilhas .xlsx
 
 # --- Banco de dados PostgreSQL --------------------------------
 psycopg[binary]>=3.1

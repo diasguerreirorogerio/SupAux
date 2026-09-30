@@ -87,7 +87,10 @@ class SearchResult:
     method: str  # "híbrida", "palavras-chave" ou "semântica"
 
     def citation(self) -> str:
-        return self.chunk.source + (f" (p. {self.chunk.page})" if self.chunk.page else "")
+        if not self.chunk.page:
+            return self.chunk.source
+        unit = "aba" if self.chunk.source.lower().endswith(".xlsx") else "p."
+        return f"{self.chunk.source} ({unit} {self.chunk.page})"
 
 
 class KnowledgeBase:

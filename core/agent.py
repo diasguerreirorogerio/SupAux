@@ -342,20 +342,20 @@ class HybridAgent:
         if cmd == "/banco":
             return self._switch_database(arg)
         if cmd == "/modelos":
-            return templates.catalog(templates.load_templates())
+            return templates.catalog(self._templates())
         if cmd == "/modelo":
             return self._use_template(arg)
         if cmd == "/historico":
             return history_report(HISTORY_DIR, arg, current=self._history_file)
         if cmd == "/consultas":
-            return saved.format_catalog(saved.load_saved_queries())
+            return saved.format_catalog(self._queries())
         if cmd == "/rodar":
             self._progress("Consultando o banco de dados")
             try:
                 name, values = saved.parse_run_args(arg)
             except db.QueryRejected as exc:
                 return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
-            return db.safe_run(saved.run_saved, name, values, self.db_cfg)
+            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries())
         if cmd in ("/sql", "/tabelas", "/tabela"):
             self._progress("Consultando o banco de dados")
         elif cmd in ("/email", "/enviar-log"):
@@ -409,13 +409,24 @@ class HybridAgent:
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
 
+    def _team_dir(self, sub: str) -> Path | None:
+        """Subpasta da pasta compartilhada da equipe (None se não configurada)."""
+        team = self.settings.team_folder.strip()
+        return Path(team) / sub if team else None
+
+    def _queries(self) -> dict:
+        return saved.load_saved_queries(saved.QUERIES_DIR, self._team_dir("consultas"))
+
+    def _templates(self) -> dict:
+        return templates.load_templates(templates.TEMPLATES_DIR, self._team_dir("modelos"))
+
     def _use_template(self, arg: str) -> str:
         """/modelo <nome> campo=valor … -> texto pronto (campos faltantes ficam {assim})."""
         try:
             name, values = saved.parse_run_args(arg)
         except db.QueryRejected:
             return "Uso: `/modelo <nome> campo=valor …` — veja os nomes em `/modelos`."
-        found = templates.load_templates().get(name)
+        found = self._templates().get(name)
         if found is None:
             return f"Modelo `{name}` não encontrado. Veja `/modelos`."
         return templates.render(found, values)
@@ -589,14 +600,14 @@ class HybridAgent:
         @tool
         def listar_modelos_resposta() -> str:
             """Lista os modelos de resposta ao cliente da equipe (nome, descrição, campos)."""
-            return templates.catalog(templates.load_templates())
+            return templates.catalog(agent._templates())
 
         @tool
         def usar_modelo_resposta(nome: str, campos: dict[str, str] | None = None) -> str:
             """Preenche um modelo de resposta ao cliente. Use quando o usuário pedir para
             redigir uma resposta/e-mail ao cliente e houver um modelo adequado; campos
             desconhecidos ficam como {campo} para o analista completar."""
-            found = templates.load_templates().get(nome)
+            found = agent._templates().get(nome)
             if found is None:
                 return f"Modelo '{nome}' não existe. Use listar_modelos_resposta."
             return templates.render(found, campos or {})
@@ -609,7 +620,7 @@ class HybridAgent:
         @tool
         def listar_consultas_salvas() -> str:
             """Lista as consultas de diagnóstico prontas da equipe (nome, descrição, parâmetros)."""
-            return saved.format_catalog(saved.load_saved_queries())
+            return saved.format_catalog(agent._queries())
 
         @tool
         def executar_consulta_salva(nome: str, parametros: dict[str, str] | None = None,
@@ -621,7 +632,7 @@ class HybridAgent:
             if isinstance(cfg, str):
                 return cfg
             agent._progress(f"Executando a consulta {nome}")
-            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg))
+            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg, agent._queries()))
 
         @tool
         def enviar_email(destinatarios: str, assunto: str, corpo: str,

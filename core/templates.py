@@ -23,17 +23,30 @@ class Template:
     name: str
     title: str
     body: str
+    origin: str = "local"  # "local" ou "equipe" (pasta compartilhada)
 
     @property
     def fields(self) -> list[str]:
         return [f for f in dict.fromkeys(_FIELD.findall(self.body)) if f not in AUTOMATIC]
 
 
-def load_templates(directory: Path = TEMPLATES_DIR) -> dict[str, Template]:
+def load_templates(directory: Path = TEMPLATES_DIR,
+                   team_dir: Path | None = None) -> dict[str, Template]:
+    """Modelos da equipe (pasta compartilhada) + locais; mesmo nome: vale o local."""
     templates: dict[str, Template] = {}
-    if not directory.exists():
+    if team_dir is not None:
+        templates.update(_load_dir(team_dir, "equipe"))
+    templates.update(_load_dir(directory, "local"))
+    return dict(sorted(templates.items()))
+
+
+def _load_dir(directory: Path, origin: str) -> dict[str, Template]:
+    templates: dict[str, Template] = {}
+    try:
+        paths = sorted(directory.glob("*.md")) if directory.exists() else []
+    except OSError:  # pasta de rede indisponível
         return templates
-    for path in sorted(directory.glob("*.md")):
+    for path in paths:
         try:
             text = path.read_text(encoding="utf-8-sig").strip()
         except OSError:
@@ -42,7 +55,7 @@ def load_templates(directory: Path = TEMPLATES_DIR) -> dict[str, Template]:
         first, _, rest = text.partition("\n")
         if first.startswith("# "):
             title, text = first[2:].strip(), rest.strip()
-        templates[path.stem] = Template(path.stem, title, text)
+        templates[path.stem] = Template(path.stem, title, text, origin)
     return templates
 
 
@@ -59,5 +72,9 @@ def catalog(templates: dict[str, Template]) -> str:
     lines = ["| Modelo | Descrição | Campos |", "|---|---|---|"]
     for t in templates.values():
         fields = ", ".join(f"`{f}`" for f in t.fields) or "—"
-        lines.append(f"| `{t.name}` | {t.title or '—'} | {fields} |")
-    return "\n".join(lines) + "\n\nUse: `/modelo <nome> campo=valor …` (clique direito → Copiar mensagem)."
+        team = " 👥" if t.origin == "equipe" else ""
+        lines.append(f"| `{t.name}`{team} | {t.title or '—'} | {fields} |")
+    note = "\n\n👥 = compartilhado pela equipe" if any(
+        t.origin == "equipe" for t in templates.values()) else ""
+    return ("\n".join(lines) + note
+            + "\n\nUse: `/modelo <nome> campo=valor …` (clique direito → Copiar mensagem).")

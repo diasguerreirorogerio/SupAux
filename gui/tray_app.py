@@ -65,6 +65,7 @@ class TrayApp(QObject):
         self.chat.files_dropped.connect(self.import_documents)
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
         self.chat.zoom_requested.connect(self.zoom)
+        self._online: bool | None = None  # status refletido no ícone da bandeja
 
         # Reindexação automática: compara uma "assinatura" barata da pasta
         # (caminho, tamanho, data) periodicamente; a reindexação em si roda no worker.
@@ -78,6 +79,9 @@ class TrayApp(QObject):
         self.tray.messageClicked.connect(self.chat.show_and_raise)
         self.menu = self._build_menu()  # manter referência (evita coleta pelo GC)
         self.tray.setContextMenu(self.menu)
+        self._status_text = ""
+        self.chat.online_changed.connect(self._on_online_changed)
+        self._on_online_changed(self.chat._online, self.chat._status_text)
 
         self.hotkey = GlobalHotkey(self)
         self.hotkey.activated.connect(self.chat.toggle_visibility)
@@ -108,6 +112,11 @@ class TrayApp(QObject):
         folders.addAction("Modelos de resposta", lambda: _open_folder(Path("data/modelos")))
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
+        self.team_folder_action = folders.addAction(
+            "Pasta da equipe", lambda: _open_folder(Path(self.settings.team_folder.strip())))
+        folders.aboutToShow.connect(
+            lambda: self.team_folder_action.setVisible(bool(self.settings.team_folder.strip())))
+        self.team_folder_action.setVisible(bool(self.settings.team_folder.strip()))
 
         about_action = QAction("Sobre o SupAux", menu)
         about_action.triggered.connect(self.show_about)
@@ -131,10 +140,24 @@ class TrayApp(QObject):
         self.hotkey.unregister()
         if self.settings.hotkey_enabled:
             self.hotkey.register(self.settings.hotkey)
+        self._update_tooltip()
+
+    def _update_tooltip(self) -> None:
         tooltip = f"{APP_DISPLAY_NAME} {APP_VERSION}"
+        if self._status_text:
+            tooltip += f"\n{self._status_text}"
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
         self.tray.setToolTip(tooltip)
+
+    def _on_online_changed(self, online: bool, text: str) -> None:
+        """Indicador no ícone: verde = IA online, amarelo = modo offline."""
+        self._status_text = text
+        if online != self._online:
+            self._online = online
+            self.tray.setIcon(theme.create_app_icon(theme.SUCCESS if online else theme.WARNING))
+        if hasattr(self, "hotkey"):
+            self._update_tooltip()
 
     def start(self) -> None:
         if QSystemTrayIcon.isSystemTrayAvailable():
