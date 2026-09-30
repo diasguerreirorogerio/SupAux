@@ -8,6 +8,8 @@ data/index/
 data/conversas/
 data/usage.json
 data/feedback.jsonl
+data/exportacoes/
+data/lembretes.json
 data/knowledge_base/*
 !data/knowledge_base/exemplos/
 *.log

@@ -33,6 +33,7 @@ from PyQt6.QtGui import (
     QKeyEvent,
     QKeySequence,
     QShortcut,
+    QTextCursor,
 )
 from PyQt6.QtWidgets import (
     QFileDialog,
@@ -822,6 +823,13 @@ class ChatWindow(QWidget):
         self.raise_()
         self.activateWindow()
         self.input.setFocus()
+
+    def ask_about(self, text: str) -> None:
+        """Abre o chat com `text` citado no campo, pronto para completar a pergunta."""
+        self.show_and_raise()
+        fence = "~~~" if "```" in text else "```"
+        self.input.setPlainText(f"Me ajude com isto:\n{fence}\n{text}\n{fence}\n")
+        self.input.moveCursor(QTextCursor.MoveOperation.End)
 
     def toggle_visibility(self) -> None:
         if self.isVisible() and not self.isMinimized() and self.isActiveWindow():
