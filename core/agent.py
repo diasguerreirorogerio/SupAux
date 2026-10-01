@@ -58,6 +58,9 @@ Ferramentas:
 - listar_tabelas / descrever_tabela / consultar_banco: diagnóstico no PostgreSQL,
   somente leitura. Descubra o schema antes de montar consultas; prefira
   consultas com filtros e LIMIT. Nunca tente alterar dados.
+- explicar_consulta: quando perguntarem por que uma consulta ou tela está lenta,
+  ou o que um SQL faz. Não executa a consulta; mostra o plano e sugere índices
+  (que só o DBA cria: o SupAux nunca altera o banco).
 - listar_bancos: há vários ambientes (ex.: Produção, Homologação). Use o
   parâmetro `perfil` das consultas só quando o usuário pedir outro ambiente
   ou uma comparação; sem ele, vale o banco ativo.
@@ -506,6 +509,17 @@ class HybridAgent:
         if not sql:
             return ("Uso: `/explicar-sql SELECT …`, `/explicar-sql <consulta salva> [param=valor]` "
                     "ou só `/explicar-sql` depois de um `/sql`.")
+        parts = self._sql_analysis(sql, values, self.db_cfg)
+        if isinstance(parts, str):
+            return parts
+        simple = self._explain_sql_simply(sql, "\n".join(parts))
+        if simple:
+            parts[2:2] = [f"**Em palavras simples:** {simple}", ""]
+        return "\n".join(parts).rstrip()
+
+    @staticmethod
+    def _sql_analysis(sql: str, values: dict, cfg) -> list[str] | str:
+        """Estrutura + plano do banco (linhas de Markdown) ou a mensagem de bloqueio."""
         try:
             db.validate_select(sql)
             lines = sql_explain.structure(sql)
@@ -514,17 +528,14 @@ class HybridAgent:
         parts = ["## O que a consulta faz", "", *[f"- {line}" if not line.startswith(("- ", "  "))
                                                   else line for line in lines], ""]
         try:
-            parts.append(sql_explain.plan_report(db.explain_query(sql, self.db_cfg, values)))
+            parts.append(sql_explain.plan_report(db.explain_query(sql, cfg, values)))
         except db.QueryRejected as exc:
             parts.append(f"*Plano do banco não gerado: {exc}*")
         except db.DatabaseUnavailable as exc:
             parts.append(f"*Plano do banco não disponível: {exc}*")
         except Exception as exc:  # noqa: BLE001 - erro do banco (tabela inexistente…)
             parts.append(f"⚠ O banco não conseguiu planejar a consulta: {str(exc).strip()}")
-        simple = self._explain_sql_simply(sql, "\n".join(parts))
-        if simple:
-            parts[2:2] = [f"**Em palavras simples:** {simple}", ""]
-        return "\n".join(parts).rstrip()
+        return parts
 
     def _explain_sql_simply(self, sql: str, analysis: str) -> str:
         """Uma ou duas frases da IA sobre a consulta ('' sem IA: a análise local basta)."""
@@ -1151,6 +1162,19 @@ class HybridAgent:
                                               keep=agent._keep("consulta", sql)))
 
         @tool
+        def explicar_consulta(sql: str, perfil: str = "") -> str:
+            """Analisa um SELECT SEM executá-lo: tabelas, filtros, junções e o plano do
+            PostgreSQL (EXPLAIN), com alertas de lentidão e sugestão de índice. Use quando
+            o usuário perguntar por que uma consulta/tela está lenta ou o que um SQL faz.
+            `perfil` (opcional) analisa em outro banco configurado; vazio = banco ativo."""
+            cfg = agent._db_cfg_for(perfil)
+            if isinstance(cfg, str):
+                return cfg
+            agent._progress("Analisando a consulta")
+            parts = agent._sql_analysis(sql, {}, cfg)
+            return agent._for_llm(parts if isinstance(parts, str) else "\n".join(parts))
+
+        @tool
         def listar_modelos_resposta() -> str:
             """Lista os modelos de resposta ao cliente da equipe (nome, descrição, campos)."""
             return templates.catalog(agent._templates())
@@ -1232,8 +1256,8 @@ class HybridAgent:
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
                 listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
-                descrever_tabela, consultar_banco, abrir_chamado, listar_roteiros, usar_roteiro,
-                consultar_cliente, criar_lembrete, enviar_email]
+                descrever_tabela, consultar_banco, explicar_consulta, abrir_chamado,
+                listar_roteiros, usar_roteiro, consultar_cliente, criar_lembrete, enviar_email]
 
 
 # --------------------------------------------------------------------------- #

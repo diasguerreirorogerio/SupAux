@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.31.0
+- `/explicar-sql` sugere o índice quando uma tabela grande é lida inteira, por exemplo `CREATE INDEX CONCURRENTLY idx_pedidos_status ON pedidos (status);`, pronto para enviar ao DBA. O SupAux só sugere; nunca cria nada no banco.
+- Pergunte à IA "por que essa consulta está lenta?" ou "o que esse SQL faz?": ela analisa o plano sozinha, sem executar a consulta (também em outro ambiente, como Homologação).
+
 ## 0.30.0
 - `/explicar-sql`: explica o que uma consulta faz (tabelas, junções, filtros, ordem, limite) e mostra o plano do banco, com alertas como "leitura completa da tabela pedidos (~250.000 linhas): um índice nas colunas do filtro pode ajudar". Usa `EXPLAIN` sem executar a consulta.
 - Funciona com SQL digitado, com consulta salva (`/explicar-sql bloqueados login=maria`) ou, sem nada, com o último `/sql`. Com IA, vem também uma explicação em palavras simples.

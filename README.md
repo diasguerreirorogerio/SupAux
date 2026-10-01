@@ -82,6 +82,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Tema automático (segue o Windows), ↑/↓ lembrado entre execuções e "Copiar tabela" para o Excel
 - [x] `/salvar-conversa`: conversa em HTML ou Markdown para anexar ao chamado (Ctrl+S); duração no `/resumo`
 - [x] `/explicar-sql`: o que a consulta faz e por que pode estar lenta (EXPLAIN sem executar), botão 🔍 Explicar
+- [x] Sugestão de índice para o DBA e a IA analisando consultas lentas (ferramenta `explicar_consulta`)
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
