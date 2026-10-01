@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import html
+import json
 import logging
 import re
 import threading
@@ -78,6 +79,25 @@ _CODE_BLOCK = re.compile(r"(?:```|~~~)[\w+-]*\n(.*?)(?:```|~~~)", re.S)
 def code_blocks(text: str) -> list[str]:
     """Conteúdo dos blocos ``` de uma mensagem (SQL, comandos, scripts)."""
     return [block.strip("\n") for block in _CODE_BLOCK.findall(text) if block.strip()]
+
+
+_TABLE_SEP = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
+
+
+def tables_as_tsv(text: str) -> str:
+    """Tabelas Markdown da mensagem em texto separado por tabulação (cola certo no Excel)."""
+    tables, current = [], []
+    for line in text.splitlines() + [""]:
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.endswith("|") and len(stripped) > 1:
+            if not _TABLE_SEP.match(stripped):
+                cells = re.split(r"(?<!\\)\|", stripped[1:-1])
+                current.append("\t".join(c.strip().replace("\\|", "|").strip("`")
+                                         for c in cells))
+        elif current:
+            tables.append("\n".join(current))
+            current = []
+    return "\n\n".join(tables)
 
 
 def _fold(text: str) -> str:
@@ -332,6 +352,10 @@ class MessageBubble(QWidget):
             menu.addAction("Copiar seleção",
                            lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
         menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        tsv = tables_as_tsv(self.raw_text)
+        if tsv:
+            menu.addAction("Copiar tabela (para o Excel)",
+                           lambda: QGuiApplication.clipboard().setText(tsv))
         blocks = code_blocks(self.raw_text)
         if blocks:
             label = "Copiar código" if len(blocks) == 1 else f"Copiar código ({len(blocks)} blocos)"
@@ -431,7 +455,37 @@ class MessageInput(QPlainTextEdit):
         if text and (not self._history or self._history[-1] != text):
             self._history.append(text)
             del self._history[:-self.HISTORY_LIMIT]
+            self._save_history()
         self._hist_pos, self._draft = len(self._history), ""
+
+    # ↑/↓ entre execuções: últimas mensagens em data/historico_campo.json
+    _history_file: Path | None = None
+
+    def set_history_file(self, path: Path | None) -> None:
+        """Liga (com o arquivo) ou desliga a lembrança das mensagens entre execuções."""
+        self._history_file = path
+        if path is None:
+            return
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(saved, list):
+            merged = [t for t in saved if isinstance(t, str) and t] + self._history
+            # repetidas ficam só na ocorrência mais recente (↑ não mostra a mesma 2 vezes)
+            unique = list(dict.fromkeys(reversed(merged)))[::-1]
+            self._history = unique[-self.HISTORY_LIMIT:]
+            self._hist_pos = len(self._history)
+
+    def _save_history(self) -> None:
+        if self._history_file is None:
+            return
+        try:
+            self._history_file.parent.mkdir(parents=True, exist_ok=True)
+            self._history_file.write_text(json.dumps(self._history, ensure_ascii=False),
+                                          encoding="utf-8")
+        except OSError:
+            log.debug("Não foi possível salvar o histórico do campo", exc_info=True)
 
     def keyPressEvent(self, e: QKeyEvent) -> None:  # noqa: N802
         popup = self.completer

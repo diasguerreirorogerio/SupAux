@@ -16,6 +16,7 @@ data/glossario.txt
 data/fontes_web.json
 data/versao_vista.txt
 data/atalhos.txt
+data/historico_campo.json
 data/knowledge_base/*
 !data/knowledge_base/exemplos/
 *.log

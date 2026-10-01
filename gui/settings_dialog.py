@@ -107,6 +107,7 @@ class SettingsDialog(QDialog):
         self.theme_combo = QComboBox()
         self.theme_combo.addItem("Escuro", "escuro")
         self.theme_combo.addItem("Claro", "claro")
+        self.theme_combo.addItem("Automático (segue o Windows)", theme.AUTO)
         self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(s.theme)))
         self.font_size = QSpinBox(minimum=theme.MIN_FONT_PT, maximum=theme.MAX_FONT_PT,
                                   value=s.font_size, suffix=" pt")

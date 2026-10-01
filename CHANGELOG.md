@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.28.0
+- Tema "Automático (segue o Windows)": troca entre claro e escuro junto com o sistema, inclusive com o SupAux aberto.
+- ↑/↓ no campo lembra as mensagens anteriores mesmo depois de fechar o SupAux (se o histórico estiver ligado).
+- Clique direito num resultado em tabela → "Copiar tabela (para o Excel)": cada coluna cai na sua célula.
+
 ## 0.27.0
 - Exemplos prontos de chamado em `data/exemplos_chamado/` (Jira e integradores como Power Automate/n8n), com instruções.
 - Autenticação do sistema de chamados por cabeçalho completo (`TICKET_AUTH`, ex.: Basic do Jira), além do `TICKET_TOKEN`.

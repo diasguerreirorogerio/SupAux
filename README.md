@@ -79,6 +79,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/chamado`: abre chamado no sistema da empresa (webhook) com confirmação, ou gera o texto
 - [x] Exemplos de chamado (Jira, integradores), `TICKET_AUTH` e a IA abrindo chamado a pedido
 - [x] `/para-cliente` em inglês ou espanhol
+- [x] Tema automático (segue o Windows), ↑/↓ lembrado entre execuções e "Copiar tabela" para o Excel
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -529,7 +530,8 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **X** ou **Esc** na janela: oculta na bandeja, sem encerrar. Só *Sair* encerra.
 - **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.
 - **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original), *Copiar
-  seleção*, *Copiar código* (só o SQL/comando dos blocos de código) e, nas
+  seleção*, *Copiar tabela (para o Excel)* (resultado do banco separado por
+  colunas), *Copiar código* (só o SQL/comando dos blocos de código) e, nas
   respostas, *Enviar por e-mail…* (pede destinatário e assunto; o envio passa pela
   janela de confirmação de sempre).
 - **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
@@ -551,6 +553,9 @@ O CI (GitHub Actions) faz isso automaticamente.
   removidos; nunca leva o `.env`, conversas, notas ou a base.
 - **Rolagem:** enquanto você lê mensagens anteriores, o chat não pula para o fim;
   aparece o botão *↓ Novas mensagens*.
+- **Tema:** escuro, claro ou *Automático (segue o Windows)* em Configurações → Geral.
+- **↑/↓ no campo:** volta às mensagens anteriores, também as de execuções passadas
+  (últimas 50, em `data/historico_campo.json`; desligar o histórico apaga o arquivo).
 - **Ajuda:** `/ajuda` (ou **F1**) mostra os temas; `/ajuda banco`, `/ajuda atendimento`,
   `/ajuda email`, `/ajuda relatorios`, `/ajuda sistema` ou `/ajuda tudo` mostram os
   comandos com detalhes. Depois de atualizar o SupAux, o chat mostra uma vez o que
