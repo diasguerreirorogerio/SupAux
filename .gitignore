@@ -13,6 +13,7 @@ data/lembretes.json
 data/monitores.json
 data/notas/
 data/glossario.txt
+data/fontes_web.json
 data/knowledge_base/*
 !data/knowledge_base/exemplos/
 *.log
