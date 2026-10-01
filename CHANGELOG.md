@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.30.0
+- `/explicar-sql`: explica o que uma consulta faz (tabelas, junções, filtros, ordem, limite) e mostra o plano do banco, com alertas como "leitura completa da tabela pedidos (~250.000 linhas): um índice nas colunas do filtro pode ajudar". Usa `EXPLAIN` sem executar a consulta.
+- Funciona com SQL digitado, com consulta salva (`/explicar-sql bloqueados login=maria`) ou, sem nada, com o último `/sql`. Com IA, vem também uma explicação em palavras simples.
+- Botão 🔍 Explicar abaixo dos resultados de `/sql` e `/rodar`.
+
 ## 0.29.0
 - `/salvar-conversa`: salva a conversa em `data/exportacoes/` como página HTML (abre no navegador, com tabelas e código formatados) ou `/salvar-conversa md`, para anexar ao chamado ou e-mail.
 - Ctrl+S (⤓) também exporta em HTML, além de Markdown.

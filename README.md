@@ -81,6 +81,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/para-cliente` em inglês ou espanhol
 - [x] Tema automático (segue o Windows), ↑/↓ lembrado entre execuções e "Copiar tabela" para o Excel
 - [x] `/salvar-conversa`: conversa em HTML ou Markdown para anexar ao chamado (Ctrl+S); duração no `/resumo`
+- [x] `/explicar-sql`: o que a consulta faz e por que pode estar lenta (EXPLAIN sem executar), botão 🔍 Explicar
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -129,6 +130,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
+| `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
@@ -621,6 +623,7 @@ core/problem_report.py  Relato de problema do SupAux (.zip sem dados sensíveis)
 core/aliases.py         Atalhos de comando personalizados (/atalho, /atalhos)
 core/tickets.py         Abertura de chamado por webhook (/chamado)
 core/conversation_export.py  Conversa salva em HTML/Markdown (/salvar-conversa)
+core/sql_explain.py     Explicação de consultas e do plano do banco (/explicar-sql)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

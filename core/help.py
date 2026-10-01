@@ -26,6 +26,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/tabela <nome>", "Mostra as colunas de uma tabela"),
         ("/consultas", "Lista as consultas de diagnóstico salvas"),
         ("/rodar <nome> [param=valor ...]", "Executa uma consulta salva"),
+        ("/explicar-sql [SELECT…|consulta]", "Explica o que a consulta faz e o plano do banco, com alertas de lentidão"),
         ("/salvar-consulta <nome> [descrição]", "Guarda o último `/sql` como consulta salva"),
         ("/exportar [xlsx|csv]", "Salva o último resultado do banco em planilha"),
         ("/banco [perfil]", "Lista os bancos configurados ou troca o banco ativo"),

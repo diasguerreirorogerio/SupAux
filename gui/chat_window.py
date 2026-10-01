@@ -985,6 +985,11 @@ class ChatWindow(QWidget):
             if cmd == "/sql":
                 actions.append(("💾 Salvar consulta", "Guardar este SELECT como consulta salva",
                                 self._ask_save_query))
+            if cmd in ("/sql", "/rodar"):
+                target = "" if cmd == "/sql" else question.strip().split(" ", 1)[1:]
+                explain = "/explicar-sql" + (f" {target[0]}" if target else "")
+                actions.append(("🔍 Explicar", "O que a consulta faz e se pode ficar lenta",
+                                lambda c=explain: self.run_command(c, "🔍 Explicar a consulta")))
         elif not cmd.startswith("/") and question:
             actions.append(("✉ Para o cliente", "Reescrever esta resposta para enviar ao cliente",
                             lambda b=bubble: self.rewrite_for_client(b.raw_text)))

@@ -239,6 +239,30 @@ def run_readonly_query(sql: str, cfg: DbConfig, params: tuple | dict | None = No
         conn.close()
 
 
+def explain_query(sql: str, cfg: DbConfig, params: dict | None = None) -> dict:
+    """Plano estimado do PostgreSQL (`EXPLAIN (FORMAT JSON)`, SEM `ANALYZE`): o banco só
+    planeja, não executa a consulta. A consulta passa pela mesma validação do `/sql`."""
+    if params:
+        safe_sql, params = _bind_named(sql, params)
+    else:
+        names = query_parameters(sql)
+        if names:
+            raise QueryRejected("informe o(s) parâmetro(s): " + ", ".join(names))
+        safe_sql = validate_select(sql)
+    conn = _connect(cfg)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("EXPLAIN (FORMAT JSON) " + safe_sql, params or None)
+            plan = cur.fetchone()[0]
+        if isinstance(plan, str):  # driver sem conversão automática de json
+            import json
+            plan = json.loads(plan)
+        return plan[0]["Plan"]
+    finally:
+        conn.rollback()
+        conn.close()
+
+
 # --------------------------------------------------------------------------- #
 # Consultas prontas para exploração do schema
 # --------------------------------------------------------------------------- #

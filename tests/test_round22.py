@@ -103,7 +103,7 @@ def test_sql_result_offers_export_and_save(window, monkeypatch):
 
     bubble = respond(window, "/sql SELECT login FROM usuarios", TABLE)
     actions = actions_of(bubble)
-    assert set(actions) == {"📄 Exportar", "💾 Salvar consulta"}
+    assert set(actions) == {"📄 Exportar", "💾 Salvar consulta", "🔍 Explicar"}
     actions["📄 Exportar"].click()
     assert window.sent == ["/exportar"]
     window._busy = False
@@ -113,9 +113,9 @@ def test_sql_result_offers_export_and_save(window, monkeypatch):
     assert window.sent[-1] == "/salvar-consulta usuarios_bloqueados"
 
 
-def test_saved_query_result_offers_only_export(window):
+def test_saved_query_result_offers_export_and_explain(window):
     bubble = respond(window, "/rodar bloqueios", TABLE)
-    assert set(actions_of(bubble)) == {"📄 Exportar"}
+    assert set(actions_of(bubble)) == {"📄 Exportar", "🔍 Explicar"}
     error = respond(window, "/sql SELECT x", "⚠ Erro ao executar a consulta: coluna x não existe")
     assert actions_of(error) == {}  # sem tabela, sem ações
 
