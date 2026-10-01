@@ -154,6 +154,9 @@ class TrayApp(QObject):
             lambda: self.team_folder_action.setVisible(bool(self.settings.team_folder.strip())))
         self.team_folder_action.setVisible(bool(self.settings.team_folder.strip()))
 
+        capture_action = QAction("Capturar área da tela…", menu)
+        capture_action.triggered.connect(self.chat.capture_screen)
+
         log_action = QAction("Analisar arquivo de log…", menu)
         log_action.triggered.connect(self.pick_log_file)
 
@@ -168,6 +171,7 @@ class TrayApp(QObject):
 
         menu.addAction(self.open_action)
         menu.addAction(ask_clip_action)
+        menu.addAction(capture_action)
         menu.addAction(log_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
