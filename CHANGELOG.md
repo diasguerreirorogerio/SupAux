@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.33.0
+- `/saude-banco [perfil]`: check-up do PostgreSQL agora. Mostra conexões perto do limite, consultas rodando há mais de 5 min, sessões travadas esperando outra (e quem está travando), transações esquecidas abertas, cache, deadlocks e tamanho do banco. Só lê as estatísticas: encerrar sessões continua com o DBA.
+- Quando você disser que "o sistema está lento" ou "travando", a IA faz esse check-up sozinha antes de responder.
+
 ## 0.32.0
 - `/comparar Produção Homologação SELECT …` roda a mesma consulta nos dois bancos e mostra só as diferenças: linhas que existem de um lado só e, linha a linha, as colunas que mudaram ("`valor`: 30 → 60"). Bom para o caso "em homologação funciona e em produção não".
 - Também funciona com consulta salva (`/comparar Produção Homologação parametros nome=timeout`) e, com um perfil só, compara o banco ativo com ele.

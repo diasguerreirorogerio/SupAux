@@ -25,7 +25,7 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import aliases, conversation_export, db_compare, sql_explain, tickets
+from core import aliases, conversation_export, db_compare, db_health, sql_explain, tickets
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -61,6 +61,8 @@ Ferramentas:
 - explicar_consulta: quando perguntarem por que uma consulta ou tela está lenta,
   ou o que um SQL faz. Não executa a consulta; mostra o plano e sugere índices
   (que só o DBA cria: o SupAux nunca altera o banco).
+- verificar_saude_banco: quando disserem que o sistema está lento ou travando,
+  veja primeiro se há sessões bloqueadas ou consultas longas no banco.
 - listar_bancos: há vários ambientes (ex.: Produção, Homologação). Use o
   parâmetro `perfil` das consultas só quando o usuário pedir outro ambiente
   ou uma comparação; sem ele, vale o banco ativo.
@@ -401,6 +403,7 @@ class HybridAgent:
             "/rodar": (db_msg, self._cmd_run),
             "/explicar-sql": ("Analisando a consulta", self._explain_sql),
             "/comparar": (db_msg, self._compare_databases),
+            "/saude-banco": ("Verificando o banco", self._db_health),
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
@@ -511,6 +514,18 @@ class HybridAgent:
         if simple:
             parts[2:2] = [f"**Em palavras simples:** {simple}", ""]
         return "\n".join(parts).rstrip()
+
+    def _db_health(self, profile: str) -> str:
+        """/saude-banco [perfil]: check-up do banco ativo (ou do perfil pedido)."""
+        cfg = self._db_cfg_for(profile)
+        if isinstance(cfg, str):
+            return f"⚠ {cfg}"
+        label = cfg.profile or profile or ""
+        try:
+            results = db_health.run(cfg)
+        except db.DatabaseUnavailable as exc:
+            return f"🔴 Banco {label} indisponível: {exc}".replace("  ", " ")
+        return db_health.report(db_health.evaluate(results), f"**{label}**" if label else "")
 
     def _resolve_sql(self, arg: str) -> tuple[str, dict[str, str]] | str:
         """SQL digitado, `consulta_salva param=valor` ou (vazio) o último /sql."""
@@ -993,6 +1008,7 @@ class HybridAgent:
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
                 "/explicar-sql": queries,
+                "/saude-banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
                 "/comparar": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
                 "/salvar-conversa": [("html", "página para abrir no navegador"),
                                      ("md", "texto Markdown")],
@@ -1224,6 +1240,15 @@ class HybridAgent:
             return agent._for_llm(parts if isinstance(parts, str) else "\n".join(parts))
 
         @tool
+        def verificar_saude_banco(perfil: str = "") -> str:
+            """Check-up do PostgreSQL agora: conexões, consultas longas, sessões travadas por
+            bloqueio, transações esquecidas abertas, cache e deadlocks. Use quando o usuário
+            disser que o sistema está lento/travando ou perguntar se o banco está ok.
+            `perfil` (opcional) verifica outro banco configurado; vazio = banco ativo."""
+            agent._progress("Verificando o banco")
+            return agent._for_llm(agent._db_health(perfil))
+
+        @tool
         def listar_modelos_resposta() -> str:
             """Lista os modelos de resposta ao cliente da equipe (nome, descrição, campos)."""
             return templates.catalog(agent._templates())
@@ -1305,8 +1330,9 @@ class HybridAgent:
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
                 listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
-                descrever_tabela, consultar_banco, explicar_consulta, abrir_chamado,
-                listar_roteiros, usar_roteiro, consultar_cliente, criar_lembrete, enviar_email]
+                descrever_tabela, consultar_banco, explicar_consulta, verificar_saude_banco,
+                abrir_chamado, listar_roteiros, usar_roteiro, consultar_cliente, criar_lembrete,
+                enviar_email]
 
 
 # --------------------------------------------------------------------------- #

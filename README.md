@@ -84,6 +84,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/explicar-sql`: o que a consulta faz e por que pode estar lenta (EXPLAIN sem executar), botão 🔍 Explicar
 - [x] Sugestão de índice para o DBA e a IA analisando consultas lentas (ferramenta `explicar_consulta`)
 - [x] `/comparar`: a mesma consulta em dois bancos (ex.: Produção × Homologação), só as diferenças
+- [x] `/saude-banco`: check-up do PostgreSQL (bloqueios, consultas longas, conexões), também pela IA
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -119,6 +120,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/modelos` / `/modelo <nome> campo=valor` | Lista ou preenche modelos de resposta ao cliente |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
 | `/comparar <perfil A> [perfil B] <SELECT… \| consulta>` | Roda a mesma consulta em dois bancos e mostra só as diferenças |
+| `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
 | `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
@@ -628,6 +630,7 @@ core/tickets.py         Abertura de chamado por webhook (/chamado)
 core/conversation_export.py  Conversa salva em HTML/Markdown (/salvar-conversa)
 core/sql_explain.py     Explicação de consultas e do plano do banco (/explicar-sql)
 core/db_compare.py      Comparação de uma consulta entre dois bancos (/comparar)
+core/db_health.py       Check-up do PostgreSQL pelas views de estatística (/saude-banco)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
