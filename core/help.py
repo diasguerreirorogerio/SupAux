@@ -31,6 +31,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/exportar [xlsx|csv]", "Salva o último resultado do banco em planilha"),
         ("/comparar <perfil A> [perfil B] <SELECT…|consulta>", "Roda a mesma consulta em dois bancos e mostra só as diferenças"),
         ("/onde-esta <valor> [schema=nome]", "Descobre em que tabelas e colunas um valor aparece (ex.: código do cliente)"),
+        ("/consultas-executadas [ia|nº]", "O que rodou no banco (inclusive pela IA), com tempo e linhas"),
         ("/saude-banco [perfil]", "Check-up do banco: conexões, consultas longas, bloqueios, transações esquecidas"),
         ("/banco [perfil]", "Lista os bancos configurados ou troca o banco ativo"),
         ("/monitorar <consulta> <intervalo> [param=valor]", "Roda uma consulta salva sozinha e avisa quando retornar linhas"),

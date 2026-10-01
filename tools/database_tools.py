@@ -12,8 +12,11 @@ Defesa em camadas (qualquer uma sozinha já bloquearia uma escrita):
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable
 
@@ -217,11 +220,51 @@ def _bind_named(sql: str, values: dict) -> tuple[str, dict]:
     return text, {n: values[n] for n in names}
 
 
+# Registro das consultas (`/consultas-executadas`): só as pedidas pelo analista ou pela IA,
+# marcadas com `audited(origem)`; consultas internas (catálogo, check-up…) não entram.
+_audit_source: contextvars.ContextVar[str | None] = contextvars.ContextVar("supaux_audit",
+                                                                           default=None)
+audit_hook: Callable[..., None] | None = None
+
+
+@contextmanager
+def audited(source: str):
+    token = _audit_source.set(source)
+    try:
+        yield
+    finally:
+        _audit_source.reset(token)
+
+
+def _notify_audit(sql, params, cfg, started, result=None, error=None) -> None:
+    source = _audit_source.get()
+    if source is None or audit_hook is None:
+        return
+    try:
+        audit_hook(source=source, sql=sql, params=params if isinstance(params, dict) else None,
+                   profile=getattr(cfg, "profile", ""), result=result, error=error,
+                   elapsed_ms=int((time.monotonic() - started) * 1000))
+    except Exception:  # noqa: BLE001 - o registro nunca pode quebrar a consulta
+        log.debug("Falha ao registrar consulta", exc_info=True)
+
+
 def run_readonly_query(sql: str, cfg: DbConfig, params: tuple | dict | None = None) -> QueryResult:
     """Valida e executa. `params` como dict preenche parâmetros `:nome` da consulta.
 
     Levanta QueryRejected, DatabaseUnavailable ou psycopg.Error.
     """
+    started = time.monotonic()
+    try:
+        result = _run_readonly_query(sql, cfg, params)
+    except Exception as exc:
+        _notify_audit(sql, params, cfg, started, error=str(exc).strip().splitlines()[0]
+                      if str(exc).strip() else type(exc).__name__)
+        raise
+    _notify_audit(sql, params, cfg, started, result=result)
+    return result
+
+
+def _run_readonly_query(sql: str, cfg: DbConfig, params: tuple | dict | None = None) -> QueryResult:
     if isinstance(params, dict):
         safe_sql, params = _bind_named(sql, params)
     else:

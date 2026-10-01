@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.35.0
+- `/consultas-executadas`: lista o que rodou no banco, inclusive o que a IA consultou sozinha, com banco, linhas, tempo e erros. `/consultas-executadas ia` filtra só as da IA; `/consultas-executadas 3` mostra o SQL completo, pronto para rodar de novo. Fica só neste computador, sem os resultados, e segue a opção "salvar histórico".
+- Pergunte à IA "em que tabela fica o cliente 123?": ela usa o `/onde-esta` sozinha.
+
 ## 0.34.0
 - `/onde-esta <valor>`: descobre em quais tabelas e colunas do banco aparece um valor, como o código de um cliente, o número de um pedido ou um e-mail. A resposta já traz o `/sql` pronto para ver as linhas.
 - Feito para não pesar no banco: só leitura, uma passada por tabela, tabelas muito grandes ficam de fora (e são listadas) e o tempo total é limitado. `schema=nome` restringe a busca.

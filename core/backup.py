@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 DATA_DIR = Path("data")
 EXCLUDED_DIRS = {"index", "exportacoes"}
-EXCLUDED_NAMES = {".env"}
+EXCLUDED_NAMES = {".env", "consultas_executadas.jsonl"}
 SETTINGS_NAME = "configuracoes.json"
 
 
