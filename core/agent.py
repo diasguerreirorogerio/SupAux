@@ -31,7 +31,7 @@ from core.privacy import mask_sensitive
 from core import templates
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
 from core.usage import UsageTracker
-from rag import glossary
+from rag import glossary, web_import
 from rag.ingestion import describe_error, resolve_source
 from rag.retrieval import KnowledgeBase, SearchResult, display_source, format_results, tokenize
 from tools import database_tools as db
@@ -141,6 +141,8 @@ HELP_TEXT = """\
 | `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
+| `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
+| `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/status` | Mostra o estado da IA, base e configurações |
@@ -454,6 +456,10 @@ class HybridAgent:
         if cmd == "/para-cliente":
             self._progress("Reescrevendo para o cliente")
             return self._rewrite_for_client(arg)
+        if cmd == "/importar-url":
+            return self._import_url(arg)
+        if cmd == "/atualizar-web":
+            return self._refresh_web()
         if cmd == "/procurar":
             return self._search_everything(arg)
         if cmd == "/diagnostico":
@@ -535,6 +541,37 @@ class HybridAgent:
                 log.warning("Resumo com IA indisponível (%s); usando resumo local", reason)
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
+
+    def _import_url(self, url: str) -> str:
+        if not url.strip():
+            imported = web_import.sources_list()
+            lines = ["Uso: `/importar-url https://wiki.empresa/pagina`."]
+            if imported:
+                lines += ["", f"**Páginas importadas ({len(imported)})** — `/atualizar-web` "
+                          "baixa todas de novo:", ""]
+                lines += [f"- {u} *(em {when})*" for u, when in imported]
+            return "\n".join(lines)
+        self._progress("Baixando a página")
+        try:
+            path = web_import.import_url(url, self.settings.knowledge_base_dir)
+        except web_import.ImportFailed as exc:
+            return f"⚠ Não foi possível importar: {exc}"
+        self._progress("Reindexando a base de conhecimento")
+        self.kb.reindex()
+        chunks = sum(1 for c in self.kb.chunks if c.source.endswith(path.name))
+        return (f"🌐 Página importada para a base como `web/{path.name}` ({chunks} trecho(s)). "
+                "Já aparece nas buscas; `/atualizar-web` baixa de novo quando a página mudar.")
+
+    def _refresh_web(self) -> str:
+        if not web_import.sources_list():
+            return "Nenhuma página importada ainda. Use `/importar-url <endereço>`."
+        self._progress("Atualizando as páginas importadas")
+        done, failed = web_import.refresh_all(self.settings.knowledge_base_dir)
+        self.kb.reindex()
+        text = f"🌐 {len(done)} página(s) atualizada(s)."
+        if failed:
+            text += "\n\n" + "\n".join(f"- ⚠ {f}" for f in failed)
+        return text
 
     def _continue(self, arg: str) -> str:
         if not arg.strip():

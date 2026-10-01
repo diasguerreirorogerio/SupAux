@@ -77,6 +77,7 @@ class TrayApp(QObject):
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
         self.chat.zoom_requested.connect(self.zoom)
         self.chat.save_solution_requested.connect(self.save_solution)
+        self.chat.email_answer_requested.connect(self.email_answer)
         self.chat.set_on_top(self.settings.chat_on_top)
         self.chat.on_top_changed.connect(self._save_on_top)
         self._online: bool | None = None  # status refletido no ícone da bandeja
@@ -410,6 +411,23 @@ class TrayApp(QObject):
         if len(text) > MAX_CLIPBOARD_CHARS:
             text = text[:MAX_CLIPBOARD_CHARS] + "\n[…texto cortado…]"
         self.chat.ask_about(text)
+
+    @pyqtSlot(str)
+    def email_answer(self, text: str) -> None:
+        """Pede destinatário e assunto; o envio passa pela confirmação de sempre (/email)."""
+        to, ok = QInputDialog.getText(self.chat, "Enviar por e-mail",
+                                      "Para (separe vários por vírgula):",
+                                      text=self.settings.email_default_to)
+        if not ok or not to.strip():
+            return
+        first = next((line.strip("#*> ").strip() for line in text.splitlines() if line.strip()), "")
+        default = f"Suporte técnico - {first[:60]}" if first else "Suporte técnico"
+        subject, ok = QInputDialog.getText(self.chat, "Enviar por e-mail", "Assunto:", text=default)
+        if not ok or not subject.strip():
+            return
+        to, subject = to.strip(), " ".join(subject.replace("|", "-").split())
+        self.chat.run_command(f"/email {to.replace('|', ',')} | {subject} | {text}",
+                              f"✉ Enviar a resposta por e-mail para {to}")
 
     @pyqtSlot(bool)
     def _save_on_top(self, on: bool) -> None:

@@ -66,6 +66,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/continuar`: retoma uma conversa anterior com o contexto para a IA
 - [x] 📷 Capturar uma área da tela e anexar ao chat
 - [x] Retenção do histórico (LGPD): apaga conversas com mais de N dias
+- [x] `/importar-url`: páginas da wiki interna ou de fornecedores entram na base
+- [x] Clique direito numa resposta: Copiar código e Enviar por e-mail
 
 ## Online × offline
 
@@ -113,6 +115,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
+| `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
+| `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
@@ -131,6 +135,16 @@ sozinha em até 15 s quando você adiciona, altera ou remove documentos na pasta
 ou alterados são reprocessados, e os embeddings ficam em cache (`data/index/`),
 então não há custo repetido. Sem crédito, a base continua funcionando por
 palavras-chave. Os arquivos em `exemplos/` servem só para teste.
+
+### Páginas da web na base
+
+`/importar-url https://wiki.empresa/suporte/erro-1045` baixa a página, salva em
+`data/knowledge_base/web/` (com o endereço de origem anotado) e reindexa: ela
+passa a aparecer nas buscas como qualquer documento. `/importar-url` sem
+endereço lista as páginas já importadas e `/atualizar-web` baixa todas de novo
+quando mudarem. Usa o proxy configurado no Windows/ambiente. Páginas que exigem
+login não podem ser baixadas assim: salve pelo navegador (*Salvar como…*) e
+arraste o `.html` para o chat.
 
 ## Vários bancos (perfis)
 
@@ -450,7 +464,10 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Atalho global** `Ctrl+Shift+Space`: mostra/oculta o chat (configurável).
 - **X** ou **Esc** na janela: oculta na bandeja, sem encerrar. Só *Sair* encerra.
 - **Enter** envia, **Shift+Enter** quebra linha, **Ctrl+L** inicia nova conversa.
-- **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original) ou *Copiar seleção*.
+- **Botão direito** numa mensagem: *Copiar mensagem* (Markdown original), *Copiar
+  seleção*, *Copiar código* (só o SQL/comando dos blocos de código) e, nas
+  respostas, *Enviar por e-mail…* (pede destinatário e assunto; o envio passa pela
+  janela de confirmação de sempre).
 - **Configurações**: botões *Testar* validam OpenAI, banco e SMTP sem salvar nada.
 - **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
   copiados para `data/knowledge_base/importados/` e a base é reindexada. Arquivos
@@ -506,6 +523,7 @@ rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo
 core/logs.py            Análise de arquivos de log (/log)
 core/completion.py      Autocompletar de comandos e nomes no campo de mensagem
 gui/screen_capture.py   Captura de uma área da tela para anexar (📷)
+rag/web_import.py       Importação de páginas web para a base (/importar-url)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

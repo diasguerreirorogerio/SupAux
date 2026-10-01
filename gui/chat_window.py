@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 import threading
 import time
 import unicodedata
@@ -65,6 +66,14 @@ from gui import theme
 from gui.screen_capture import RegionSelector, grab_screen_under_cursor
 
 log = logging.getLogger(__name__)
+
+
+_CODE_BLOCK = re.compile(r"(?:```|~~~)[\w+-]*\n(.*?)(?:```|~~~)", re.S)
+
+
+def code_blocks(text: str) -> list[str]:
+    """Conteúdo dos blocos ``` de uma mensagem (SQL, comandos, scripts)."""
+    return [block.strip("\n") for block in _CODE_BLOCK.findall(text) if block.strip()]
 
 
 def _fold(text: str) -> str:
@@ -252,6 +261,7 @@ class MessageBubble(QWidget):
     rated = pyqtSignal(bool)  # True = 👍
     save_requested = pyqtSignal()  # "Salvar na base de conhecimento"
     rewrite_requested = pyqtSignal()  # "Reescrever para o cliente"
+    email_requested = pyqtSignal()    # "Enviar por e-mail…"
 
     MAX_WIDTH_RATIO = 0.78
 
@@ -315,8 +325,13 @@ class MessageBubble(QWidget):
             menu.addAction("Copiar seleção",
                            lambda: QGuiApplication.clipboard().setText(self.label.selectedText()))
         menu.addAction("Copiar mensagem", self.copy_to_clipboard)
+        blocks = code_blocks(self.raw_text)
+        if blocks:
+            label = "Copiar código" if len(blocks) == 1 else f"Copiar código ({len(blocks)} blocos)"
+            menu.addAction(label, lambda: QGuiApplication.clipboard().setText("\n\n".join(blocks)))
         if self.role == "bot":
             menu.addAction("Reescrever para o cliente", self.rewrite_requested.emit)
+            menu.addAction("Enviar por e-mail…", self.email_requested.emit)
         if self.question is not None:  # resposta de verdade (não aviso nem comando)
             menu.addSeparator()
             menu.addAction("Salvar na base de conhecimento…", self.save_requested.emit)
@@ -509,6 +524,7 @@ class ChatWindow(QWidget):
     zoom_requested = pyqtSignal(int)  # +1 / -1 / 0 (padrão): tamanho da fonte
     save_solution_requested = pyqtSignal(str, str)  # (pergunta, resposta) -> base
     alert_raised = pyqtSignal(str)  # aviso de monitor -> notificação na bandeja
+    email_answer_requested = pyqtSignal(str)  # texto da resposta -> bandeja pede destinatário
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
     on_top_changed = pyqtSignal(bool)  # 📌 fixar no topo (a bandeja grava a preferência)
     # Sinais internos para a thread do worker (conexão enfileirada)
@@ -773,6 +789,8 @@ class ChatWindow(QWidget):
         self._bubbles.append(bubble)
         if role == "bot":
             bubble.rewrite_requested.connect(lambda b=bubble: self.rewrite_for_client(b.raw_text))
+            bubble.email_requested.connect(
+                lambda b=bubble: self.email_answer_requested.emit(b.raw_text))
         return bubble
 
     @pyqtSlot()
