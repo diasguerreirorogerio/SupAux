@@ -1,0 +1,9 @@
+{
+  "fields": {
+    "project": {"key": "SUP"},
+    "issuetype": {"name": "Task"},
+    "summary": "{titulo}",
+    "description": "{descricao}\n\nCliente: {cliente}\nAberto pelo SupAux por {analista}",
+    "labels": ["supaux"]
+  }
+}

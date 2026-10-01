@@ -35,7 +35,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("atendimento", "🎧 Atendimento", [
         ("/log <arquivo>", "Analisa um arquivo de log (ou arraste o .log para o chat)"),
         ("/resumo", "Resume o atendimento (problema, diagnóstico, solução, próximos passos)"),
-        ("/para-cliente <texto>", "Reescreve um texto técnico em linguagem simples para o cliente (IA)"),
+        ("/para-cliente [en|es] <texto>", "Reescreve um texto técnico em linguagem simples para o cliente (IA), opcionalmente em inglês ou espanhol"),
         ("/modelos", "Lista os modelos de resposta ao cliente"),
         ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`)"),
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente"),

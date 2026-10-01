@@ -10,6 +10,11 @@ Formato padrão do corpo:
 Para outro formato, crie `data/chamado_modelo.json` usando {titulo}, {descricao},
 {cliente} e {analista} como marcadores, ex.:
     {"fields": {"summary": "{titulo}", "description": "{descricao}"}}
+Exemplos prontos (Jira, Power Automate/n8n) em `data/exemplos_chamado/`.
+
+Autenticação (no .env): `TICKET_TOKEN=abc` envia `Authorization: Bearer abc`;
+`TICKET_AUTH=Basic dXN1YXJpbzp0b2tlbg==` envia o cabeçalho exatamente assim
+(Jira Cloud usa Basic com e-mail:token de API em base64).
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ from pathlib import Path
 
 TEMPLATE_FILE = Path("data/chamado_modelo.json")
 TOKEN_ENV = "TICKET_TOKEN"
+AUTH_ENV = "TICKET_AUTH"
 TIMEOUT_S = 20
 _ID_KEYS = ("id", "key", "number", "numero", "ticket", "ticket_id")
 
@@ -89,15 +95,17 @@ def send(draft: TicketDraft, opener=None, template: str | None = None) -> tuple[
     except ValueError as exc:
         return False, str(exc)
     headers = {"Content-Type": "application/json; charset=utf-8", "User-Agent": "SupAux"}
-    token = os.environ.get(TOKEN_ENV)
-    if token:
+    auth, token = os.environ.get(AUTH_ENV), os.environ.get(TOKEN_ENV)
+    if auth:
+        headers["Authorization"] = auth.strip()
+    elif token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(draft.url, data=payload, headers=headers, method="POST")
     try:
         with opener(request, timeout=TIMEOUT_S) as response:
             ticket = _ticket_id(response.read(64 * 1024))
     except urllib.error.HTTPError as exc:
-        hint = " (confira o TICKET_TOKEN no .env)" if exc.code in (401, 403) else ""
+        hint = " (confira TICKET_TOKEN ou TICKET_AUTH no .env)" if exc.code in (401, 403) else ""
         return False, f"o sistema de chamados respondeu {exc.code} {exc.reason}{hint}"
     except (urllib.error.URLError, OSError, ValueError) as exc:
         return False, f"não foi possível acessar o sistema de chamados: {getattr(exc, 'reason', exc)}"

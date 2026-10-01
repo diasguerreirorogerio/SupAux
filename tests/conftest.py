@@ -1,5 +1,8 @@
+import json
 import os
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -66,3 +69,32 @@ def pg_settings():
         "readonly_user": os.environ.get("SUPAUX_TEST_PG_READONLY_USER", "leitor"),
         "admin_user": os.environ.get("SUPAUX_TEST_PG_ADMIN_USER", "postgres"),
     }
+
+
+# Sistema de chamados de mentira (POST JSON), usado pelos testes do /chamado
+class TicketServer(BaseHTTPRequestHandler):
+    received: list = []
+    status = 201
+    reply = b'{"id": 4821, "status": "novo"}'
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):  # noqa: N802
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        TicketServer.received.append((self.path, json.loads(body), dict(self.headers)))
+        self.send_response(TicketServer.status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(TicketServer.reply)
+
+
+@pytest.fixture
+def ticket_server():
+    TicketServer.received, TicketServer.status = [], 201
+    TicketServer.reply = b'{"id": 4821, "status": "novo"}'
+    server = ThreadingHTTPServer(("127.0.0.1", 0), TicketServer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/api/chamados"
+    server.shutdown()
+    server.server_close()
