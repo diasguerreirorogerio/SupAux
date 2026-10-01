@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.26.0
+- `/chamado [título]`: monta o chamado com o resumo do atendimento e o cliente reconhecido; envia ao sistema de chamados (GLPI, Jira, Zendesk, Power Automate, n8n…) depois da sua confirmação, ou entrega o texto pronto para copiar.
+- Configurações → E-mail / Chamados: endereço do sistema de chamados (token opcional no `.env`).
+
 ## 0.25.0
 - Atalhos de comando: `/atalho sl = /rodar sessoes_lentas minutos=5` e depois é só digitar `/sl` (também da pasta da equipe, em `atalhos.txt`).
 - Comando digitado errado sugere o certo: "Você quis dizer `/rodar`?".

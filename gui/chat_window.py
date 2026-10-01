@@ -62,6 +62,8 @@ from core import completion
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
 from core.feedback import record_feedback
+from core.notes import find_clients
+from core.tickets import TicketDraft
 from core.privacy import mask_sensitive
 from tools.email_tools import EmailDraft
 from gui import theme
@@ -115,7 +117,7 @@ WELCOME_MESSAGE = (
 class ConfirmationRequest:
     """Pergunta da thread do worker para a GUI; o worker aguarda a resposta."""
 
-    def __init__(self, draft: EmailDraft) -> None:
+    def __init__(self, draft) -> None:  # EmailDraft ou TicketDraft
         self.draft = draft
         self.approved = False
         self._done = threading.Event()
@@ -153,6 +155,8 @@ class AgentWorker(QObject):
         self._agent = agent
         if hasattr(agent, "confirm_email"):
             agent.confirm_email = self._confirm_email
+        if hasattr(agent, "confirm_ticket"):
+            agent.confirm_ticket = self._confirm_email  # mesma espera; a GUI vê o tipo do rascunho
         if hasattr(agent, "on_progress"):
             agent.on_progress = self.progress.emit
         if hasattr(agent, "on_token"):
@@ -938,14 +942,8 @@ class ChatWindow(QWidget):
 
     def _clients_in(self, text: str, limit: int = 2) -> list[str]:
         """Clientes com notas citados na pergunta (sem diferenciar acentos/maiúsculas)."""
-        folded = f" {_fold(text)} "
-        found = []
-        for name, _ in self.completer.catalog.args.get("/cliente", []):
-            key = _fold(name).strip()
-            if len(key) >= 3 and re.search(rf"(?<!\w){re.escape(key)}(?!\w)", folded):
-                found.append(name)
-        # nomes mais longos primeiro ("Padaria Silva Filial" antes de "Padaria Silva")
-        return sorted(found, key=len, reverse=True)[:limit]
+        names = [name for name, _ in self.completer.catalog.args.get("/cliente", [])]
+        return find_clients(text, names, limit)
 
     def _ask_save_query(self) -> None:
         name, ok = QInputDialog.getText(self, "Salvar consulta",
@@ -1058,9 +1056,12 @@ class ChatWindow(QWidget):
 
     @pyqtSlot(object)
     def _confirm_email(self, request: ConfirmationRequest) -> None:
-        """Pré-visualiza o e-mail e pede confirmação explícita (thread da GUI)."""
+        """Pré-visualiza o e-mail (ou o chamado) e pede confirmação explícita (thread da GUI)."""
         draft = request.draft
         self.show_and_raise()
+        if isinstance(draft, TicketDraft):
+            request.answer(self._confirm_ticket(draft))
+            return
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Confirmar envio de e-mail")
@@ -1077,6 +1078,21 @@ class ChatWindow(QWidget):
         box.setDefaultButton(send)
         box.exec()
         request.answer(box.clickedButton() is send)
+
+    def _confirm_ticket(self, draft: TicketDraft) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Confirmar abertura de chamado")
+        client = f"<b>Cliente:</b> {html.escape(draft.client)}<br>" if draft.client else ""
+        box.setText(f"<b>Abrir este chamado?</b><br><br><b>Título:</b> {html.escape(draft.title)}"
+                    f"<br>{client}<b>Sistema:</b> {html.escape(draft.url)}")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setDetailedText(draft.description)
+        send = box.addButton("Abrir chamado", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(send)
+        box.exec()
+        return box.clickedButton() is send
 
     @property
     def is_busy(self) -> bool:

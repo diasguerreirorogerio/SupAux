@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.25.0"
+APP_VERSION = "0.26.0"
 
 
 @dataclass
@@ -57,6 +57,7 @@ class AppSettings:
     smtp_use_tls: bool = True
     smtp_from: str = ""
     email_default_to: str = ""
+    ticket_webhook_url: str = ""  # sistema de chamados (POST JSON); token em TICKET_TOKEN (.env)
     email_allowed_domains: str = ""  # ex.: "empresa.com, cliente.com.br"; vazio = qualquer
 
     @classmethod

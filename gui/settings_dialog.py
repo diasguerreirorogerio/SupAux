@@ -49,7 +49,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._general_tab(), "Geral")
         tabs.addTab(self._llm_tab(), "IA / RAG")
         tabs.addTab(self._db_tab(), "Banco de dados")
-        tabs.addTab(self._email_tab(), "E-mail")
+        tabs.addTab(self._email_tab(), "E-mail / Chamados")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -325,6 +325,11 @@ class SettingsDialog(QDialog):
         form.addRow(_hint("Ex.: empresa.com, cliente.com.br. Todo envio pede confirmação. "
                           "Usuário e senha SMTP ficam no .env (SMTP_USER / SMTP_PASSWORD)."))
         form.addRow(self._check_row(diagnostics.check_smtp, "Testar SMTP"))
+        self.ticket_url = QLineEdit(s.ticket_webhook_url)
+        self.ticket_url.setPlaceholderText("opcional, ex.: https://chamados.empresa/api/novo")
+        form.addRow("Sistema de chamados (webhook):", self.ticket_url)
+        form.addRow(_hint("Usado pelo /chamado (sempre com confirmação). Token opcional em "
+                          "TICKET_TOKEN no .env; formato do JSON em data/chamado_modelo.json."))
         return w
 
     # ------------------------- testes de conexão ------------------------- #
@@ -443,5 +448,6 @@ class SettingsDialog(QDialog):
             smtp_use_tls=self.smtp_tls.isChecked(),
             smtp_from=self.smtp_from.text().strip(),
             email_default_to=self.email_to.text().strip(),
+            ticket_webhook_url=self.ticket_url.text().strip(),
             email_allowed_domains=self.email_domains.text().strip(),
         )
