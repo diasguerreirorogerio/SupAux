@@ -1,5 +1,12 @@
 # Novidades do SupAux
 
+## 0.38.0
+- Instalação padronizada: `instalar.bat /equipe \\servidor\SupAux` já deixa o computador ligado à pasta da equipe.
+- Configuração padrão da empresa: a TI exporta as configurações para a pasta da equipe e todos os SupAux aplicam ao abrir, inclusive quando ela muda. Tema, atalhos e fonte de cada um não são alterados.
+- `/equipe`: mostra o analista, a pasta da equipe, o que está compartilhado e se a configuração padrão foi aplicada.
+- Aviso de versão nova também com o SupAux aberto (conferido a cada 4 horas).
+- Guia de implantação para a TI em `docs/IMPLANTACAO.md`.
+
 ## 0.37.0
 - Uso em equipe pela pasta compartilhada: `/nota` passa a ser vista por todos, e `/cliente` mostra as notas da equipe com o nome de quem anotou.
 - Auditoria central: as consultas ao banco (inclusive as da IA) ficam registradas na pasta da equipe. `/consultas-executadas equipe` mostra o que cada analista consultou.

@@ -22,6 +22,7 @@ from PyQt6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
+from core import team
 from core.agent import build_agent
 from core.config import APP_DISPLAY_NAME, APP_NAME, ORG_NAME, AppSettings
 from gui import theme
@@ -157,6 +158,9 @@ def main() -> int:
     app.setWindowIcon(theme.create_app_icon())
     app.setFont(theme.app_font())
     prefs = AppSettings.load()
+    prefs, team_notice = team.bootstrap(prefs)  # pasta da equipe (.env) e config. padrão
+    if team_notice:
+        prefs.save()  # antes de montar o agente, que lê as configurações de novo
     theme.apply_theme(app, prefs.theme, prefs.font_size)
     install_translations(app)
 
@@ -171,6 +175,8 @@ def main() -> int:
     tray = TrayApp(app, build_agent(), env_path=PROJECT_ROOT / ".env")  # sem chave: modo offline
     tray.instance_server = start_instance_server(tray)  # referência mantém o servidor vivo
     tray.start()
+    if team_notice:
+        tray.chat.add_message(team_notice, "bot")
     if opts.show:
         tray.chat.show_and_raise()
 

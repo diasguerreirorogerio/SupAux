@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, llm_config, manual
+from core import autostart, llm_config, manual, team
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
@@ -33,6 +33,7 @@ ONBOARDING_KEY = "onboarding/api_key_offered"
 KB_POLL_INTERVAL_MS = 15_000
 REMINDER_POLL_INTERVAL_MS = 20_000
 MONITOR_POLL_INTERVAL_MS = 60_000
+VERSION_POLL_INTERVAL_MS = 4 * 60 * 60 * 1000  # versao.txt da pasta da equipe
 INPUT_HISTORY_FILE = Path("data/historico_campo.json")
 MAX_CLIPBOARD_CHARS = 4000
 
@@ -105,6 +106,13 @@ class TrayApp(QObject):
         self._monitor_timer = QTimer(self, interval=MONITOR_POLL_INTERVAL_MS)
         self._monitor_timer.timeout.connect(self.chat.check_monitors)
         self._monitor_timer.start()
+
+        # Versão nova publicada pela TI na pasta da equipe (versao.txt): avisa uma vez
+        folder = self.settings.team_folder.strip()  # o aviso de abertura já sai pelo agente
+        self._version_notified = team.newer_version(Path(folder), APP_VERSION) if folder else ""
+        self._version_timer = QTimer(self, interval=VERSION_POLL_INTERVAL_MS)
+        self._version_timer.timeout.connect(self.check_team_version)
+        self._version_timer.start()
 
         # Tema automático: acompanha a troca de claro/escuro no Windows com o app aberto
         app.styleHints().colorSchemeChanged.connect(self._on_color_scheme_changed)
@@ -590,6 +598,16 @@ class TrayApp(QObject):
         elif self.tray.isVisible():
             self.tray.showMessage("🔔 Monitor - SupAux", first,
                                   QSystemTrayIcon.MessageIcon.Warning, 15000)
+
+    def check_team_version(self) -> None:
+        """O SupAux fica aberto por dias: confere de tempos em tempos se há versão nova."""
+        folder = self.settings.team_folder.strip()
+        notice = team.newer_version(Path(folder), APP_VERSION) if folder else ""
+        if not notice or notice == self._version_notified:
+            return
+        self._version_notified = notice
+        self.chat.add_message(notice, "bot")
+        self.notify("Há uma versão nova do SupAux. Veja no chat.")
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible() \
