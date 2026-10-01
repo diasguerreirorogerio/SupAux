@@ -1,5 +1,4 @@
 """Ajuda por tema, novidades da versão e consistência ajuda × comandos × versão."""
-import re
 from pathlib import Path
 
 import pytest
@@ -22,12 +21,9 @@ def app():
 
 
 # ---------------------------------- ajuda ----------------------------------- #
-def test_every_command_is_documented():
-    source = (ROOT / "core" / "agent.py").read_text(encoding="utf-8")
-    handled = set(re.findall(r'cmd == "(/[\w-]+)"', source))
-    for group in re.findall(r"cmd in \(([^)]*)\)", source):
-        handled |= set(re.findall(r'"(/[\w-]+)"', group))
-    handled -= {"/help", "/?"}  # apelidos de /ajuda
+def test_every_command_is_documented(workdir, no_openai_key):
+    agent = agent_mod.build_agent(AppSettings(save_history=False))
+    handled = agent.command_names() - {"/help", "/?"}  # apelidos de /ajuda
     documented = {usage.split()[0] for _, _, cmds in command_help.TOPICS for usage, _ in cmds}
     assert handled - documented == set(), "comandos sem ajuda"
     assert documented - handled - {"/ajuda"} == set(), "ajuda de comando que não existe"

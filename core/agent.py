@@ -25,6 +25,7 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
+from core import aliases
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -144,6 +145,7 @@ class HybridAgent:
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
         self._resume_context: str | None = None  # conversa retomada (/continuar) -> IA
         self.reminders = reminders.ReminderStore()
+        self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
 
         self._graph = None
@@ -352,137 +354,150 @@ class HybridAgent:
                 + _format_for_user(results, text, self._source_path))
 
     # ---------------------------- comandos ------------------------------- #
-    def _handle_command(self, text: str) -> str:
+    # ------------------------------ comandos ------------------------------ #
+    def _build_commands(self) -> dict[str, tuple[str | None, Callable[[str], str]]]:
+        """Tabela de comandos: nome -> (mensagem de progresso, função(arg) -> resposta)."""
+        db_msg, mail_msg = "Consultando o banco de dados", "Preparando e-mail"
+        help_cmd = (None, command_help.topic_help)
+        return {
+            "/ajuda": help_cmd, "/help": help_cmd, "/?": help_cmd,
+            # base de conhecimento e busca
+            "/buscar": (None, self._cmd_search),
+            "/procurar": (None, self._search_everything),
+            "/fontes": (None, lambda arg: self._sources_report()),
+            "/reindexar": ("Reindexando a base de conhecimento",
+                           lambda arg: "**Base de conhecimento reindexada.**\n\n"
+                           + self.kb.reindex().summary()),
+            "/importar-url": (None, self._import_url),
+            "/atualizar-web": (None, lambda arg: self._refresh_web()),
+            "/glossario": (None, lambda arg: glossary.catalog(self.glossary)),
+            "/sinonimo": (None, glossary.add_group),
+            "/roteiros": (None, lambda arg: self._playbook("")),
+            "/roteiro": (None, self._playbook),
+            # banco de dados
+            "/sql": (db_msg, self._cmd_sql),
+            "/tabelas": (db_msg, lambda arg: db.safe_run(db.list_tables, self.db_cfg, arg or None,
+                                                         keep=self._keep("tabelas"))),
+            "/tabela": (db_msg, self._cmd_table),
+            "/consultas": (None, lambda arg: saved.format_catalog(self._queries())),
+            "/rodar": (db_msg, self._cmd_run),
+            "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
+            "/exportar": (None, self._export),
+            "/banco": (None, self._switch_database),
+            "/monitorar": (None, lambda arg: monitors.create(self.monitors, arg, self._queries())),
+            "/monitores": (None, lambda arg: monitors.report(self.monitors, arg)),
+            # atendimento
+            "/log": (None, self._analyze_log),
+            "/resumo": ("Resumindo o atendimento", lambda arg: self._summarize()),
+            "/para-cliente": ("Reescrevendo para o cliente", self._rewrite_for_client),
+            "/modelos": (None, lambda arg: templates.catalog(self._templates())),
+            "/modelo": (None, self._use_template),
+            "/nota": (None, notes.add_note),
+            "/cliente": (None, self._client_report),
+            "/lembrar": (None, lambda arg: reminders.create(self.reminders, arg)),
+            "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
+            "/continuar": (None, self._continue),
+            "/historico": (None, lambda arg: history_report(HISTORY_DIR, arg,
+                                                            current=self._history_file)),
+            # e-mail
+            "/email": (mail_msg, self._cmd_email),
+            "/enviar-log": (mail_msg, lambda arg: self._send_log(
+                arg or self.settings.email_default_to)),
+            "/enviar-resumo": ("Resumindo o atendimento", self._cmd_send_summary),
+            # relatórios
+            "/hoje": (None, lambda arg: report.today_report(
+                datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
+            "/relatorio": (None, self._cmd_monthly_report),
+            "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
+            "/feedback": (None, lambda arg: feedback_report()),
+            # sistema
+            "/status": (None, lambda arg: self._status_report()),
+            "/diagnostico": ("Verificando o SupAux", lambda arg: self._diagnostics_report()),
+            "/online": (None, self._cmd_online),
+            "/novidades": (None, whatsnew.command),
+            "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
+            "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
+        }
+
+    def _aliases(self) -> dict[str, tuple[str, str]]:
+        return aliases.load(aliases.ALIASES_FILE, self._team_dir("atalhos.txt"))
+
+    def command_names(self) -> set[str]:
+        return set(self._commands)
+
+    def _handle_command(self, text: str, depth: int = 0) -> str:
         cmd, _, arg = text.partition(" ")
         cmd, arg = cmd.lower(), arg.strip()
-        if cmd in ("/ajuda", "/help", "/?"):
-            return command_help.topic_help(arg)
-        if cmd == "/buscar":
-            if not arg:
-                return "Uso: `/buscar <texto>`"
-            results = self.kb.search(arg, k=5)
-            if not results:
-                return "Nenhum trecho encontrado."
-            return _format_for_user(results, arg, self._source_path)
-        if cmd == "/resumo":
-            self._progress("Resumindo o atendimento")
-            return self._summarize()
-        if cmd == "/enviar-resumo":
-            self._progress("Resumindo o atendimento")
-            summary = self._summarize()
-            return self._send_log(arg or self.settings.email_default_to,
-                                  f"Resumo de atendimento SupAux - {datetime.now():%d/%m/%Y %H:%M}",
-                                  summary)
-        if cmd == "/feedback":
-            return feedback_report()
-        if cmd == "/fontes":
-            return self._sources_report()
-        if cmd == "/banco":
-            return self._switch_database(arg)
-        if cmd == "/modelos":
-            return templates.catalog(self._templates())
-        if cmd == "/modelo":
-            return self._use_template(arg)
-        if cmd == "/continuar":
-            return self._continue(arg)
-        if cmd == "/historico":
-            return history_report(HISTORY_DIR, arg, current=self._history_file)
-        if cmd == "/consultas":
-            return saved.format_catalog(self._queries())
-        if cmd == "/rodar":
-            self._progress("Consultando o banco de dados")
-            try:
-                name, values = saved.parse_run_args(arg)
-            except db.QueryRejected as exc:
-                return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
-            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
-                               keep=self._keep(name))
-        if cmd == "/exportar":
-            return self._export(arg)
-        if cmd == "/glossario":
-            return glossary.catalog(self.glossary)
-        if cmd == "/sinonimo":
-            return glossary.add_group(arg)
-        if cmd == "/frequentes":
-            return report.frequent_questions(HISTORY_DIR, datetime.now())
-        if cmd == "/hoje":
-            return report.today_report(datetime.now(), HISTORY_DIR,
-                                       reminders=self.reminders, monitors=self.monitors)
-        if cmd == "/relatorio":
-            try:
-                key = report.parse_month(arg)
-            except ValueError as exc:
-                return f"⚠ {exc}"
-            return report.monthly_report(key, HISTORY_DIR,
-                                         kb_dir=Path(self.settings.knowledge_base_dir))
-        if cmd == "/para-cliente":
-            self._progress("Reescrevendo para o cliente")
-            return self._rewrite_for_client(arg)
-        if cmd == "/novidades":
-            return whatsnew.command(arg)
-        if cmd == "/importar-url":
-            return self._import_url(arg)
-        if cmd == "/atualizar-web":
-            return self._refresh_web()
-        if cmd == "/procurar":
-            return self._search_everything(arg)
-        if cmd == "/diagnostico":
-            self._progress("Verificando o SupAux")
-            return self._diagnostics_report()
-        if cmd == "/roteiros":
-            return self._playbook("")
-        if cmd == "/roteiro":
-            return self._playbook(arg)
-        if cmd == "/log":
-            return self._analyze_log(arg)
-        if cmd == "/nota":
-            return notes.add_note(arg)
-        if cmd == "/cliente":
-            return self._client_report(arg)
-        if cmd == "/monitorar":
-            return monitors.create(self.monitors, arg, self._queries())
-        if cmd == "/monitores":
-            return monitors.report(self.monitors, arg)
-        if cmd == "/salvar-consulta":
-            return solutions.save_query(self._last_sql, arg)
-        if cmd == "/lembrar":
-            return reminders.create(self.reminders, arg)
-        if cmd == "/lembretes":
-            return reminders.report(self.reminders, arg)
-        if cmd in ("/sql", "/tabelas", "/tabela"):
-            self._progress("Consultando o banco de dados")
-        elif cmd in ("/email", "/enviar-log"):
-            self._progress("Preparando e-mail")
-        elif cmd == "/reindexar":
-            self._progress("Reindexando a base de conhecimento")
-        if cmd == "/sql":
-            if not arg:
-                return "Uso: `/sql SELECT ...`"
-            return db.safe_run(db.run_readonly_query, arg, self.db_cfg, keep=self._keep("sql", arg))
-        if cmd == "/tabelas":
-            return db.safe_run(db.list_tables, self.db_cfg, arg or None, keep=self._keep("tabelas"))
-        if cmd == "/tabela":
-            if not arg:
-                return "Uso: `/tabela <nome>`"
-            return db.safe_run(db.describe_table, self.db_cfg, arg, keep=self._keep(f"tabela {arg}"))
-        if cmd == "/email":
-            parts = [p.strip() for p in arg.split("|", 2)]
-            if len(parts) != 3:
-                return "Uso: `/email destinatario@empresa.com | Assunto | Texto da mensagem`"
-            draft = mail.EmailDraft(mail.parse_recipients(parts[0]), parts[1], parts[2])
-            return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
-        if cmd == "/enviar-log":
-            return self._send_log(arg or self.settings.email_default_to)
-        if cmd == "/reindexar":
-            return "**Base de conhecimento reindexada.**\n\n" + self.kb.reindex().summary()
-        if cmd == "/status":
-            return self._status_report()
-        if cmd == "/online":
-            if self._graph is None:
-                return f"A IA não pode ser ativada: {self._llm_problem}."
-            self._llm_blocked_until = 0.0
-            return "Ok, a próxima mensagem tentará usar a IA novamente."
-        return f"Comando desconhecido: `{cmd}`. Digite `/ajuda`."
+        entry = self._commands.get(cmd)
+        if entry is None:
+            alias = self._aliases().get(cmd)
+            if alias is not None and depth == 0:  # atalho não chama outro atalho (sem laços)
+                return self._handle_command(aliases.expand(alias[0], arg), depth + 1)
+            return self._unknown_command(cmd)
+        progress, handler = entry
+        if progress:
+            self._progress(progress)
+        return handler(arg)
+
+    def _unknown_command(self, cmd: str) -> str:
+        import difflib
+
+        options = sorted(set(self._commands) | set(self._aliases()))
+        close = difflib.get_close_matches(cmd, options, n=2, cutoff=0.6)
+        hint = (" Você quis dizer " + " ou ".join(f"`{c}`" for c in close) + "?") if close else ""
+        return f"Comando desconhecido: `{cmd}`.{hint} Digite `/ajuda`."
+
+    def _cmd_search(self, arg: str) -> str:
+        if not arg:
+            return "Uso: `/buscar <texto>`"
+        results = self.kb.search(arg, k=5)
+        if not results:
+            return "Nenhum trecho encontrado."
+        return _format_for_user(results, arg, self._source_path)
+
+    def _cmd_sql(self, arg: str) -> str:
+        if not arg:
+            return "Uso: `/sql SELECT ...`"
+        return db.safe_run(db.run_readonly_query, arg, self.db_cfg, keep=self._keep("sql", arg))
+
+    def _cmd_table(self, arg: str) -> str:
+        if not arg:
+            return "Uso: `/tabela <nome>`"
+        return db.safe_run(db.describe_table, self.db_cfg, arg, keep=self._keep(f"tabela {arg}"))
+
+    def _cmd_run(self, arg: str) -> str:
+        try:
+            name, values = saved.parse_run_args(arg)
+        except db.QueryRejected as exc:
+            return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
+        return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
+                           keep=self._keep(name))
+
+    def _cmd_email(self, arg: str) -> str:
+        parts = [p.strip() for p in arg.split("|", 2)]
+        if len(parts) != 3:
+            return "Uso: `/email destinatario@empresa.com | Assunto | Texto da mensagem`"
+        draft = mail.EmailDraft(mail.parse_recipients(parts[0]), parts[1], parts[2])
+        return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+
+    def _cmd_send_summary(self, arg: str) -> str:
+        summary = self._summarize()
+        return self._send_log(arg or self.settings.email_default_to,
+                              f"Resumo de atendimento SupAux - {datetime.now():%d/%m/%Y %H:%M}",
+                              summary)
+
+    def _cmd_monthly_report(self, arg: str) -> str:
+        try:
+            key = report.parse_month(arg)
+        except ValueError as exc:
+            return f"⚠ {exc}"
+        return report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir))
+
+    def _cmd_online(self, arg: str) -> str:
+        if self._graph is None:
+            return f"A IA não pode ser ativada: {self._llm_problem}."
+        self._llm_blocked_until = 0.0
+        return "Ok, a próxima mensagem tentará usar a IA novamente."
 
     def _summarize(self) -> str:
         entries = relevant_entries(self.transcript)
@@ -787,8 +802,11 @@ class HybridAgent:
             for path in sorted(notes.NOTES_DIR.glob("*.md")):
                 title, entries = notes.load_notes(path.stem)
                 clients.append((title, f"{len(entries)} nota(s)"))
+        shortcuts = [(name, "", f"atalho → {target}")
+                     for name, (target, _) in sorted(self._aliases().items())
+                     if name not in self._commands]
         return completion.Catalog(
-            commands=completion.commands_from_help(HELP_TEXT),
+            commands=completion.commands_from_help(HELP_TEXT) + shortcuts,
             args={
                 "/rodar": queries,
                 "/monitorar": queries,

@@ -61,6 +61,8 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/online", "Tenta reconectar à OpenAI agora"),
         ("/novidades", "Mostra o que mudou nas últimas versões do SupAux"),
+        ("/atalhos", "Lista os atalhos de comando (ex.: `/sl` = `/rodar sessoes_lentas`)"),
+        ("/atalho <nome> = /comando ...", "Cria (ou `/atalho remover <nome>` apaga) um atalho de comando"),
         ("/ajuda [tema|tudo]", "Mostra esta ajuda"),
     ]),
 ]

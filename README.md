@@ -75,6 +75,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] IA local ou da empresa: servidor compatível com a OpenAI (Ollama, LM Studio, Azure, gateway)
 - [x] "Relatar problema do SupAux…": pacote com log, testes e configurações, sem dados sensíveis
 - [x] Cliente com notas citado na pergunta vira atalho "📝 Notas" na resposta
+- [x] Atalhos de comando personalizados (`/atalho`, `/atalhos`) e "Você quis dizer…?"
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -140,6 +141,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
+| `/atalhos` / `/atalho <nome> = /comando` | Lista ou cria atalhos (ex.: `/sl` = `/rodar sessoes_lentas minutos=5`) |
 | `/novidades [tudo]` | O que mudou nas últimas versões (também aparece sozinho após atualizar) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
@@ -307,6 +309,17 @@ Cada `.md` em `data/roteiros/` é um passo a passo da equipe (primeira linha
 lista, `/roteiro lentidao_sistema` mostra. A IA também consulta os roteiros e
 segue o passo a passo quando o problema combina. Roteiros em
 `<pasta da equipe>/roteiros` aparecem para todos (👥).
+
+## Atalhos de comando
+
+Para comandos que você digita toda hora: `/atalho sl = /rodar sessoes_lentas minutos=5`
+cria o atalho e, daí em diante, basta digitar `/sl`. O que vier depois do atalho é
+acrescentado no fim do comando (`/atalho ok = /modelo chamado_resolvido` e depois
+`/ok cliente=Maria`). `/atalhos` lista, `/atalho remover sl` apaga. Os atalhos
+ficam em `data/atalhos.txt` (um por linha, `nome = /comando`) e a equipe pode
+compartilhar os seus em `<pasta da equipe>/atalhos.txt` (o local vence). Um atalho
+nunca substitui um comando do SupAux e aparece no autocompletar. Errou o nome de
+um comando? O SupAux sugere o mais parecido.
 
 ## Glossário e perguntas frequentes
 
@@ -569,6 +582,7 @@ core/help.py            Ajuda dos comandos por tema (/ajuda)
 core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.md
 core/llm_config.py      OpenAI ou servidor compatível (Ollama, LM Studio, Azure…)
 core/problem_report.py  Relato de problema do SupAux (.zip sem dados sensíveis)
+core/aliases.py         Atalhos de comando personalizados (/atalho, /atalhos)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread
