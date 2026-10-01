@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.34.0
+- `/onde-esta <valor>`: descobre em quais tabelas e colunas do banco aparece um valor, como o código de um cliente, o número de um pedido ou um e-mail. A resposta já traz o `/sql` pronto para ver as linhas.
+- Feito para não pesar no banco: só leitura, uma passada por tabela, tabelas muito grandes ficam de fora (e são listadas) e o tempo total é limitado. `schema=nome` restringe a busca.
+
 ## 0.33.0
 - `/saude-banco [perfil]`: check-up do PostgreSQL agora. Mostra conexões perto do limite, consultas rodando há mais de 5 min, sessões travadas esperando outra (e quem está travando), transações esquecidas abertas, cache, deadlocks e tamanho do banco. Só lê as estatísticas: encerrar sessões continua com o DBA.
 - Quando você disser que "o sistema está lento" ou "travando", a IA faz esse check-up sozinha antes de responder.
