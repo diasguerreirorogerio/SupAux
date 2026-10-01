@@ -148,7 +148,7 @@ class Studio:
     def save(self, widget, name: str) -> None:
         self.settle()
         widget.grab().save(str(self.out / f"{name}.png"))
-        print("  ✓", name)
+        print("  ok", name)
 
     def chat(self, height: int = 640, width: int = 480):
         from gui.chat_window import ChatWindow
@@ -356,6 +356,9 @@ def main(argv: list[str] | None = None) -> None:
     from PyQt6.QtCore import QSettings
     from PyQt6.QtWidgets import QApplication
 
+    for stream in (sys.stdout, sys.stderr):  # console do Windows (cp1252) não quebra
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="Gera as telas do manual do usuário.")
     parser.add_argument("--saida", type=Path, default=OUT, help="pasta das imagens")
     out = parser.parse_args(argv).saida.resolve()
