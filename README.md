@@ -87,6 +87,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/saude-banco`: check-up do PostgreSQL (bloqueios, consultas longas, conexões), também pela IA
 - [x] `/onde-esta`: em que tabelas e colunas um valor aparece
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
+- [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -124,6 +125,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/comparar <perfil A> [perfil B] <SELECT… \| consulta>` | Roda a mesma consulta em dois bancos e mostra só as diferenças |
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
 | `/consultas-executadas [ia\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
+| `/manual` | Abre o manual do usuário (com as telas) no navegador |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
 | `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
@@ -464,6 +466,14 @@ o aviso aparece ao abrir. `/lembretes` lista os pendentes e
 - Com a IA online, trechos da base e resultados de consultas são enviados à
   OpenAI para compor a resposta.
 
+## Manual do usuário
+
+O passo a passo com as telas do SupAux, em linguagem simples, está em
+[`docs/manual/index.html`](docs/manual/index.html): abre no navegador, sem internet, e
+pode ser impresso ou salvo em PDF. No programa: menu da bandeja → **Manual do usuário**
+ou o comando `/manual`. As telas são geradas a partir das janelas reais com
+`python scripts/gerar_manual.py` (rode de novo quando a interface mudar).
+
 ## Instalação
 
 ### Windows (recomendado)
@@ -637,6 +647,9 @@ core/db_compare.py      Comparação de uma consulta entre dois bancos (/compara
 core/db_health.py       Check-up do PostgreSQL pelas views de estatística (/saude-banco)
 core/value_search.py    Busca de um valor em todas as tabelas (/onde-esta)
 core/query_log.py       Registro das consultas executadas (/consultas-executadas)
+core/manual.py          Manual do usuário (/manual e menu da bandeja)
+docs/manual/            Manual do usuário (index.html + telas em img/)
+scripts/gerar_manual.py Gera as telas do manual a partir das janelas reais
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

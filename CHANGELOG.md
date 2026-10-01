@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.36.0
+- Manual do usuário com as telas do SupAux, explicado passo a passo: primeiros passos, perguntas, comandos, banco de dados, atendimento, e-mails e chamados, configurações, privacidade, atalhos e o que fazer quando algo não funciona.
+- Abra pelo menu da bandeja → *Manual do usuário* ou com `/manual`. Abre no navegador, sem internet, e dá para imprimir ou salvar em PDF.
+
 ## 0.35.0
 - `/consultas-executadas`: lista o que rodou no banco, inclusive o que a IA consultou sozinha, com banco, linhas, tempo e erros. `/consultas-executadas ia` filtra só as da IA; `/consultas-executadas 3` mostra o SQL completo, pronto para rodar de novo. Fica só neste computador, sem os resultados, e segue a opção "salvar histórico".
 - Pergunte à IA "em que tabela fica o cliente 123?": ela usa o `/onde-esta` sozinha.
