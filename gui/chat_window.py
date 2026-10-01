@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -61,6 +62,7 @@ from core import completion
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
 from core.feedback import record_feedback
+from core.privacy import mask_sensitive
 from tools.email_tools import EmailDraft
 from gui import theme
 from gui.screen_capture import RegionSelector, grab_screen_under_cursor
@@ -269,6 +271,7 @@ class MessageBubble(QWidget):
         super().__init__(parent)
         self.role = role
         self.raw_text = text  # Markdown original, para "Copiar"
+        self.privacy = False  # 🙈 mostra CPF/e-mail/telefone mascarados (tela compartilhada)
         self.created_at = datetime.now()
         is_user = role == "user"
 
@@ -342,7 +345,23 @@ class MessageBubble(QWidget):
 
     def set_text(self, text: str) -> None:
         self.raw_text = text
-        self.label.setText(text)
+        self._render()
+
+    def set_privacy(self, on: bool) -> None:
+        if on != self.privacy:
+            self.privacy = on
+            self._render()
+
+    def _render(self) -> None:
+        self.label.setText(mask_sensitive(self.raw_text) if self.privacy else self.raw_text)
+
+    def add_actions(self, actions: list) -> None:
+        """Botões de ação rápida abaixo da mensagem: [(rótulo, dica, função), ...]."""
+        for label, tip, callback in actions:
+            btn = QPushButton(label, objectName="QuickAction", toolTip=tip)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, c=callback: c())
+            self._meta.insertWidget(self._meta.count() - 1, btn)
 
     def enable_feedback(self, question: str) -> None:
         """Mostra 👍/👎 abaixo da resposta; `question` é a pergunta que a originou."""
@@ -526,6 +545,7 @@ class ChatWindow(QWidget):
     alert_raised = pyqtSignal(str)  # aviso de monitor -> notificação na bandeja
     email_answer_requested = pyqtSignal(str)  # texto da resposta -> bandeja pede destinatário
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
+    privacy_changed = pyqtSignal(bool)  # 🙈 dados ocultos na tela (menu da bandeja acompanha)
     on_top_changed = pyqtSignal(bool)  # 📌 fixar no topo (a bandeja grava a preferência)
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
@@ -551,6 +571,8 @@ class ChatWindow(QWidget):
         self.setAcceptDrops(True)
         self._positioned = False
         self._bubbles: list[MessageBubble] = []
+        self._privacy = False
+        self._at_bottom = True
 
         self._build_ui()
         self._setup_worker(agent)
@@ -586,6 +608,11 @@ class ChatWindow(QWidget):
         h.addWidget(avatar)
         h.addSpacing(6)
         h.addLayout(titles, 1)
+        self.privacy_label = QLabel("🙈", toolTip="Dados pessoais ocultos na tela "
+                                                 "(Ctrl+Shift+O para mostrar)")
+        self.privacy_label.setStyleSheet("background: transparent; font-size: 14pt;")
+        self.privacy_label.hide()
+        h.addWidget(self.privacy_label)
         clear_btn = QPushButton("⟲", objectName="IconButton", toolTip="Nova conversa (Ctrl+L)")
         clear_btn.clicked.connect(self.clear_conversation)
         export_btn = QPushButton("⤓", objectName="IconButton", toolTip="Exportar conversa (Ctrl+S)")
@@ -638,11 +665,17 @@ class ChatWindow(QWidget):
         self.typing_label.hide()
         self.messages_layout.addWidget(self.typing_label)
         self.scroll.setWidget(container)
-        # Rola para o fim sempre que o conteúdo cresce
-        self.scroll.verticalScrollBar().rangeChanged.connect(
-            lambda _min, _max: self.scroll.verticalScrollBar().setValue(_max)
-        )
+        # Acompanha o fim da conversa só se o analista já estava no fim; lendo mais
+        # acima, aparece o botão "↓ Novas mensagens" em vez de pular de posição
+        bar_v = self.scroll.verticalScrollBar()
+        bar_v.valueChanged.connect(self._on_scrolled)
+        bar_v.rangeChanged.connect(self._on_content_grew)
         root.addWidget(self.scroll, 1)
+        self.new_messages_btn = QPushButton("↓ Novas mensagens", self.scroll,
+                                            objectName="NewMessagesButton")
+        self.new_messages_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.new_messages_btn.clicked.connect(self.scroll_to_bottom)
+        self.new_messages_btn.hide()
 
         # Barra de entrada
         bar = QFrame(objectName="InputBar")
@@ -714,6 +747,7 @@ class ChatWindow(QWidget):
         QShortcut(QKeySequence("Esc"), self, activated=self._on_escape)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self.open_find)
+        QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=self.toggle_privacy)
         QShortcut(QKeySequence("F1"), self, activated=lambda: self.run_command("/ajuda", "/ajuda"))
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
         for keys, delta in (("Ctrl++", 1), ("Ctrl+=", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
@@ -732,6 +766,7 @@ class ChatWindow(QWidget):
         self._last_question = text or "[print de tela]"
         self.input.clear()
         label = f"🖼 {len(images)} imagem(ns) anexada(s)" if images else ""
+        self.scroll_to_bottom()
         self.add_message("\n".join(filter(None, [text, label])), "user")
         self._set_busy(True)
         self._request.emit(text, images)
@@ -775,6 +810,7 @@ class ChatWindow(QWidget):
             self.add_message("*Aguarde a resposta atual terminar e tente de novo.*", "bot")
             return
         self._last_question = command
+        self.scroll_to_bottom()
         self.add_message(display, "user")
         self._set_busy(True)
         self._request.emit(command, [])
@@ -782,8 +818,54 @@ class ChatWindow(QWidget):
     def rewrite_for_client(self, text: str) -> None:
         self.run_command(f"/para-cliente {text}", "✉ Reescrever a resposta para o cliente")
 
+    # ----------------------------- rolagem -------------------------------- #
+    def _on_scrolled(self, value: int) -> None:
+        bar_v = self.scroll.verticalScrollBar()
+        self._at_bottom = value >= bar_v.maximum() - 40
+        if self._at_bottom:
+            self.new_messages_btn.hide()
+
+    def _on_content_grew(self, _min: int, maximum: int) -> None:
+        if self._at_bottom:
+            self.scroll.verticalScrollBar().setValue(maximum)
+        else:
+            self._place_new_messages_button()
+            self.new_messages_btn.show()
+            self.new_messages_btn.raise_()
+
+    def scroll_to_bottom(self) -> None:
+        self._at_bottom = True
+        bar_v = self.scroll.verticalScrollBar()
+        bar_v.setValue(bar_v.maximum())
+        self.new_messages_btn.hide()
+
+    def _place_new_messages_button(self) -> None:
+        btn = self.new_messages_btn
+        btn.adjustSize()
+        x = (self.scroll.width() - btn.width()) // 2
+        btn.move(max(0, x), self.scroll.height() - btn.height() - 12)
+
+    # ------------------------ privacidade na tela -------------------------- #
+    def set_privacy(self, on: bool) -> None:
+        """🙈 Mascara CPF, e-mail, telefone e cartões nas mensagens (copiar continua real)."""
+        if on == self._privacy:
+            return
+        self._privacy = on
+        for bubble in self._bubbles:
+            try:
+                bubble.set_privacy(on)
+            except RuntimeError:  # mensagem já apagada
+                pass
+        self.privacy_label.setVisible(on)
+        self.privacy_changed.emit(on)
+
+    def toggle_privacy(self) -> None:
+        self.set_privacy(not self._privacy)
+
     def add_message(self, text: str, role: str) -> MessageBubble:
         bubble = MessageBubble(text, role)
+        if self._privacy:
+            bubble.set_privacy(True)
         bubble.update_max_width(self.scroll.viewport().width())
         # Insere antes do indicador de "digitando"
         self.messages_layout.insertWidget(self.messages_layout.count() - 1, bubble)
@@ -830,8 +912,32 @@ class ChatWindow(QWidget):
             bubble.rated.connect(lambda positive, b=bubble: self._on_rated(b, positive))
             bubble.save_requested.connect(
                 lambda b=bubble: self.save_solution_requested.emit(b.question or "", b.raw_text))
+        bubble.add_actions(self._quick_actions(question or "", bubble))
         if not self.isVisible() or self.isMinimized():
             self.response_ready_hidden.emit(text)
+
+    def _quick_actions(self, question: str, bubble: MessageBubble) -> list:
+        """Próximos passos prováveis, como botões abaixo da resposta."""
+        cmd = question.strip().split(" ", 1)[0].lower()
+        is_table = "\n|---" in bubble.raw_text or "|---|" in bubble.raw_text
+        actions = []
+        if cmd in ("/sql", "/rodar", "/tabelas", "/tabela") and is_table:
+            actions.append(("📄 Exportar", "Salvar este resultado em planilha Excel",
+                            lambda: self.run_command("/exportar", "📄 Exportar o resultado")))
+            if cmd == "/sql":
+                actions.append(("💾 Salvar consulta", "Guardar este SELECT como consulta salva",
+                                self._ask_save_query))
+        elif not cmd.startswith("/") and question:
+            actions.append(("✉ Para o cliente", "Reescrever esta resposta para enviar ao cliente",
+                            lambda b=bubble: self.rewrite_for_client(b.raw_text)))
+        return actions
+
+    def _ask_save_query(self) -> None:
+        name, ok = QInputDialog.getText(self, "Salvar consulta",
+                                        "Nome da consulta (letras minúsculas, números e _):")
+        if ok and name.strip():
+            name = name.strip().lower().replace(" ", "_")
+            self.run_command(f"/salvar-consulta {name}", f"💾 Salvar a consulta como {name}")
 
     def _on_rated(self, bubble: MessageBubble, positive: bool) -> None:
         record_feedback(bubble.question or "", bubble.raw_text, positive)
@@ -1186,6 +1292,8 @@ class ChatWindow(QWidget):
         width = self.scroll.viewport().width()
         for bubble in self._bubbles:
             bubble.update_max_width(width)
+        if self.new_messages_btn.isVisible():
+            self._place_new_messages_button()
 
     def shutdown(self) -> None:
         """Encerra a thread do worker (chamado apenas no 'Sair' real)."""

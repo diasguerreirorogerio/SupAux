@@ -115,6 +115,22 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ height: 0; backg
     background-color: {p['SURFACE']};
     border-top: 1px solid {p['BORDER']};
 }}
+#QuickAction {{
+    background: transparent;
+    color: {p['ACCENT']};
+    border: 1px solid {p['ACCENT']};
+    border-radius: 9px;
+    padding: 1px 8px;
+    font-size: 8pt;
+}}
+#QuickAction:hover {{ background-color: {p['ACCENT']}; color: white; }}
+#NewMessagesButton {{
+    background-color: {p['ACCENT']};
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 4px 12px;
+}}
 #CompletionPopup {{
     background-color: {p['BOT_BUBBLE']};
     color: {p['TEXT']};
