@@ -930,7 +930,22 @@ class ChatWindow(QWidget):
         elif not cmd.startswith("/") and question:
             actions.append(("✉ Para o cliente", "Reescrever esta resposta para enviar ao cliente",
                             lambda b=bubble: self.rewrite_for_client(b.raw_text)))
+            for name in self._clients_in(question):
+                actions.append((f"📝 Notas: {name}", f"Ver as notas e conversas de {name}",
+                                lambda n=name: self.run_command(f"/cliente {n}",
+                                                                f"📝 Notas de {n}")))
         return actions
+
+    def _clients_in(self, text: str, limit: int = 2) -> list[str]:
+        """Clientes com notas citados na pergunta (sem diferenciar acentos/maiúsculas)."""
+        folded = f" {_fold(text)} "
+        found = []
+        for name, _ in self.completer.catalog.args.get("/cliente", []):
+            key = _fold(name).strip()
+            if len(key) >= 3 and re.search(rf"(?<!\w){re.escape(key)}(?!\w)", folded):
+                found.append(name)
+        # nomes mais longos primeiro ("Padaria Silva Filial" antes de "Padaria Silva")
+        return sorted(found, key=len, reverse=True)[:limit]
 
     def _ask_save_query(self) -> None:
         name, ok = QInputDialog.getText(self, "Salvar consulta",

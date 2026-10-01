@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.24.0
+- "Relatar problema do SupAux…" no menu da bandeja: gera um .zip com log, testes do ambiente e configurações para enviar ao responsável (sem senhas, conversas ou dados pessoais).
+- Cliente com notas citado na pergunta: a resposta ganha o botão "📝 Notas: <cliente>".
+
 ## 0.23.0
 - IA em servidor compatível com a OpenAI (Ollama, LM Studio, Azure, gateway da empresa): os dados não precisam sair da rede e não há custo por token. Configurações → IA / RAG → Provedor.
 - Botão "Listar modelos…" pergunta ao servidor quais modelos estão disponíveis.

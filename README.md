@@ -73,6 +73,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] 🙈 Ocultar dados pessoais na tela (compartilhamento de tela com o cliente)
 - [x] Ações rápidas abaixo das respostas e botão "↓ Novas mensagens"
 - [x] IA local ou da empresa: servidor compatível com a OpenAI (Ollama, LM Studio, Azure, gateway)
+- [x] "Relatar problema do SupAux…": pacote com log, testes e configurações, sem dados sensíveis
+- [x] Cliente com notas citado na pergunta vira atalho "📝 Notas" na resposta
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -498,7 +500,13 @@ O CI (GitHub Actions) faz isso automaticamente.
   real. Vale até desligar ou fechar o SupAux.
 - **Ações rápidas** abaixo das respostas: depois de um resultado do banco,
   *📄 Exportar* e (no `/sql`) *💾 Salvar consulta*; depois de uma resposta,
-  *✉ Para o cliente*.
+  *✉ Para o cliente* e, se a pergunta citar um cliente que tem notas,
+  *📝 Notas: <cliente>*.
+- **Relatar problema do SupAux…** (menu da bandeja): pergunta o que aconteceu e
+  gera `SupAux_problema_AAAA-MM-DD_HHMM.zip` para enviar ao responsável pela
+  ferramenta, com o log do aplicativo, testes de IA/banco/e-mail e as
+  configurações. Dados pessoais do log são mascarados e segredos (chave, senhas)
+  removidos; nunca leva o `.env`, conversas, notas ou a base.
 - **Rolagem:** enquanto você lê mensagens anteriores, o chat não pula para o fim;
   aparece o botão *↓ Novas mensagens*.
 - **Ajuda:** `/ajuda` (ou **F1**) mostra os temas; `/ajuda banco`, `/ajuda atendimento`,
@@ -560,6 +568,7 @@ rag/web_import.py       Importação de páginas web para a base (/importar-url)
 core/help.py            Ajuda dos comandos por tema (/ajuda)
 core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.md
 core/llm_config.py      OpenAI ou servidor compatível (Ollama, LM Studio, Azure…)
+core/problem_report.py  Relato de problema do SupAux (.zip sem dados sensíveis)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

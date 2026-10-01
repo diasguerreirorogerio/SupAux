@@ -15,6 +15,7 @@ from core import autostart, llm_config
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
+from core.problem_report import create_problem_report
 from core.solutions import save_solution
 from core.agent import SupportAgent, build_agent
 from core.config import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, ORG_NAME, AppSettings
@@ -168,6 +169,9 @@ class TrayApp(QObject):
         backup_action = QAction("Fazer backup dos dados…", menu)
         backup_action.triggered.connect(self.make_backup)
 
+        report_action = QAction("Relatar problema do SupAux…", menu)
+        report_action.triggered.connect(self.report_problem)
+
         about_action = QAction("Sobre o SupAux", menu)
         about_action.triggered.connect(self.show_about)
 
@@ -186,6 +190,7 @@ class TrayApp(QObject):
         menu.addAction(settings_action)
         menu.addAction(api_key_action)
         menu.addAction(backup_action)
+        menu.addAction(report_action)
         menu.addAction(about_action)
         menu.addSeparator()
         menu.addAction(quit_action)
@@ -476,6 +481,34 @@ class TrayApp(QObject):
             "Logs (*.log *.txt *.out *.err);;Todos os arquivos (*)")
         if path:
             self.chat.analyze_log(path)
+
+    @pyqtSlot()
+    def report_problem(self) -> None:
+        """Pacote para o responsável pela ferramenta: log, testes do ambiente e configurações."""
+        parent = self.chat if self.chat.isVisible() else None
+        description, ok = QInputDialog.getMultiLineText(
+            parent, "Relatar problema do SupAux",
+            "O que aconteceu? (opcional — ex.: o que você fez e a mensagem que apareceu)")
+        if not ok:
+            return
+        dest = QFileDialog.getExistingDirectory(parent, "Onde salvar o relato?", str(Path.home()))
+        if not dest:
+            return
+        settings = AppSettings.load()
+
+        def done(result) -> None:
+            if isinstance(result, Exception):
+                self.chat.add_message(f"⚠ Não foi possível gerar o relato: {result}", "error")
+            else:
+                self.chat.add_message(
+                    f"🧰 Relato gerado: [{result.name}]({result.as_uri()}). Envie este arquivo ao "
+                    "responsável pelo SupAux.\n\n*Leva o log do aplicativo (com dados pessoais "
+                    "mascarados), testes de IA/banco/e-mail e as configurações; nunca o .env, "
+                    "conversas, notas ou a base.*", "bot")
+            self.chat.show_and_raise()
+
+        run_in_background(lambda: create_problem_report(Path(dest), log_dir(), settings, description),
+                          done, owner=self)
 
     @pyqtSlot()
     def make_backup(self) -> None:
