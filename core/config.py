@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.37.0"
+APP_VERSION = "0.38.0"
 
 
 @dataclass
@@ -39,6 +39,7 @@ class AppSettings:
     mask_personal_data: bool = True  # LGPD: mascara CPF, e-mail etc. antes de enviar à IA
     # RAG
     knowledge_base_dir: str = "data/knowledge_base"
+    team_defaults_hash: str = ""  # última configuracao_padrao.json da equipe aplicada (estado local)
     team_folder: str = ""  # pasta de rede da equipe: <pasta>/consultas e <pasta>/modelos
     embedding_model: str = "text-embedding-3-small"
     # Banco de dados
@@ -79,7 +80,8 @@ class AppSettings:
 
 # Preferências pessoais de cada analista: não vão para o arquivo da equipe
 PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
-                             "font_size", "show_tray_notifications", "chat_on_top"})
+                             "font_size", "show_tray_notifications", "chat_on_top",
+                             "team_defaults_hash"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

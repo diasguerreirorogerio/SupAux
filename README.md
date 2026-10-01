@@ -89,6 +89,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 - [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
+- [x] Instalação padronizada (`instalar.bat /equipe`), configuração padrão da equipe, `/equipe` e guia de implantação
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -127,6 +128,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
 | `/consultas-executadas [ia\|equipe\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
 | `/manual` | Abre o manual do usuário (com as telas) no navegador |
+| `/equipe` | Mostra como este computador está ligado à pasta da equipe |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
 | `/rodar <nome> [param=valor ...]` | Executa uma consulta salva (ex.: `/rodar sessoes_lentas minutos=5`) |
@@ -481,6 +483,7 @@ Cada analista instala o SupAux no próprio computador e todos apontam para a mes
   notas\<cliente>\<analista>.md      notas de clientes (/nota), compartilhadas
   auditoria\<analista>_<pc>.jsonl     o que cada um consultou no banco
   versao.txt                versão publicada pela TI (aviso de atualização)
+  configuracao_padrao.json  configurações da empresa, aplicadas em todos os computadores
 ```
 
 - **Notas de clientes compartilhadas:** com a pasta configurada, `/nota` grava na pasta
@@ -495,6 +498,14 @@ Cada analista instala o SupAux no próprio computador e todos apontam para a mes
   `0.37.0`; as linhas seguintes são a mensagem, como onde baixar). Quem estiver com
   versão anterior vê o aviso ao abrir o SupAux.
 - O nome do analista é o usuário do Windows (ou `SUPAUX_USUARIO` no `.env`).
+- **Instalação padronizada:** `instalar.bat /equipe \\servidor\SupAux` liga o computador
+  à pasta (grava `SUPAUX_EQUIPE` no `.env`). Ao abrir, o SupAux aplica a
+  `configuracao_padrao.json` da equipe (exportada em Configurações → Exportar…) na
+  primeira vez e sempre que a TI alterá-la, sem tocar nas preferências pessoais.
+  `/equipe` mostra como o computador está ligado à equipe.
+- **Guia completo para a TI** (pasta e permissões, usuário só leitura no banco, IA
+  central, configuração padrão, distribuição, atualização e LGPD):
+  [`docs/IMPLANTACAO.md`](docs/IMPLANTACAO.md).
 - Para a IA central sem chave em cada máquina, use um gateway da empresa (Azure
   OpenAI, LiteLLM, Ollama…) em Configurações → IA / RAG → *Provedor compatível*.
 
@@ -683,6 +694,8 @@ core/manual.py          Manual do usuário (/manual e menu da bandeja)
 core/team.py            Uso em equipe: analista, auditoria central, aviso de versão
 docs/manual/            Manual do usuário (index.html + telas em img/)
 scripts/gerar_manual.py Gera as telas do manual a partir das janelas reais
+scripts/configurar_equipe.py  Liga o computador à pasta da equipe / cria a estrutura da pasta
+docs/IMPLANTACAO.md     Guia de implantação na empresa (TI)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

@@ -73,6 +73,14 @@ jobs:
       - name: Instalação pelo instalar.bat (o mesmo que o usuário executa)
         shell: cmd
         run: instalar.bat /ci
+      - name: Instalador com a pasta da equipe (/equipe, caminho com espaço)
+        shell: cmd
+        run: |
+          .venv\Scripts\python scripts\configurar_equipe.py "%RUNNER_TEMP%\equipe teste" --criar || exit /b 1
+          if not exist "%RUNNER_TEMP%\equipe teste\LEIA-ME.txt" exit /b 1
+          call instalar.bat /ci /equipe "%RUNNER_TEMP%\equipe teste" || exit /b 1
+          .venv\Scripts\python -c "import os, sys; from dotenv import dotenv_values; v = dotenv_values('.env').get('SUPAUX_EQUIPE'); print(v); sys.exit(v != os.path.join(os.environ['RUNNER_TEMP'], 'equipe teste'))" || exit /b 1
+          del .env
       - name: Atalhos (área de trabalho e menu Iniciar)
         shell: pwsh
         run: |

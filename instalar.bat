@@ -5,6 +5,7 @@ rem  Cria o ambiente virtual .venv, instala as dependencias, gera o .env e
 rem  cria atalhos na area de trabalho e no menu Iniciar.
 rem  Opcoes:  /sem-pausa  (nao espera tecla no final)
 rem           /ci         (sem pausa e sem atalhos; usado no CI)
+rem           /equipe \\servidor\SupAux  (liga este computador a pasta da equipe)
 rem  Mantenha este arquivo em ASCII e com quebras de linha CRLF.
 rem ==========================================================================
 setlocal EnableExtensions
@@ -12,11 +13,21 @@ cd /d "%~dp0"
 set "PYTHONUTF8=1"
 set "SEM_PAUSA="
 set "SEM_ATALHO="
+set "EQUIPE="
+:opcoes
+if "%~1"=="" goto opcoes_fim
 if /i "%~1"=="/sem-pausa" set "SEM_PAUSA=1"
 if /i "%~1"=="/ci" (
     set "SEM_PAUSA=1"
     set "SEM_ATALHO=1"
 )
+if /i "%~1"=="/equipe" (
+    set "EQUIPE=%~2"
+    shift
+)
+shift
+goto opcoes
+:opcoes_fim
 
 echo ==============================================
 echo  SupAux - instalacao
@@ -52,7 +63,12 @@ if not exist ".env" (
     echo Arquivo .env criado.
 )
 
-rem 5) Atalhos
+rem 5) Pasta da equipe (opcional)
+if defined EQUIPE (
+    ".venv\Scripts\python.exe" scripts\configurar_equipe.py "%EQUIPE%" || goto erro
+)
+
+rem 6) Atalhos
 if not defined SEM_ATALHO (
     powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\criar_atalho.ps1"
 )

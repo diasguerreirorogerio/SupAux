@@ -453,6 +453,7 @@ class HybridAgent:
             "/online": (None, self._cmd_online),
             "/novidades": (None, whatsnew.command),
             "/manual": (None, manual.command),
+            "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
         }
