@@ -25,8 +25,8 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import (aliases, conversation_export, db_compare, db_health, sql_explain, tickets,
-                  value_search)
+from core import (aliases, conversation_export, db_compare, db_health, query_log, sql_explain,
+                  tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -166,6 +166,8 @@ class HybridAgent:
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
         self._resume_context: str | None = None  # conversa retomada (/continuar) -> IA
         self.reminders = reminders.ReminderStore()
+        self.query_log = query_log.QueryLog(enabled=settings.save_history)
+        db.audit_hook = self.query_log.record  # /consultas-executadas
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
 
@@ -406,6 +408,7 @@ class HybridAgent:
             "/comparar": (db_msg, self._compare_databases),
             "/saude-banco": ("Verificando o banco", self._db_health),
             "/onde-esta": ("Procurando no banco", self._find_value),
+            "/consultas-executadas": (None, lambda arg: query_log.report(self.query_log, arg)),
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
@@ -485,7 +488,9 @@ class HybridAgent:
     def _cmd_sql(self, arg: str) -> str:
         if not arg:
             return "Uso: `/sql SELECT ...`"
-        return db.safe_run(db.run_readonly_query, arg, self.db_cfg, keep=self._keep("sql", arg))
+        with db.audited("sql"):
+            return db.safe_run(db.run_readonly_query, arg, self.db_cfg,
+                               keep=self._keep("sql", arg))
 
     def _cmd_table(self, arg: str) -> str:
         if not arg:
@@ -497,8 +502,9 @@ class HybridAgent:
             name, values = saved.parse_run_args(arg)
         except db.QueryRejected as exc:
             return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
-        return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
-                           keep=self._keep(name))
+        with db.audited("rodar"):
+            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
+                               keep=self._keep(name))
 
     def _explain_sql(self, arg: str) -> str:
         """/explicar-sql [SELECT … | consulta_salva param=valor]; sem nada: o último /sql."""
@@ -1246,8 +1252,9 @@ class HybridAgent:
             if isinstance(cfg, str):
                 return cfg
             agent._progress(f"Consultando o banco {cfg.profile or ''}".rstrip())
-            return agent._for_llm(db.safe_run(db.run_readonly_query, sql, cfg,
-                                              keep=agent._keep("consulta", sql)))
+            with db.audited("ia"):
+                return agent._for_llm(db.safe_run(db.run_readonly_query, sql, cfg,
+                                                  keep=agent._keep("consulta", sql)))
 
         @tool
         def explicar_consulta(sql: str, perfil: str = "") -> str:
@@ -1270,6 +1277,15 @@ class HybridAgent:
             `perfil` (opcional) verifica outro banco configurado; vazio = banco ativo."""
             agent._progress("Verificando o banco")
             return agent._for_llm(agent._db_health(perfil))
+
+        @tool
+        def procurar_valor_no_banco(valor: str, esquema: str = "") -> str:
+            """Descobre em que tabelas e colunas do banco ativo um valor aparece (comparação
+            exata), ex.: código de cliente, número de pedido. Use quando o usuário não souber
+            em que tabela está um dado. Pode levar alguns segundos; prefira consultar_banco
+            quando já souber a tabela. `esquema` (opcional) restringe a um schema."""
+            return agent._for_llm(agent._find_value(
+                valor + (f" schema={esquema}" if esquema else "")))
 
         @tool
         def listar_modelos_resposta() -> str:
@@ -1306,8 +1322,9 @@ class HybridAgent:
             if isinstance(cfg, str):
                 return cfg
             agent._progress(f"Executando a consulta {nome}")
-            return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg,
-                                              agent._queries(), keep=agent._keep(nome)))
+            with db.audited("ia"):
+                return agent._for_llm(db.safe_run(saved.run_saved, nome, parametros or {}, cfg,
+                                                  agent._queries(), keep=agent._keep(nome)))
 
         @tool
         def listar_roteiros() -> str:
@@ -1354,6 +1371,7 @@ class HybridAgent:
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
                 listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
                 descrever_tabela, consultar_banco, explicar_consulta, verificar_saude_banco,
+                procurar_valor_no_banco,
                 abrir_chamado, listar_roteiros, usar_roteiro, consultar_cliente, criar_lembrete,
                 enviar_email]
 
