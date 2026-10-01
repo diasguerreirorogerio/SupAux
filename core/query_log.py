@@ -5,6 +5,11 @@ consultou sozinha, quanto tempo levou e quantas linhas voltaram, e pode repetir
 uma consulta. Fica só neste computador (`data/consultas_executadas.jsonl`),
 guarda o SQL e os parâmetros (nunca os resultados) e mantém as últimas
 `MAX_ENTRIES` execuções. Segue a opção "salvar histórico": desligada, nada é gravado.
+
+Com a pasta da equipe configurada, cada consulta também vai para a auditoria central
+(`<pasta da equipe>/auditoria/<analista>_<computador>.jsonl`), independentemente do
+histórico pessoal: é o controle da empresa sobre o que foi consultado no banco.
+`/consultas-executadas equipe` junta os arquivos de todos.
 """
 from __future__ import annotations
 
@@ -17,20 +22,22 @@ log = logging.getLogger(__name__)
 
 LOG_FILE = Path("data/consultas_executadas.jsonl")
 MAX_ENTRIES = 500
+MAX_TEAM_ENTRIES = 5000
 SHOWN = 15
 SOURCES = {"ia": "IA", "sql": "/sql", "rodar": "/rodar"}
 
 
 class QueryLog:
-    def __init__(self, path: Path = LOG_FILE, enabled: bool = True):
+    def __init__(self, path: Path = LOG_FILE, enabled: bool = True,
+                 team_file: Path | None = None, user: str = "", machine: str = ""):
         self.path = Path(path)
         self.enabled = enabled
+        self.team_file = Path(team_file) if team_file else None
+        self.user, self.machine = user, machine
 
     def record(self, *, source: str, sql: str, params: dict | None, profile: str,
                result=None, error: str | None = None, elapsed_ms: int = 0,
                now: datetime | None = None) -> None:
-        if not self.enabled:
-            return
         entry = {
             "quando": (now or datetime.now()).strftime("%d/%m/%Y %H:%M:%S"),
             "origem": source, "banco": profile or "", "sql": " ".join(sql.split()),
@@ -39,29 +46,63 @@ class QueryLog:
             "truncado": bool(getattr(result, "truncated", False)),
             "ms": elapsed_ms, "erro": error or "",
         }
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            lines = self._lines()
-            lines.append(json.dumps(entry, ensure_ascii=False))
-            self.path.write_text("\n".join(lines[-MAX_ENTRIES:]) + "\n", encoding="utf-8")
-        except OSError:
-            log.warning("Não foi possível gravar %s", self.path, exc_info=True)
+        if self.enabled:
+            _append_bounded(self.path, entry, MAX_ENTRIES)
+        if self.team_file is not None:
+            _append_bounded(self.team_file,
+                            dict(entry, usuario=self.user, maquina=self.machine),
+                            MAX_TEAM_ENTRIES)
 
     def _lines(self) -> list[str]:
-        try:
-            return [line for line in self.path.read_text(encoding="utf-8").splitlines()
-                    if line.strip()]
-        except OSError:
-            return []
+        return _read_lines(self.path)
 
     def entries(self) -> list[dict]:
-        out = []
-        for line in self._lines():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue  # linha corrompida: ignora
-        return out
+        return _parse(self._lines())
+
+    def team_entries(self) -> list[dict]:
+        """Auditoria de toda a equipe, da mais antiga para a mais recente."""
+        if self.team_file is None:
+            return []
+        try:
+            files = sorted(self.team_file.parent.glob("*.jsonl"))
+        except OSError:
+            return []
+        entries = [e for f in files for e in _parse(_read_lines(f))]
+        return sorted(entries, key=lambda e: _when(e.get("quando", "")))
+
+
+def _read_lines(path: Path) -> list[str]:
+    try:
+        return [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except OSError:
+        return []
+
+
+def _parse(lines: list[str]) -> list[dict]:
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue  # linha corrompida: ignora
+    return out
+
+
+def _append_bounded(path: Path, entry: dict, limit: int) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = _read_lines(path)
+        lines.append(json.dumps(entry, ensure_ascii=False))
+        path.write_text("\n".join(lines[-limit:]) + "\n", encoding="utf-8")
+    except OSError:
+        log.warning("Não foi possível gravar %s", path, exc_info=True)
+
+
+def _when(text: str) -> datetime:
+    try:
+        return datetime.strptime(text, "%d/%m/%Y %H:%M:%S")
+    except ValueError:
+        return datetime.min
 
 
 def _result_text(e: dict) -> str:
@@ -71,8 +112,37 @@ def _result_text(e: dict) -> str:
     return "—" if rows is None else f"{rows}{'+' if e.get('truncado') else ''}"
 
 
+def team_report(qlog: QueryLog, term: str = "") -> str:
+    """`/consultas-executadas equipe [analista]`: auditoria central (pasta da equipe)."""
+    if qlog.team_file is None:
+        return ("A auditoria da equipe usa a pasta compartilhada, que não está configurada "
+                "(Configurações → IA / RAG → Pasta da equipe).")
+    entries = qlog.team_entries()[::-1]
+    term = term.strip().lower()
+    if term:
+        entries = [e for e in entries if term in str(e.get("usuario", "")).lower()]
+    if not entries:
+        return "Nenhuma consulta na auditoria da equipe" + (f" de **{term}**." if term else ".")
+    lines = [f"**Auditoria da equipe** — {len(entries)} consulta(s)"
+             + (f" de **{term}**" if term else "") + ", mais recentes primeiro:", "",
+             "| Quando | Analista | Origem | Banco | Linhas | Consulta |",
+             "|---|---|---|---|---|---|"]
+    for e in entries[:SHOWN * 2]:
+        sql = e["sql"] if len(e["sql"]) <= 60 else e["sql"][:60].rstrip() + "…"
+        lines.append(f"| {e['quando']} | {e.get('usuario') or '?'} | "
+                     f"{SOURCES.get(e['origem'], e['origem'])} | {e.get('banco') or '—'} | "
+                     f"{_result_text(e)} | `{sql.replace('|', '¦')}` |")
+    if len(entries) > SHOWN * 2:
+        lines.append(f"\n*Mostrando {SHOWN * 2} de {len(entries)}. Os arquivos completos "
+                     f"ficam em `{qlog.team_file.parent}`.*")
+    return "\n".join(lines)
+
+
 def report(qlog: QueryLog, arg: str = "") -> str:
-    """`/consultas-executadas [ia|sql|rodar|<nº>]`."""
+    """`/consultas-executadas [ia|sql|rodar|<nº>|equipe [analista]]`."""
+    first, _, rest = arg.strip().partition(" ")
+    if first.lower() == "equipe":
+        return team_report(qlog, rest)
     if not qlog.enabled:
         return ("O registro de consultas segue a opção *salvar histórico*, que está desligada "
                 "(Configurações → Geral).")
