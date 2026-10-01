@@ -53,6 +53,8 @@ def main() -> None:
         # Dependências opcionais pesadas que o app não usa
         "--exclude-module", "torch", "--exclude-module", "tensorflow",
         "--exclude-module", "matplotlib", "--exclude-module", "IPython",
+        # Novidades da versão (/novidades): lidas de dentro do pacote
+        "--add-data", f"{ROOT / 'CHANGELOG.md'}{os.pathsep}.",
     ]
     for module in hidden:
         cmd += ["--hidden-import", module]
@@ -66,7 +68,7 @@ def main() -> None:
     kb.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "data" / "knowledge_base" / "exemplos", kb / "exemplos",
                     dirs_exist_ok=True)
-    for folder in ("consultas", "modelos"):
+    for folder in ("consultas", "modelos", "roteiros"):
         shutil.copytree(ROOT / "data" / folder, DIST / "data" / folder, dirs_exist_ok=True)
     print(f"\nPronto: {DIST}")
 

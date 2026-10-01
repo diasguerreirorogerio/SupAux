@@ -1,0 +1,110 @@
+"""Ajuda dos comandos, organizada por tema (`/ajuda`, `/ajuda <tema>`, `/ajuda tudo`).
+
+A tabela completa (`full_help`) também alimenta o autocompletar do campo.
+"""
+from __future__ import annotations
+
+import unicodedata
+
+# (chave, título, [(uso, descrição), ...]) — "|" no uso/descrição é escapado na tabela
+TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
+    ("base", "📚 Base de conhecimento e busca", [
+        ("/buscar <texto>", "Busca na base de conhecimento"),
+        ("/procurar <termo>", "Procura em tudo: base, conversas, notas, consultas, modelos e roteiros"),
+        ("/fontes", "Lista os documentos da base (clique para abrir)"),
+        ("/reindexar", "Reprocessa a pasta da base de conhecimento"),
+        ("/importar-url <endereço>", "Traz uma página (wiki interna, fornecedor) para a base de conhecimento"),
+        ("/atualizar-web", "Baixa de novo as páginas importadas com `/importar-url`"),
+        ("/glossario", "Mostra os sinônimos usados na busca (ex.: NF = nota fiscal)"),
+        ("/sinonimo <termo> = <equivalente>", "Acrescenta sinônimos ao glossário"),
+        ("/roteiros", "Lista os roteiros de diagnóstico da equipe"),
+        ("/roteiro <nome>", "Mostra o passo a passo de um roteiro"),
+    ]),
+    ("banco", "🗄 Banco de dados (somente leitura)", [
+        ("/sql <SELECT ...>", "Executa consulta read-only no PostgreSQL"),
+        ("/tabelas [schema]", "Lista as tabelas do banco"),
+        ("/tabela <nome>", "Mostra as colunas de uma tabela"),
+        ("/consultas", "Lista as consultas de diagnóstico salvas"),
+        ("/rodar <nome> [param=valor ...]", "Executa uma consulta salva"),
+        ("/salvar-consulta <nome> [descrição]", "Guarda o último `/sql` como consulta salva"),
+        ("/exportar [xlsx|csv]", "Salva o último resultado do banco em planilha"),
+        ("/banco [perfil]", "Lista os bancos configurados ou troca o banco ativo"),
+        ("/monitorar <consulta> <intervalo> [param=valor]", "Roda uma consulta salva sozinha e avisa quando retornar linhas"),
+        ("/monitores [parar nome]", "Lista ou para os monitores"),
+    ]),
+    ("atendimento", "🎧 Atendimento", [
+        ("/log <arquivo>", "Analisa um arquivo de log (ou arraste o .log para o chat)"),
+        ("/resumo", "Resume o atendimento (problema, diagnóstico, solução, próximos passos)"),
+        ("/para-cliente <texto>", "Reescreve um texto técnico em linguagem simples para o cliente (IA)"),
+        ("/modelos", "Lista os modelos de resposta ao cliente"),
+        ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`)"),
+        ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente"),
+        ("/cliente [nome]", "Notas e conversas anteriores do cliente (sem nome: lista os clientes)"),
+        ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`)"),
+        ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
+        ("/continuar [nº]", "Retoma uma conversa anterior (o mesmo chamado em outro dia)"),
+        ("/historico [termo]", "Lista (ou busca) as conversas anteriores, com link para abrir"),
+    ]),
+    ("email", "✉ E-mail", [
+        ("/email <dest> | <assunto> | <texto>", "Envia um e-mail (com confirmação)"),
+        ("/enviar-log <dest>", "Envia o histórico deste atendimento por e-mail"),
+        ("/enviar-resumo <dest>", "Envia o resumo por e-mail, com o histórico em anexo"),
+    ]),
+    ("relatorios", "📊 Relatórios e qualidade", [
+        ("/hoje", "Painel do dia: atendimentos, lembretes, monitores e avaliações"),
+        ("/relatorio [mês]", "Relatório do mês: atendimentos, avaliações, consultas e uso da IA"),
+        ("/frequentes", "Perguntas que mais se repetem (30 dias): candidatas a documento na base"),
+        ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
+    ]),
+    ("sistema", "⚙ Sistema", [
+        ("/status", "Mostra o estado da IA, base e configurações"),
+        ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
+        ("/online", "Tenta reconectar à OpenAI agora"),
+        ("/novidades", "Mostra o que mudou nas últimas versões do SupAux"),
+        ("/ajuda [tema|tudo]", "Mostra esta ajuda"),
+    ]),
+]
+
+FOOTER = ("Sem IA, qualquer texto livre é tratado como uma busca na base de conhecimento. "
+          "Digite `/` para ver as sugestões de comandos (Tab completa).")
+
+
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def _table(commands: list[tuple[str, str]]) -> str:
+    rows = ["| Comando | O que faz |", "|---|---|"]
+    rows += [f"| `{usage.replace('|', chr(92) + '|')}` | {desc.replace('|', chr(92) + '|')} |"
+             for usage, desc in commands]
+    return "\n".join(rows)
+
+
+def full_help() -> str:
+    parts = ["**Comandos disponíveis** (funcionam com ou sem IA):"]
+    for _, title, commands in TOPICS:
+        parts += ["", f"### {title}", "", _table(commands)]
+    return "\n".join(parts + ["", FOOTER])
+
+
+def short_help() -> str:
+    lines = ["**Comandos disponíveis** (funcionam com ou sem IA) — "
+             "`/ajuda <tema>` mostra os detalhes, `/ajuda tudo` mostra todos:", ""]
+    for key, title, commands in TOPICS:
+        names = ", ".join(f"`{usage.split()[0]}`" for usage, _ in commands)
+        lines.append(f"- **{title}** (`/ajuda {key}`): {names}")
+    return "\n".join(lines + ["", FOOTER])
+
+
+def topic_help(arg: str) -> str:
+    wanted = _fold(arg.strip())
+    if not wanted:
+        return short_help()
+    if wanted in ("tudo", "todos", "completa", "all"):
+        return full_help()
+    for key, title, commands in TOPICS:
+        if wanted == key or wanted in _fold(title) or any(
+                _fold(u.split()[0].lstrip("/")) == wanted.lstrip("/") for u, _ in commands):
+            return f"### {title}\n\n{_table(commands)}"
+    return f"Não conheço o tema `{arg.strip()}`.\n\n" + short_help()
