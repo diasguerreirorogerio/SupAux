@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
-from core import export, logs, monitors, notes, reminders, report, solutions
+from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
@@ -140,6 +140,8 @@ HELP_TEXT = """\
 | `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
+| `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
+| `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/status` | Mostra o estado da IA, base e configurações |
 | `/online` | Tenta reconectar à OpenAI agora |
 | `/ajuda` | Mostra esta ajuda |
@@ -439,6 +441,11 @@ class HybridAgent:
         if cmd == "/para-cliente":
             self._progress("Reescrevendo para o cliente")
             return self._rewrite_for_client(arg)
+        if cmd == "/procurar":
+            return self._search_everything(arg)
+        if cmd == "/diagnostico":
+            self._progress("Verificando o SupAux")
+            return self._diagnostics_report()
         if cmd == "/roteiros":
             return self._playbook("")
         if cmd == "/roteiro":
@@ -711,6 +718,129 @@ class HybridAgent:
             attachment_text=log_text,
         )
         return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+
+    # ---------------------- autocompletar / procurar ---------------------- #
+    def completion_catalog(self) -> completion.Catalog:
+        """Comandos e nomes para o autocompletar do campo (montado fora da thread da GUI)."""
+        queries = [(n, q.description) for n, q in self._queries().items()]
+        clients = []
+        if notes.NOTES_DIR.exists():
+            for path in sorted(notes.NOTES_DIR.glob("*.md")):
+                title, entries = notes.load_notes(path.stem)
+                clients.append((title, f"{len(entries)} nota(s)"))
+        return completion.Catalog(
+            commands=completion.commands_from_help(HELP_TEXT),
+            args={
+                "/rodar": queries,
+                "/monitorar": queries,
+                "/modelo": [(n, t.title) for n, t in self._templates().items()],
+                "/roteiro": [(n, t.title) for n, t in self._playbooks().items()],
+                "/banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
+                "/cliente": clients,
+                "/nota": clients,
+                "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
+                "/relatorio": [("anterior", "mês passado")],
+            })
+
+    def _search_everything(self, term: str) -> str:
+        term = term.strip()
+        if not term:
+            return "Uso: `/procurar <termo>` — ex.: `/procurar certificado`"
+        needle = completion._fold(term)
+        parts = [f"## Resultados para “{term}”"]
+        results = self.kb.search(term, k=3)
+        if results:
+            parts += ["", "**📚 Base de conhecimento**", ""]
+            parts += [f"- {_source_link(self._source_path(r.chunk.source), r.citation())}"
+                      for r in results]
+
+        def matching(items, label):
+            hits = [f"`{name}` — {title}" if title else f"`{name}`" for name, title, body in items
+                    if needle in completion._fold(f"{name} {title} {body}")]
+            return (["", f"**{label}**", ""] + [f"- {h}" for h in hits[:8]]) if hits else []
+
+        parts += matching([(n, q.description, q.sql) for n, q in self._queries().items()],
+                          "🔎 Consultas salvas (`/rodar`)")
+        parts += matching([(n, t.title, t.body) for n, t in self._templates().items()],
+                          "✉ Modelos de resposta (`/modelo`)")
+        parts += matching([(n, t.title, t.body) for n, t in self._playbooks().items()],
+                          "🧭 Roteiros (`/roteiro`)")
+        clients = []
+        if notes.NOTES_DIR.exists():
+            for path in sorted(notes.NOTES_DIR.glob("*.md")):
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                if needle in completion._fold(text):
+                    clients.append(notes.load_notes(path.stem)[0])
+        if clients:
+            parts += ["", "**📝 Notas de clientes (`/cliente`)**", ""]
+            parts += [f"- {c}" for c in clients[:8]]
+        history = history_report(HISTORY_DIR, term, current=self._history_file)
+        if not history.startswith("Nenhuma"):
+            parts += ["", "**💬 Conversas anteriores**", "", history.split("\n", 1)[1].strip()]
+        if len(parts) == 1:
+            return f"Nada encontrado para **{term}** na base, conversas, notas, consultas, modelos ou roteiros."
+        return "\n".join(parts)
+
+    def _diagnostics_report(self) -> str:
+        """Checagem ativa do ambiente do SupAux (não altera nada)."""
+        import platform
+        import shutil
+        import sys
+
+        def line(ok: bool | None, what: str, detail: str) -> str:
+            icon = {True: "✅", False: "❌", None: "⚠"}[ok]
+            return f"| {icon} | {what} | {detail.replace(chr(10), ' ').replace('|', '/')} |"
+
+        rows = ["| | Item | Situação |", "|---|---|---|",
+                line(True, "SupAux", f"versão {APP_VERSION} · Python {sys.version.split()[0]} · "
+                                     f"{platform.system()} {platform.release()}")]
+        env_file = Path(".env")
+        rows.append(line(env_file.exists() or None, "Arquivo .env",
+                         "encontrado" if env_file.exists() else
+                         "não encontrado (chave e senhas ficam nele; veja o README)"))
+        if os.environ.get("OPENAI_API_KEY"):
+            ok, msg = diagnostics.check_openai(self.settings)
+            rows.append(line(ok, "OpenAI (IA)", msg))
+        else:
+            rows.append(line(None, "OpenAI (IA)", "sem chave: funcionando em modo offline"))
+        ok, msg = diagnostics.check_postgres(self.settings)
+        rows.append(line(ok, f"Banco ({self.settings.active_db_profile})", msg))
+        if self.settings.smtp_host:
+            ok, msg = diagnostics.check_smtp(self.settings)
+            rows.append(line(ok, "E-mail (SMTP)", msg))
+        else:
+            rows.append(line(None, "E-mail (SMTP)", "não configurado (Configurações → E-mail)"))
+        self.kb.ensure_loaded()
+        docs = len({c.source for c in self.kb.chunks})
+        rows.append(line(docs > 0 or None, "Base de conhecimento",
+                         f"{docs} documento(s), {len(self.kb.chunks)} trecho(s); busca "
+                         f"{'híbrida' if self.kb.has_vectors else 'por palavras-chave'}"))
+        team = self.settings.team_folder.strip()
+        if team:
+            try:
+                reachable = Path(team).is_dir()
+            except OSError:
+                reachable = False
+            rows.append(line(reachable, "Pasta da equipe",
+                             team if reachable else f"inacessível: {team}"))
+        try:
+            data = Path("data")
+            data.mkdir(exist_ok=True)
+            probe = data / ".teste_escrita"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            free_gb = shutil.disk_usage(data).free / 1024 ** 3
+            rows.append(line(True, "Pasta data/", "gravável"))
+            rows.append(line(free_gb >= 1 or None, "Espaço em disco", f"{free_gb:.1f} GB livres"))
+        except OSError as exc:
+            rows.append(line(False, "Pasta data/", f"sem permissão de escrita: {exc}"))
+        problems = sum("| ❌ |" in r for r in rows)
+        head = ("✅ Tudo certo." if problems == 0 else
+                f"❌ {problems} problema(s) encontrado(s): veja a coluna Situação.")
+        return f"## Diagnóstico do SupAux\n\n{head}\n\n" + "\n".join(rows)
 
     def _status_report(self) -> str:
         text, online = self.status()

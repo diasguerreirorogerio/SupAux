@@ -60,6 +60,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Análise de arquivos de log (arrastar `.log`, menu da bandeja ou `/log`)
 - [x] Roteiros de diagnóstico da equipe (`/roteiros`, `/roteiro`), também seguidos pela IA
 - [x] Ctrl+F: localizar texto na conversa
+- [x] Autocompletar de comandos e nomes no campo de mensagem (Tab)
+- [x] `/procurar`: busca em tudo (base, conversas, notas, consultas, modelos, roteiros)
+- [x] `/diagnostico`: testa IA, banco, e-mail, pastas e disco
 
 ## Online × offline
 
@@ -106,6 +109,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
+| `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
+| `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
 ## Base de conhecimento
@@ -214,6 +219,18 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Procurar em tudo e diagnóstico
+
+`/procurar certificado` procura o termo de uma vez na base de conhecimento, nas
+conversas anteriores, nas notas de clientes e nas consultas, modelos e roteiros
+(sem diferenciar acentos), com links para abrir.
+
+`/diagnostico` é para quando o próprio SupAux não funciona como esperado: testa
+de verdade a chave da OpenAI (gasta poucos tokens), a conexão com o banco ativo, o
+login no SMTP (sem enviar e-mail), a base de conhecimento, a pasta da equipe, a
+permissão de escrita em `data/` e o espaço em disco, e mostra uma tabela com
+✅/⚠/❌ e o motivo de cada item.
 
 ## Analisar um arquivo de log
 
@@ -419,6 +436,10 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
   copiados para `data/knowledge_base/importados/` e a base é reindexada. Arquivos
   `.log` são **analisados** em vez de importados (veja "Analisar um arquivo de log").
+- **Autocompletar:** ao digitar `/` aparece a lista de comandos com a descrição;
+  depois de `/rodar `, `/modelo `, `/roteiro `, `/banco `, `/cliente ` ou `/nota `
+  aparecem os nomes disponíveis. ↑/↓ escolhem, **Tab** (ou clique) completa, Esc
+  fecha a lista.
 - **Ctrl+F** localiza um texto na conversa (sem diferenciar acentos): Enter vai
   para a próxima ocorrência, Shift+Enter para a anterior, Esc fecha.
 - **⤓ / Ctrl+S** exporta a conversa atual em Markdown.
@@ -464,6 +485,7 @@ core/notes.py           Notas por cliente (/nota, /cliente)
 core/backup.py          Backup dos dados em .zip (sem o .env)
 rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
 core/logs.py            Análise de arquivos de log (/log)
+core/completion.py      Autocompletar de comandos e nomes no campo de mensagem
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

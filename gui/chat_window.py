@@ -44,6 +44,8 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
@@ -54,6 +56,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from core import completion
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
 from core.feedback import record_feedback
@@ -123,6 +126,7 @@ class AgentWorker(QObject):
     status_changed = pyqtSignal(str, bool)    # (texto, online?)
     confirmation_needed = pyqtSignal(object)  # ConfirmationRequest
     alert = pyqtSignal(str)                   # aviso de monitor (/monitorar)
+    catalog_ready = pyqtSignal(object)        # completion.Catalog para o autocompletar
 
     STREAM_MIN_INTERVAL_S = 0.06  # ~16 atualizações/s: fluido sem sobrecarregar o Markdown
 
@@ -176,6 +180,11 @@ class AgentWorker(QObject):
     def _emit_status(self) -> None:
         if hasattr(self._agent, "status"):
             self.status_changed.emit(*self._agent.status())
+        if hasattr(self._agent, "completion_catalog"):
+            try:  # nomes de consultas/modelos podem ter mudado: atualiza o autocompletar
+                self.catalog_ready.emit(self._agent.completion_catalog())
+            except Exception:  # noqa: BLE001 - autocompletar é só conveniência
+                log.debug("Falha ao montar o catálogo do autocompletar", exc_info=True)
 
     @pyqtSlot()
     def warmup(self) -> None:
@@ -368,7 +377,16 @@ class MessageInput(QPlainTextEdit):
         self._history: list[str] = []
         self._hist_pos = 0       # == len(_history) significa "rascunho atual"
         self._draft = ""
+        self.completer: "CompletionPopup | None" = None  # definido pela janela
         self._adjust_height()
+
+    def event(self, e) -> bool:  # noqa: A003
+        # Tab normalmente troca o foco; com sugestões abertas, completa
+        if e.type() == QEvent.Type.KeyPress and e.key() == Qt.Key.Key_Tab \
+                and self.completer is not None and self.completer.isVisible():
+            self.completer.accept_current()
+            return True
+        return super().event(e)
 
     def remember(self, text: str) -> None:
         if text and (not self._history or self._history[-1] != text):
@@ -377,6 +395,10 @@ class MessageInput(QPlainTextEdit):
         self._hist_pos, self._draft = len(self._history), ""
 
     def keyPressEvent(self, e: QKeyEvent) -> None:  # noqa: N802
+        popup = self.completer
+        if popup is not None and popup.isVisible() and e.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            popup.move_selection(-1 if e.key() == Qt.Key.Key_Up else 1)
+            return
         if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (
             e.modifiers() & Qt.KeyboardModifier.ShiftModifier
         ):
@@ -419,6 +441,59 @@ class MessageInput(QPlainTextEdit):
         margins = self.contentsMargins().top() + self.contentsMargins().bottom()
         height = int(lines * line_h + margins + 2 * self.document().documentMargin()) + 4
         self.setFixedHeight(max(38, height))
+
+
+class CompletionPopup(QListWidget):
+    """Lista de sugestões acima do campo (comandos e nomes). Tab/clique completa."""
+
+    def __init__(self, input_box: MessageInput, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setObjectName("CompletionPopup")
+        self.input_box = input_box
+        self.catalog = completion.Catalog()
+        self._items: list[completion.Suggestion] = []
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # o foco fica sempre no campo
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)  # descrições longas viram "…"
+        self.setUniformItemSizes(True)
+        self.itemClicked.connect(lambda _: self.accept_current())
+        input_box.textChanged.connect(self.refresh)
+        input_box.completer = self
+        self.hide()
+
+    def refresh(self) -> None:
+        self._items = completion.suggest(self.input_box.toPlainText(), self.catalog)
+        self.clear()
+        if not self._items:
+            self.hide()
+            return
+        for s in self._items:
+            item = QListWidgetItem(f"{s.label}   —   {s.detail}" if s.detail else s.label)
+            item.setToolTip(s.detail)
+            self.addItem(item)
+        self.setCurrentRow(0)
+        self._place()
+        self.show()
+        self.raise_()
+
+    def _place(self) -> None:
+        rows = min(len(self._items), completion.MAX_SUGGESTIONS)
+        height = rows * (self.sizeHintForRow(0) or 22) + 2 * self.frameWidth() + 2
+        top_left = self.input_box.mapTo(self.parentWidget(), self.input_box.rect().topLeft())
+        width = max(self.input_box.width(), 260)
+        self.setGeometry(top_left.x(), max(0, top_left.y() - height - 4), width, height)
+
+    def move_selection(self, delta: int) -> None:
+        if self.count():
+            self.setCurrentRow((self.currentRow() + delta) % self.count())
+
+    def accept_current(self) -> None:
+        row = self.currentRow()
+        if 0 <= row < len(self._items):
+            self.input_box.setPlainText(self._items[row].insert)
+            self.input_box.moveCursor(QTextCursor.MoveOperation.End)
+            self.input_box.setFocus()  # refresh() roda sozinho e mostra os próximos nomes
 
 
 # --------------------------------------------------------------------------- #
@@ -561,6 +636,7 @@ class ChatWindow(QWidget):
         self.input.submitted.connect(self.send_message)
         self.input.textChanged.connect(self._update_send_state)
         self.input.image_pasted.connect(self.attach_image)
+        self.completer = CompletionPopup(self.input, self)
         self.send_btn = QPushButton("➤", objectName="SendButton", toolTip="Enviar (Enter)")
         self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.send_btn.clicked.connect(self._on_send_clicked)
@@ -599,6 +675,7 @@ class ChatWindow(QWidget):
         self._monitor_request.connect(self._worker.check_monitors)
         self._worker.alert.connect(self._on_alert)
         self._worker.notice.connect(lambda text: self.add_message(text, "bot"))
+        self._worker.catalog_ready.connect(self._set_catalog)
         self._worker.status_changed.connect(self._on_status_changed)
         self._worker.progress.connect(self._on_progress)
         self._worker.partial.connect(self._on_partial)
@@ -611,7 +688,7 @@ class ChatWindow(QWidget):
         self._warmup_request.emit()  # indexa a base em segundo plano
 
     def _setup_shortcuts(self) -> None:
-        QShortcut(QKeySequence("Esc"), self, activated=self.hide_to_tray)
+        QShortcut(QKeySequence("Esc"), self, activated=self._on_escape)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self.open_find)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
@@ -1017,7 +1094,19 @@ class ChatWindow(QWidget):
         else:
             self.show_and_raise()
 
+    def _set_catalog(self, catalog) -> None:
+        self.completer.catalog = catalog
+        if self.completer.isVisible():
+            self.completer.refresh()
+
+    def _on_escape(self) -> None:
+        if self.completer.isVisible():  # Esc com sugestões abertas só fecha a lista
+            self.completer.hide()
+            return
+        self.hide_to_tray()
+
     def hide_to_tray(self) -> None:
+        self.completer.hide()
         self.hide()
         self.hidden_to_tray.emit()
 
