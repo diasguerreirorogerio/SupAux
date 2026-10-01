@@ -28,7 +28,7 @@ Entry = tuple[str, str, str]  # (hora, papel, texto)
 
 def relevant_entries(transcript: list[Entry]) -> list[Entry]:
     """Descarta os próprios pedidos de resumo, que não fazem parte do atendimento."""
-    skip = ("/resumo", "/enviar-resumo")
+    skip = ("/resumo", "/enviar-resumo", "/chamado")
     out: list[Entry] = []
     for i, (stamp, who, text) in enumerate(transcript):
         if who == "Usuário" and text.strip().lower().startswith(skip):

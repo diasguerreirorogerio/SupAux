@@ -45,10 +45,11 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/continuar [nº]", "Retoma uma conversa anterior (o mesmo chamado em outro dia)"),
         ("/historico [termo]", "Lista (ou busca) as conversas anteriores, com link para abrir"),
     ]),
-    ("email", "✉ E-mail", [
+    ("email", "✉ E-mail e chamados", [
         ("/email <dest> | <assunto> | <texto>", "Envia um e-mail (com confirmação)"),
         ("/enviar-log <dest>", "Envia o histórico deste atendimento por e-mail"),
         ("/enviar-resumo <dest>", "Envia o resumo por e-mail, com o histórico em anexo"),
+        ("/chamado [título]", "Abre um chamado com o resumo do atendimento (com confirmação)"),
     ]),
     ("relatorios", "📊 Relatórios e qualidade", [
         ("/hoje", "Painel do dia: atendimentos, lembretes, monitores e avaliações"),

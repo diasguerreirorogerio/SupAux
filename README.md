@@ -76,6 +76,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] "Relatar problema do SupAux…": pacote com log, testes e configurações, sem dados sensíveis
 - [x] Cliente com notas citado na pergunta vira atalho "📝 Notas" na resposta
 - [x] Atalhos de comando personalizados (`/atalho`, `/atalhos`) e "Você quis dizer…?"
+- [x] `/chamado`: abre chamado no sistema da empresa (webhook) com confirmação, ou gera o texto
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -142,6 +143,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/atalhos` / `/atalho <nome> = /comando` | Lista ou cria atalhos (ex.: `/sl` = `/rodar sessoes_lentas minutos=5`) |
+| `/chamado [título]` | Abre um chamado com o resumo do atendimento (com confirmação) |
 | `/novidades [tudo]` | O que mudou nas últimas versões (também aparece sozinho após atualizar) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
@@ -309,6 +311,24 @@ Cada `.md` em `data/roteiros/` é um passo a passo da equipe (primeira linha
 lista, `/roteiro lentidao_sistema` mostra. A IA também consulta os roteiros e
 segue o passo a passo quando o problema combina. Roteiros em
 `<pasta da equipe>/roteiros` aparecem para todos (👥).
+
+## Abrir chamado (`/chamado`)
+
+Ao fim do atendimento, `/chamado` (ou `/chamado NF rejeitada na Padaria`) monta o
+chamado: título (a primeira pergunta, se você não informar), cliente (quando a
+conversa cita um cliente que tem notas) e descrição (o resumo do atendimento).
+
+- **Sem sistema configurado:** o texto vem pronto para copiar e colar.
+- **Com sistema configurado** (Configurações → E-mail / Chamados → *Sistema de
+  chamados*): o SupAux mostra o chamado numa janela de confirmação e só envia se
+  você clicar em *Abrir chamado*. O envio é um POST JSON
+  `{"titulo", "descricao", "cliente", "origem": "SupAux"}`; se o sistema pedir
+  token, coloque-o em `TICKET_TOKEN` no `.env`. Para outro formato (Jira, GLPI…),
+  crie `data/chamado_modelo.json` com os marcadores `{titulo}`, `{descricao}`,
+  `{cliente}` e `{analista}`, por exemplo
+  `{"fields": {"summary": "{titulo}", "description": "{descricao}"}}`. Funciona com
+  qualquer ferramenta que receba webhooks (GLPI, Jira, Zendesk, Power Automate,
+  n8n). O número do chamado devolvido pelo sistema aparece no chat.
 
 ## Atalhos de comando
 
@@ -583,6 +603,7 @@ core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.
 core/llm_config.py      OpenAI ou servidor compatível (Ollama, LM Studio, Azure…)
 core/problem_report.py  Relato de problema do SupAux (.zip sem dados sensíveis)
 core/aliases.py         Atalhos de comando personalizados (/atalho, /atalhos)
+core/tickets.py         Abertura de chamado por webhook (/chamado)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

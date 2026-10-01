@@ -25,7 +25,7 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import aliases
+from core import aliases, tickets
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -135,6 +135,7 @@ class HybridAgent:
         self.db_cfg = db.DbConfig.from_settings(settings)
         self.smtp_cfg = mail.SmtpConfig.from_settings(settings)
         self.confirm_email: ConfirmEmailFn | None = None  # definido pela GUI
+        self.confirm_ticket: Callable[[tickets.TicketDraft], bool] | None = None  # idem
         self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
@@ -404,6 +405,7 @@ class HybridAgent:
             "/enviar-log": (mail_msg, lambda arg: self._send_log(
                 arg or self.settings.email_default_to)),
             "/enviar-resumo": ("Resumindo o atendimento", self._cmd_send_summary),
+            "/chamado": ("Montando o chamado", self._cmd_ticket),
             # relatórios
             "/hoje": (None, lambda arg: report.today_report(
                 datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
@@ -485,6 +487,31 @@ class HybridAgent:
         return self._send_log(arg or self.settings.email_default_to,
                               f"Resumo de atendimento SupAux - {datetime.now():%d/%m/%Y %H:%M}",
                               summary)
+
+    def _cmd_ticket(self, arg: str) -> str:
+        questions = [t for _, who, t in self.transcript
+                     if who == "Usuário" and not t.strip().startswith("/")]
+        if not questions:
+            return ("Ainda não há atendimento nesta conversa para virar chamado. Descreva o "
+                    "problema e depois use `/chamado [título]`.")
+        title = " ".join((arg or questions[0]).split())
+        title = title if len(title) <= 80 else title[:79] + "…"
+        found = notes.find_clients(" ".join(questions), notes.client_names(), limit=1)
+        description = (self._summarize() + f"\n\n---\nRegistrado pelo SupAux em "
+                       f"{datetime.now():%d/%m/%Y %H:%M}.")
+        draft = tickets.TicketDraft(title, description, found[0] if found else "",
+                                    self.settings.ticket_webhook_url.strip())
+        if not draft.url:
+            return ("📋 **Chamado pronto para copiar** (clique direito → Copiar mensagem):\n\n"
+                    + tickets.as_text(draft) + "\n\n*Para enviar direto ao sistema de chamados, "
+                    "configure o endereço em Configurações → E-mail / Chamados.*")
+        if self.confirm_ticket is None or not self.confirm_ticket(draft):
+            return "Abertura do chamado cancelada."
+        self._progress("Enviando o chamado")
+        ok, message = tickets.send(draft, template=tickets.load_template())
+        if ok:
+            return f"✅ {message[0].upper()}{message[1:]}: {draft.title}"
+        return f"⚠ Não foi possível abrir o chamado: {message}.\n\n" + tickets.as_text(draft)
 
     def _cmd_monthly_report(self, arg: str) -> str:
         try:

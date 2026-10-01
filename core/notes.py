@@ -81,6 +81,29 @@ def notes_text(name: str, directory: Path = NOTES_DIR) -> str:
     return "\n".join(lines)
 
 
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def find_clients(text: str, names: list[str], limit: int = 2) -> list[str]:
+    """Clientes (dentre `names`) citados no texto: palavra inteira, sem acentos, 3+ letras;
+    nomes mais longos primeiro ("Padaria Silva Filial" antes de "Padaria Silva")."""
+    folded = f" {_fold(text)} "
+    found = []
+    for name in names:
+        key = _fold(name).strip()
+        if len(key) >= 3 and re.search(rf"(?<!\w){re.escape(key)}(?!\w)", folded):
+            found.append(name)
+    return sorted(found, key=len, reverse=True)[:limit]
+
+
+def client_names(directory: Path = NOTES_DIR) -> list[str]:
+    if not directory.exists():
+        return []
+    return [load_notes(p.stem, directory)[0] for p in sorted(directory.glob("*.md"))]
+
+
 def clients_catalog(directory: Path = NOTES_DIR) -> str:
     files = sorted(directory.glob("*.md")) if directory.exists() else []
     if not files:
