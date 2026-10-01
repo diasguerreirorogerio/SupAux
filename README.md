@@ -68,6 +68,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Retenção do histórico (LGPD): apaga conversas com mais de N dias
 - [x] `/importar-url`: páginas da wiki interna ou de fornecedores entram na base
 - [x] Clique direito numa resposta: Copiar código e Enviar por e-mail
+- [x] `/ajuda` por temas (`/ajuda banco`, `/ajuda tudo`) e F1
+- [x] Novidades da versão mostradas uma vez após atualizar (`/novidades`, `CHANGELOG.md`)
 
 ## Online × offline
 
@@ -119,6 +121,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
+| `/novidades [tudo]` | O que mudou nas últimas versões (também aparece sozinho após atualizar) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
 
 ## Base de conhecimento
@@ -472,6 +475,10 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
   copiados para `data/knowledge_base/importados/` e a base é reindexada. Arquivos
   `.log` são **analisados** em vez de importados (veja "Analisar um arquivo de log").
+- **Ajuda:** `/ajuda` (ou **F1**) mostra os temas; `/ajuda banco`, `/ajuda atendimento`,
+  `/ajuda email`, `/ajuda relatorios`, `/ajuda sistema` ou `/ajuda tudo` mostram os
+  comandos com detalhes. Depois de atualizar o SupAux, o chat mostra uma vez o que
+  mudou (o histórico completo está em `CHANGELOG.md` e em `/novidades tudo`).
 - **Autocompletar:** ao digitar `/` aparece a lista de comandos com a descrição;
   depois de `/rodar `, `/modelo `, `/roteiro `, `/banco `, `/cliente ` ou `/nota `
   aparecem os nomes disponíveis. ↑/↓ escolhem, **Tab** (ou clique) completa, Esc
@@ -524,6 +531,8 @@ core/logs.py            Análise de arquivos de log (/log)
 core/completion.py      Autocompletar de comandos e nomes no campo de mensagem
 gui/screen_capture.py   Captura de uma área da tela para anexar (📷)
 rag/web_import.py       Importação de páginas web para a base (/importar-url)
+core/help.py            Ajuda dos comandos por tema (/ajuda)
+core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.md
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

@@ -1,0 +1,59 @@
+# Novidades do SupAux
+
+## 0.21.0
+- `/ajuda` organizada por temas: `/ajuda banco`, `/ajuda atendimento`, `/ajuda tudo`; F1 abre a ajuda.
+- Depois de atualizar, o chat mostra uma vez o que mudou; `/novidades` mostra de novo.
+
+## 0.20.0
+- `/importar-url` traz páginas da wiki interna ou de fornecedores para a base; `/atualizar-web` baixa de novo.
+- Clique direito numa resposta: **Copiar código** (só o SQL/comando) e **Enviar por e-mail…**.
+
+## 0.19.0
+- `/continuar` retoma uma conversa anterior, com o contexto para a IA.
+- 📷 Capturar uma área da tela e anexar ao chat (botão ao lado do campo ou menu da bandeja).
+- Retenção do histórico (LGPD): apaga conversas com mais de N dias (Configurações → Geral).
+
+## 0.18.0
+- Autocompletar: digite `/` para ver os comandos; depois de `/rodar `, `/modelo `… aparecem os nomes. Tab completa.
+- `/procurar` busca em tudo: base, conversas, notas, consultas, modelos e roteiros.
+- `/diagnostico` testa IA, banco, e-mail, pastas e disco.
+
+## 0.17.0
+- Arraste um `.log` para o chat (ou `/log`): erros agrupados e diagnóstico.
+- Roteiros de diagnóstico da equipe (`/roteiros`, `/roteiro`).
+- Ctrl+F localiza texto na conversa.
+
+## 0.16.0
+- Glossário de sinônimos na busca (NF = nota fiscal): `/glossario`, `/sinonimo`.
+- `/frequentes`: perguntas que mais se repetem.
+- 📌 Fixar o chat sempre por cima das outras janelas.
+
+## 0.15.0
+- "Reescrever para o cliente" (clique direito numa resposta ou `/para-cliente`).
+- `/hoje`: painel do dia.
+- Backup dos dados em .zip pelo menu da bandeja.
+
+## 0.14.0
+- Base de conhecimento da equipe (`<pasta da equipe>/base`).
+- Notas por cliente (`/nota`, `/cliente`).
+- "Não perturbe" no menu da bandeja.
+
+## 0.13.0
+- Monitores de consultas (`/monitorar bloqueios 5m`).
+- `/relatorio` do mês.
+- Exportar/importar configurações da equipe.
+
+## 0.12.0
+- Salvar resposta na base de conhecimento (clique direito).
+- `/salvar-consulta` a partir do último `/sql`.
+- Atalho global Ctrl+Alt+Space para perguntar sobre o texto copiado.
+
+## 0.11.0
+- `/exportar` resultados para Excel/CSV.
+- Lembretes (`/lembrar 30m …`).
+- "Perguntar sobre o texto copiado" no menu da bandeja.
+
+## 0.10.0
+- Base lê páginas HTML, e-mails `.eml` e planilhas `.xlsx`.
+- Pasta compartilhada da equipe para consultas e modelos.
+- Ícone da bandeja com status (verde = online, amarelo = offline).

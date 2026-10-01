@@ -714,6 +714,7 @@ class ChatWindow(QWidget):
         QShortcut(QKeySequence("Esc"), self, activated=self._on_escape)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.clear_conversation)
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self.open_find)
+        QShortcut(QKeySequence("F1"), self, activated=lambda: self.run_command("/ajuda", "/ajuda"))
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.export_conversation)
         for keys, delta in (("Ctrl++", 1), ("Ctrl+=", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
             QShortcut(QKeySequence(keys), self, activated=lambda d=delta: self.zoom_requested.emit(d))
