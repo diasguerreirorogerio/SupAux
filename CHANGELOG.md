@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.37.0
+- Uso em equipe pela pasta compartilhada: `/nota` passa a ser vista por todos, e `/cliente` mostra as notas da equipe com o nome de quem anotou.
+- Auditoria central: as consultas ao banco (inclusive as da IA) ficam registradas na pasta da equipe. `/consultas-executadas equipe` mostra o que cada analista consultou.
+- Aviso de versão nova: quando a TI publica uma versão mais recente na pasta da equipe (`versao.txt`), o SupAux avisa ao abrir.
+
 ## 0.36.0
 - Manual do usuário com as telas do SupAux, explicado passo a passo: primeiros passos, perguntas, comandos, banco de dados, atendimento, e-mails e chamados, configurações, privacidade, atalhos e o que fazer quando algo não funciona.
 - Abra pelo menu da bandeja → *Manual do usuário* ou com `/manual`. Abre no navegador, sem internet, e dá para imprimir ou salvar em PDF.

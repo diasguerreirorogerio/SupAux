@@ -88,6 +88,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/onde-esta`: em que tabelas e colunas um valor aparece
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
+- [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -124,7 +125,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
 | `/comparar <perfil A> [perfil B] <SELECT… \| consulta>` | Roda a mesma consulta em dois bancos e mostra só as diferenças |
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
-| `/consultas-executadas [ia\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
+| `/consultas-executadas [ia\|equipe\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
 | `/manual` | Abre o manual do usuário (com as telas) no navegador |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
 | `/consultas` | Lista as consultas de diagnóstico salvas |
@@ -466,6 +467,37 @@ o aviso aparece ao abrir. `/lembretes` lista os pendentes e
 - Com a IA online, trechos da base e resultados de consultas são enviados à
   OpenAI para compor a resposta.
 
+## Uso em equipe (rede da empresa)
+
+Cada analista instala o SupAux no próprio computador e todos apontam para a mesma
+**pasta da equipe** (Configurações → IA / RAG → *Pasta da equipe*, ex.:
+`\\servidor\SupAux`). Nela, tudo é opcional:
+
+```
+\\servidor\SupAux\
+  base\                     documentos da base de conhecimento (aparecem como equipe:)
+  consultas\  modelos\  roteiros\     consultas, respostas prontas e roteiros de todos
+  glossario.txt  atalhos.txt
+  notas\<cliente>\<analista>.md      notas de clientes (/nota), compartilhadas
+  auditoria\<analista>_<pc>.jsonl     o que cada um consultou no banco
+  versao.txt                versão publicada pela TI (aviso de atualização)
+```
+
+- **Notas de clientes compartilhadas:** com a pasta configurada, `/nota` grava na pasta
+  da equipe e `/cliente` mostra as notas de todos, com o nome de quem anotou. Cada
+  analista escreve só no próprio arquivo (sem conflito na rede). Se a pasta estiver
+  inacessível, a nota fica no computador e o SupAux avisa.
+- **Auditoria central:** toda consulta ao banco (`/sql`, `/rodar` e as da IA) vai também
+  para `auditoria\`, com analista, computador, banco, linhas e tempo (nunca os
+  resultados), mesmo com o histórico pessoal desligado. `/consultas-executadas equipe
+  [analista]` mostra a visão da equipe.
+- **Aviso de versão nova:** a TI escreve a versão em `versao.txt` (1ª linha, ex.:
+  `0.37.0`; as linhas seguintes são a mensagem, como onde baixar). Quem estiver com
+  versão anterior vê o aviso ao abrir o SupAux.
+- O nome do analista é o usuário do Windows (ou `SUPAUX_USUARIO` no `.env`).
+- Para a IA central sem chave em cada máquina, use um gateway da empresa (Azure
+  OpenAI, LiteLLM, Ollama…) em Configurações → IA / RAG → *Provedor compatível*.
+
 ## Manual do usuário
 
 O passo a passo com as telas do SupAux, em linguagem simples, está em
@@ -648,6 +680,7 @@ core/db_health.py       Check-up do PostgreSQL pelas views de estatística (/sau
 core/value_search.py    Busca de um valor em todas as tabelas (/onde-esta)
 core/query_log.py       Registro das consultas executadas (/consultas-executadas)
 core/manual.py          Manual do usuário (/manual e menu da bandeja)
+core/team.py            Uso em equipe: analista, auditoria central, aviso de versão
 docs/manual/            Manual do usuário (index.html + telas em img/)
 scripts/gerar_manual.py Gera as telas do manual a partir das janelas reais
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)

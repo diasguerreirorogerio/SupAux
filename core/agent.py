@@ -26,7 +26,7 @@ from core import help as command_help
 from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, manual, query_log,
-                  sql_explain, tickets, value_search)
+                  sql_explain, team, tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -166,7 +166,11 @@ class HybridAgent:
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
         self._resume_context: str | None = None  # conversa retomada (/continuar) -> IA
         self.reminders = reminders.ReminderStore()
-        self.query_log = query_log.QueryLog(enabled=settings.save_history)
+        team_folder = settings.team_folder.strip()
+        self.query_log = query_log.QueryLog(
+            enabled=settings.save_history,
+            team_file=team.audit_file(Path(team_folder)) if team_folder else None,
+            user=team.user_name(), machine=team.machine_name())
         db.audit_hook = self.query_log.record  # /consultas-executadas
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
@@ -225,6 +229,9 @@ class HybridAgent:
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
+        newer = team.newer_version(self._team_dir(""), APP_VERSION)
+        if newer:
+            notices.append(newer)
         removed = purge_old(HISTORY_DIR, self.settings.history_retention_days)
         if removed:
             notices.append(f"🧹 {removed} conversa(s) com mais de "
@@ -420,7 +427,7 @@ class HybridAgent:
             "/para-cliente": ("Reescrevendo para o cliente", self._rewrite_for_client),
             "/modelos": (None, lambda arg: templates.catalog(self._templates())),
             "/modelo": (None, self._use_template),
-            "/nota": (None, notes.add_note),
+            "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
             "/lembrar": (None, lambda arg: reminders.create(self.reminders, arg)),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
@@ -669,7 +676,7 @@ class HybridAgent:
                     "problema e depois use `/chamado [título]`.")
         title = " ".join((arg or questions[0]).split())
         title = title if len(title) <= 80 else title[:79] + "…"
-        found = notes.find_clients(" ".join(questions), notes.client_names(), limit=1)
+        found = notes.find_clients(" ".join(questions), self._notebook().names(), limit=1)
         description = (self._summarize() + f"\n\n---\nRegistrado pelo SupAux em "
                        f"{datetime.now():%d/%m/%Y %H:%M}.")
         draft = tickets.TicketDraft(title, description, found[0] if found else "",
@@ -859,8 +866,12 @@ class HybridAgent:
 
     def _team_dir(self, sub: str) -> Path | None:
         """Subpasta da pasta compartilhada da equipe (None se não configurada)."""
-        team = self.settings.team_folder.strip()
-        return Path(team) / sub if team else None
+        folder = self.settings.team_folder.strip()
+        return Path(folder) / sub if folder else None
+
+    def _notebook(self) -> notes.NoteBook:
+        """Notas locais + da equipe (pasta compartilhada, se configurada)."""
+        return notes.NoteBook(notes.NOTES_DIR, self._team_dir("notas"))
 
     def _queries(self) -> dict:
         return saved.load_saved_queries(saved.QUERIES_DIR, self._team_dir("consultas"))
@@ -912,8 +923,8 @@ class HybridAgent:
 
     def _client_report(self, name: str) -> str:
         if not name:
-            return notes.clients_catalog()
-        text = notes.notes_text(name)
+            return self._notebook().catalog()
+        text = self._notebook().text(name)
         history = history_report(HISTORY_DIR, name, current=self._history_file)
         if not text:
             text = f"Nenhuma nota para **{name}**. Registre com `/nota {name} | texto`."
@@ -1018,10 +1029,10 @@ class HybridAgent:
         """Comandos e nomes para o autocompletar do campo (montado fora da thread da GUI)."""
         queries = [(n, q.description) for n, q in self._queries().items()]
         clients = []
-        if notes.NOTES_DIR.exists():
-            for path in sorted(notes.NOTES_DIR.glob("*.md")):
-                title, entries = notes.load_notes(path.stem)
-                clients.append((title, f"{len(entries)} nota(s)"))
+        book = self._notebook()
+        for key in book.keys():
+            title, entries = book.load(key)
+            clients.append((title, f"{len(entries)} nota(s)"))
         shortcuts = [(name, "", f"atalho → {target}")
                      for name, (target, _) in sorted(self._aliases().items())
                      if name not in self._commands]
@@ -1068,14 +1079,10 @@ class HybridAgent:
         parts += matching([(n, t.title, t.body) for n, t in self._playbooks().items()],
                           "🧭 Roteiros (`/roteiro`)")
         clients = []
-        if notes.NOTES_DIR.exists():
-            for path in sorted(notes.NOTES_DIR.glob("*.md")):
-                try:
-                    text = path.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                if needle in completion._fold(text):
-                    clients.append(notes.load_notes(path.stem)[0])
+        book = self._notebook()
+        for key in book.keys():
+            if needle in completion._fold(book.raw_text(key)):
+                clients.append(book.load(key)[0])
         if clients:
             parts += ["", "**📝 Notas de clientes (`/cliente`)**", ""]
             parts += [f"- {c}" for c in clients[:8]]
@@ -1122,14 +1129,14 @@ class HybridAgent:
         rows.append(line(docs > 0 or None, "Base de conhecimento",
                          f"{docs} documento(s), {len(self.kb.chunks)} trecho(s); busca "
                          f"{'híbrida' if self.kb.has_vectors else 'por palavras-chave'}"))
-        team = self.settings.team_folder.strip()
-        if team:
+        folder = self.settings.team_folder.strip()
+        if folder:
             try:
-                reachable = Path(team).is_dir()
+                reachable = Path(folder).is_dir()
             except OSError:
                 reachable = False
             rows.append(line(reachable, "Pasta da equipe",
-                             team if reachable else f"inacessível: {team}"))
+                             folder if reachable else f"inacessível: {folder}"))
         try:
             data = Path("data")
             data.mkdir(exist_ok=True)
@@ -1341,7 +1348,7 @@ class HybridAgent:
         def consultar_cliente(nome: str) -> str:
             """Notas que a equipe registrou sobre um cliente (histórico, particularidades,
             soluções anteriores). Use quando o atendimento for de um cliente específico."""
-            text = notes.notes_text(nome)
+            text = agent._notebook().text(nome)
             return agent._for_llm(text) if text else f"Sem notas registradas para '{nome}'."
 
         @tool
