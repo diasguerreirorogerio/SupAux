@@ -63,6 +63,9 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Autocompletar de comandos e nomes no campo de mensagem (Tab)
 - [x] `/procurar`: busca em tudo (base, conversas, notas, consultas, modelos, roteiros)
 - [x] `/diagnostico`: testa IA, banco, e-mail, pastas e disco
+- [x] `/continuar`: retoma uma conversa anterior com o contexto para a IA
+- [x] 📷 Capturar uma área da tela e anexar ao chat
+- [x] Retenção do histórico (LGPD): apaga conversas com mais de N dias
 
 ## Online × offline
 
@@ -107,6 +110,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/glossario` | Sinônimos usados na busca (ex.: NF = nota fiscal) |
 | `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
+| `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
 | `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
@@ -143,6 +147,9 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
 
 ## Prints de tela e modelos de resposta
 
+- **📷 Capturar área da tela** (botão ao lado do campo ou menu da bandeja): o chat
+  sai da frente, você arrasta um retângulo sobre o erro e o recorte vira anexo da
+  próxima mensagem. Esc cancela.
 - **Print do cliente:** copie a imagem e cole no chat com **Ctrl+V**, ou arraste o
   arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
   para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no
@@ -219,6 +226,18 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+## Retomar um atendimento
+
+O cliente voltou no dia seguinte? `/continuar` lista as últimas conversas e
+`/continuar 2` retoma a escolhida: o chat mostra a primeira pergunta e a última
+resposta, as novas mensagens continuam no mesmo arquivo de histórico e, com a IA
+online, a próxima pergunta já vai com o que foi feito antes (com os dados
+pessoais mascarados).
+
+O histórico pode ser apagado automaticamente: em Configurações → Geral,
+**Apagar conversas com mais de N dias** (0 = nunca). A limpeza roda ao abrir o
+SupAux e só remove os arquivos de conversa do próprio SupAux.
 
 ## Procurar em tudo e diagnóstico
 
@@ -486,6 +505,7 @@ core/backup.py          Backup dos dados em .zip (sem o .env)
 rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
 core/logs.py            Análise de arquivos de log (/log)
 core/completion.py      Autocompletar de comandos e nomes no campo de mensagem
+gui/screen_capture.py   Captura de uma área da tela para anexar (📷)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

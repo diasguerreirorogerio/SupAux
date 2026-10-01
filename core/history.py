@@ -73,3 +73,59 @@ def _when(path: Path) -> str:
         return datetime.strptime(path.stem[:17], "%Y-%m-%d_%H%M%S").strftime("%d/%m/%Y %H:%M")
     except ValueError:
         return path.stem
+
+
+# ------------------------- retomar / retenção -------------------------------- #
+_STAMP = r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}"
+# o fim de uma mensagem é o cabeçalho da próxima ("### Quem — data hora"): respostas
+# com títulos Markdown ("### Passos") não quebram a leitura
+_ENTRY = re.compile(rf"### ([^\n]+?) — ({_STAMP})\n\n(.*?)(?=\n\n### [^\n]+? — {_STAMP}\n|\Z)", re.S)
+
+
+def parse_conversation(path: Path) -> list[tuple[str, str, str]]:
+    """Lê um arquivo de data/conversas de volta como [(hora, papel, texto), ...]."""
+    text = path.read_text(encoding="utf-8")
+    return [(stamp, who, body.strip()) for who, stamp, body in _ENTRY.findall(text)]
+
+
+def recent_conversations(directory: Path, current: Path | None = None,
+                         limit: int = 10) -> list[Path]:
+    files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
+    if current is not None:
+        files = [f for f in files if f.resolve() != Path(current).resolve()]
+    return files[:limit]
+
+
+def continue_menu(directory: Path, current: Path | None = None) -> str:
+    files = recent_conversations(directory, current)
+    if not files:
+        return "Nenhuma conversa anterior salva para retomar."
+    lines = ["**Qual conversa retomar?** Use `/continuar <número>`:", "",
+             "| Nº | Quando | Primeira pergunta |", "|---|---|---|"]
+    for n, path in enumerate(files, 1):
+        try:
+            question = _first_question(path.read_text(encoding="utf-8")).replace("|", r"\|")
+        except OSError:
+            question = "(ilegível)"
+        lines.append(f"| {n} | {_when(path)} | {question} |")
+    return "\n".join(lines)
+
+
+def purge_old(directory: Path, days: int, now: datetime | None = None) -> int:
+    """Apaga conversas com mais de `days` dias (retenção/LGPD). 0 = nunca apaga."""
+    if days <= 0 or not directory.exists():
+        return 0
+    limit = (now or datetime.now()).timestamp() - days * 86400
+    removed = 0
+    for path in directory.glob("*.md"):
+        try:
+            stamp = datetime.strptime(path.stem[:17], "%Y-%m-%d_%H%M%S").timestamp()
+        except ValueError:
+            continue  # arquivo que não segue o padrão: não é do SupAux, não mexe
+        if stamp < limit:
+            try:
+                path.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed

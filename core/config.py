@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.18.0"
+APP_VERSION = "0.19.0"
 
 
 @dataclass
@@ -26,6 +26,7 @@ class AppSettings:
     clipboard_hotkey: str = "<ctrl>+<alt>+<space>"  # perguntar sobre o texto copiado
     show_tray_notifications: bool = True
     save_history: bool = True  # salva as conversas em data/conversas/
+    history_retention_days: int = 0  # apaga conversas mais antigas que isso (0 = nunca)
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
     theme: str = "escuro"      # "escuro" ou "claro"
     font_size: int = 10        # pt; Ctrl+/Ctrl- no chat

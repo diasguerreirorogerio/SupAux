@@ -26,7 +26,7 @@ from core import completion, diagnostics, export, logs, monitors, notes, reminde
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
-from core.history import history_report
+from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
 from core import templates
 from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
@@ -138,6 +138,7 @@ HELP_TEXT = """\
 | `/roteiro <nome>` | Mostra o passo a passo de um roteiro |
 | `/log <arquivo>` | Analisa um arquivo de log (ou arraste o .log para o chat) |
 | `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
+| `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
 | `/historico [termo]` | Lista (ou busca) as conversas anteriores, com link para abrir |
 | `/feedback` | Mostra as avaliações 👍/👎 e as perguntas mal respondidas |
 | `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
@@ -185,6 +186,7 @@ class HybridAgent:
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
         self._last_result: tuple[db.QueryResult, str] | None = None  # para /exportar
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
+        self._resume_context: str | None = None  # conversa retomada (/continuar) -> IA
         self.reminders = reminders.ReminderStore()
         self.monitors = monitors.MonitorStore()
 
@@ -234,6 +236,11 @@ class HybridAgent:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""
         report = self.kb.reindex()
         notices = []
+        removed = purge_old(HISTORY_DIR, self.settings.history_retention_days)
+        if removed:
+            notices.append(f"🧹 {removed} conversa(s) com mais de "
+                           f"{self.settings.history_retention_days} dias apagada(s) do histórico "
+                           "(retenção configurada em Configurações → Geral).")
         if self._graph is None:
             notices.append(f"**Modo offline** — {self._llm_problem}. Posso buscar na base de "
                            "conhecimento e executar comandos. Digite `/ajuda`.")
@@ -292,8 +299,12 @@ class HybridAgent:
         self._thread_id = uuid.uuid4().hex
         self.transcript.clear()
         self._history_file = None  # próxima mensagem abre um novo arquivo de histórico
+        self._resume_context = None
 
     def _invoke_llm(self, text: str, images: list[bytes] | None = None) -> str:
+        if self._resume_context:  # 1ª pergunta depois do /continuar leva o histórico junto
+            text = (f"{self._resume_context}\n\nNova mensagem do analista:\n{text}")
+            self._resume_context = None
         try:
             state = self._stream_llm(_user_content(text, images or []))
             self._llm_problem = None
@@ -408,6 +419,8 @@ class HybridAgent:
             return templates.catalog(self._templates())
         if cmd == "/modelo":
             return self._use_template(arg)
+        if cmd == "/continuar":
+            return self._continue(arg)
         if cmd == "/historico":
             return history_report(HISTORY_DIR, arg, current=self._history_file)
         if cmd == "/consultas":
@@ -522,6 +535,51 @@ class HybridAgent:
                 log.warning("Resumo com IA indisponível (%s); usando resumo local", reason)
                 return f"⚠ *IA indisponível ({reason}).*\n\n" + offline_summary(entries)
         return offline_summary(entries)
+
+    def _continue(self, arg: str) -> str:
+        if not arg.strip():
+            return continue_menu(HISTORY_DIR, self._history_file)
+        if not arg.strip().isdigit():
+            return "Uso: `/continuar` (lista) ou `/continuar <número>`."
+        files = recent_conversations(HISTORY_DIR, self._history_file)
+        n = int(arg.strip())
+        if not 1 <= n <= len(files):
+            return f"Não há a conversa nº {n}. Veja a lista com `/continuar`."
+        path = files[n - 1]
+        try:
+            entries = parse_conversation(path)
+        except OSError as exc:
+            return f"⚠ Não foi possível abrir a conversa: {exc}"
+        if not entries:
+            return "Essa conversa está vazia ou num formato que não reconheço."
+        # a conversa atual só tem os próprios "/continuar" (lista e escolha): descarta o arquivo
+        only_continue = all(t.strip().lower().startswith("/continuar")
+                            for _, who, t in self.transcript if who == "Usuário")
+        if self._history_file is not None and only_continue:
+            try:
+                self._history_file.unlink()
+            except OSError:
+                pass
+        self.transcript = list(entries)
+        self._history_file = path  # as próximas mensagens continuam no mesmo arquivo
+        self._thread_id = uuid.uuid4().hex
+        self._resume_context = ("Contexto: esta conversa continua um atendimento anterior. "
+                                "Histórico até aqui:\n\n"
+                                + self._for_llm(transcript_for_llm(relevant_entries(entries))))
+        questions = [t for _, who, t in entries if who == "Usuário" and not t.startswith("/")]
+        answers = [t for _, who, t in entries if who != "Usuário"]
+        last_answer = answers[-1] if answers else ""
+        if len(last_answer) > 400:
+            last_answer = last_answer[:400].rstrip() + " …"
+        parts = [f"↩ **Conversa de {entries[0][0][:16]} retomada** ({len(entries)} mensagens). "
+                 "As próximas mensagens continuam no mesmo histórico"
+                 + (" e a IA recebe o que já foi feito." if self._graph is not None else ".")]
+        if questions:
+            parts.append(f"**Primeira pergunta:** {questions[0][:300]}")
+        if last_answer:
+            parts.append("**Última resposta:**\n\n" + "\n".join(f"> {line}" if line else ">"
+                                                            for line in last_answer.splitlines()))
+        return "\n\n".join(parts)
 
     def _analyze_log(self, arg: str) -> str:
         path = logs.parse_path(arg)

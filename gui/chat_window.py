@@ -62,6 +62,7 @@ from core.config import APP_DISPLAY_NAME
 from core.feedback import record_feedback
 from tools.email_tools import EmailDraft
 from gui import theme
+from gui.screen_capture import RegionSelector, grab_screen_under_cursor
 
 log = logging.getLogger(__name__)
 
@@ -640,6 +641,12 @@ class ChatWindow(QWidget):
         self.send_btn = QPushButton("➤", objectName="SendButton", toolTip="Enviar (Enter)")
         self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.send_btn.clicked.connect(self._on_send_clicked)
+        capture_btn = QPushButton("📷", objectName="IconButton",
+                                  toolTip="Capturar uma área da tela e anexar (print do erro)")
+        capture_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        capture_btn.clicked.connect(self.capture_screen)
+        self._selector = None
+        b.addWidget(capture_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
 
@@ -1055,6 +1062,33 @@ class ChatWindow(QWidget):
                 self.find_next(backwards=True)
                 return True
         return super().eventFilter(obj, event)
+
+    # ---------------------------- captura de tela ------------------------ #
+    def capture_screen(self) -> None:
+        """Esconde o chat, deixa o analista recortar uma área da tela e anexa o print."""
+        if self._selector is not None:
+            return
+        self.hide()
+        QTimer.singleShot(300, self._start_capture)  # dá tempo de a janela sumir da tela
+
+    def _start_capture(self) -> None:
+        grabbed = grab_screen_under_cursor()
+        if grabbed is None:
+            self.show_and_raise()
+            self.add_message("⚠ Não foi possível capturar a tela neste sistema. Use a tecla "
+                             "Print Screen e cole com Ctrl+V.", "error")
+            return
+        selector = RegionSelector(*grabbed)
+        selector.captured.connect(self._on_captured)
+        selector.cancelled.connect(self.show_and_raise)
+        selector.destroyed.connect(lambda: setattr(self, "_selector", None))
+        self._selector = selector
+        selector.show()
+        selector.activateWindow()
+
+    def _on_captured(self, image) -> None:
+        self.show_and_raise()
+        self.attach_image(image)
 
     def analyze_log(self, path: str) -> None:
         """Pede ao agente a análise de um arquivo de log (arrastado ou escolhido no menu)."""
