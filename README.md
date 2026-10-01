@@ -72,6 +72,21 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Novidades da versão mostradas uma vez após atualizar (`/novidades`, `CHANGELOG.md`)
 - [x] 🙈 Ocultar dados pessoais na tela (compartilhamento de tela com o cliente)
 - [x] Ações rápidas abaixo das respostas e botão "↓ Novas mensagens"
+- [x] IA local ou da empresa: servidor compatível com a OpenAI (Ollama, LM Studio, Azure, gateway)
+
+## IA local ou da empresa (Ollama, LM Studio, Azure…)
+
+Além da OpenAI, o SupAux fala com qualquer servidor **compatível com a OpenAI**:
+em Configurações → IA / RAG, escolha *Servidor compatível* e informe o endereço,
+por exemplo `http://localhost:11434/v1` (Ollama) ou `http://localhost:1234/v1`
+(LM Studio). **Listar modelos…** mostra os modelos do servidor para escolher; o
+modelo de embeddings também precisa existir lá (no Ollama, por exemplo,
+`ollama pull nomic-embed-text`). A chave é opcional: se o servidor pedir uma
+(gateway, Azure), coloque-a em `OPENAI_API_KEY` no `.env`. Assim os dados do
+atendimento não saem da rede da empresa e não há custo por token; o
+mascaramento de dados pessoais continua valendo (pode ser desligado se o
+servidor for interno). O restante funciona igual, inclusive o modo offline se o
+servidor cair.
 
 ## Online × offline
 
@@ -544,6 +559,7 @@ gui/screen_capture.py   Captura de uma área da tela para anexar (📷)
 rag/web_import.py       Importação de páginas web para a base (/importar-url)
 core/help.py            Ajuda dos comandos por tema (/ajuda)
 core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.md
+core/llm_config.py      OpenAI ou servidor compatível (Ollama, LM Studio, Azure…)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

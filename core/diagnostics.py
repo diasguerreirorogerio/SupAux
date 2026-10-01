@@ -10,6 +10,7 @@ import os
 import smtplib
 import ssl
 
+from core import llm_config
 from core.config import AppSettings
 from rag.ingestion import describe_error
 from tools import database_tools as db
@@ -17,15 +18,22 @@ from tools import database_tools as db
 Result = tuple[bool, str]
 
 
-def check_openai(settings: AppSettings, api_key: str | None = None) -> Result:
-    """Testa a chave informada (assistente de primeiro uso) ou a do .env/ambiente."""
-    api_key = api_key or os.environ.get("OPENAI_API_KEY")
-    if not api_key:
-        return False, "OPENAI_API_KEY não encontrada no arquivo .env."
-    try:
-        import openai
+def _client(settings: AppSettings, api_key: str | None = None):
+    import openai
 
-        client = openai.OpenAI(api_key=api_key, timeout=20, max_retries=0)
+    extra = llm_config.client_kwargs(settings)
+    key = api_key or extra.pop("api_key", None) or llm_config.api_key(settings)
+    return openai.OpenAI(api_key=key, timeout=20, max_retries=0, **extra)
+
+
+def check_openai(settings: AppSettings, api_key: str | None = None) -> Result:
+    """Testa a chave informada (assistente de primeiro uso), a do .env ou o servidor compatível."""
+    if not (api_key or llm_config.ai_configured(settings)):
+        return False, ("Informe o endereço do servidor de IA." if settings.llm_provider == "compativel"
+                       else "OPENAI_API_KEY não encontrada no arquivo .env.")
+    where = llm_config.server_label(settings)
+    try:
+        client = _client(settings, api_key)
         # Uma geração mínima é o único jeito de detectar conta sem crédito
         client.chat.completions.create(
             model=settings.llm_model,
@@ -34,8 +42,19 @@ def check_openai(settings: AppSettings, api_key: str | None = None) -> Result:
         )
         client.embeddings.create(model=settings.embedding_model, input="ping")
     except Exception as exc:  # noqa: BLE001
-        return False, f"Falhou: {describe_error(exc)}."
-    return True, f"OK: modelo {settings.llm_model} e embeddings respondendo."
+        return False, f"Falhou ({where}): {describe_error(exc)}."
+    return True, f"OK ({where}): modelo {settings.llm_model} e embeddings respondendo."
+
+
+def list_models(settings: AppSettings) -> tuple[bool, list[str] | str]:
+    """Modelos oferecidos pelo servidor (útil no Ollama/LM Studio): (ok, nomes | erro)."""
+    if not llm_config.ai_configured(settings):
+        return False, "Configure a chave da OpenAI ou o endereço do servidor primeiro."
+    try:
+        names = sorted(m.id for m in _client(settings).models.list())
+    except Exception as exc:  # noqa: BLE001
+        return False, f"Não foi possível listar os modelos: {describe_error(exc)}."
+    return (True, names) if names else (False, "O servidor não informou nenhum modelo.")
 
 
 def check_postgres(settings: AppSettings) -> Result:

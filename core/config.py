@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.22.0"
+APP_VERSION = "0.23.0"
 
 
 @dataclass
@@ -32,7 +32,8 @@ class AppSettings:
     font_size: int = 10        # pt; Ctrl+/Ctrl- no chat
     chat_on_top: bool = False  # 📌 janela do chat sempre por cima das outras
     # LLM
-    llm_provider: str = "openai"
+    llm_provider: str = "openai"   # "openai" ou "compativel" (Ollama, LM Studio, Azure…)
+    llm_base_url: str = ""          # endereço do servidor compatível, ex.: http://localhost:11434/v1
     llm_model: str = "gpt-4.1-mini"
     llm_temperature: float = 0.1
     mask_personal_data: bool = True  # LGPD: mascara CPF, e-mail etc. antes de enviar à IA

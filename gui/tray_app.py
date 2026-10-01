@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart
+from core import autostart, llm_config
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
@@ -272,7 +271,7 @@ class TrayApp(QObject):
 
     def should_offer_setup(self) -> bool:
         """Primeiro uso: sem chave e o usuário ainda não escolheu 'Usar sem IA'."""
-        if os.environ.get("OPENAI_API_KEY"):
+        if llm_config.ai_configured(self.settings):  # chave ou servidor compatível
             return False
         return not QSettings(ORG_NAME, APP_NAME).value(ONBOARDING_KEY, False, type=bool)
 
