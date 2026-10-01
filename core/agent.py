@@ -24,6 +24,7 @@ from typing import Callable, Protocol
 
 from core import help as command_help
 from core import whatsnew
+from core import llm_config
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -151,20 +152,23 @@ class HybridAgent:
         self._llm_blocked_until = 0.0
         self._llm_problem: str | None = None
 
-        has_key = bool(os.environ.get("OPENAI_API_KEY"))
         embed_docs = embed_query = None
-        if has_key:
+        if llm_config.ai_configured(settings):
             try:
                 from langchain_openai import OpenAIEmbeddings
 
-                emb = OpenAIEmbeddings(model=settings.embedding_model, timeout=30, max_retries=1)
+                extra = llm_config.client_kwargs(settings)
+                if extra:  # servidores compatíveis não usam o tokenizador da OpenAI
+                    extra["check_embedding_ctx_length"] = False
+                emb = OpenAIEmbeddings(model=settings.embedding_model, timeout=30, max_retries=1,
+                                       **extra)
                 embed_docs, embed_query = emb.embed_documents, emb.embed_query
                 self._graph = self._build_graph()
             except Exception as exc:  # noqa: BLE001 - app deve abrir mesmo assim
                 log.exception("Falha ao inicializar o LLM")
                 self._llm_problem = f"falha ao inicializar a IA: {exc}"
         else:
-            self._llm_problem = "sem chave OpenAI (.env)"
+            self._llm_problem = llm_config.missing_reason(settings)
 
         team_kb = self._team_dir("base")
         glossary_files = [glossary.GLOSSARY_FILE]
@@ -184,7 +188,9 @@ class HybridAgent:
     def status(self) -> tuple[str, bool]:
         """(texto para o cabeçalho, online?)"""
         if self.llm_available:
-            return f"Online · {self.settings.llm_model}", True
+            where = "" if not llm_config.is_compatible(self.settings) else \
+                f" @ {llm_config.server_label(self.settings)}"
+            return f"Online · {self.settings.llm_model}{where}", True
         return f"Modo offline · {self._llm_problem or 'IA indisponível'}", False
 
     def warmup(self) -> str | None:
@@ -854,11 +860,13 @@ class HybridAgent:
         rows.append(line(env_file.exists() or None, "Arquivo .env",
                          "encontrado" if env_file.exists() else
                          "não encontrado (chave e senhas ficam nele; veja o README)"))
-        if os.environ.get("OPENAI_API_KEY"):
+        ai_name = f"IA ({llm_config.server_label(self.settings)})"
+        if llm_config.ai_configured(self.settings):
             ok, msg = diagnostics.check_openai(self.settings)
-            rows.append(line(ok, "OpenAI (IA)", msg))
+            rows.append(line(ok, ai_name, msg))
         else:
-            rows.append(line(None, "OpenAI (IA)", "sem chave: funcionando em modo offline"))
+            rows.append(line(None, ai_name, llm_config.missing_reason(self.settings)
+                             + ": funcionando em modo offline"))
         ok, msg = diagnostics.check_postgres(self.settings)
         rows.append(line(ok, f"Banco ({self.settings.active_db_profile})", msg))
         if self.settings.smtp_host:
@@ -958,10 +966,12 @@ class HybridAgent:
                         "streaming": True, "stream_usage": True}
         if not s.llm_model.startswith(_NO_TEMPERATURE_PREFIXES):
             kwargs["temperature"] = s.llm_temperature
+        kwargs.update(llm_config.client_kwargs(s))  # servidor compatível (Ollama etc.)
         self._llm = ChatOpenAI(**kwargs)  # também usado direto no /resumo
         graph = create_agent(self._llm, tools=self._build_tools(),
                              system_prompt=SYSTEM_PROMPT, checkpointer=InMemorySaver())
-        log.info("Agente OpenAI pronto (modelo: %s)", s.llm_model)
+        log.info("Agente pronto (modelo: %s, servidor: %s)", s.llm_model,
+                 llm_config.server_label(s))
         return graph
 
     def _build_tools(self) -> list:

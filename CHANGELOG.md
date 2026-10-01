@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.23.0
+- IA em servidor compatível com a OpenAI (Ollama, LM Studio, Azure, gateway da empresa): os dados não precisam sair da rede e não há custo por token. Configurações → IA / RAG → Provedor.
+- Botão "Listar modelos…" pergunta ao servidor quais modelos estão disponíveis.
+- `/diagnostico` e "Testar IA" mostram qual servidor está em uso.
+
 ## 0.22.0
 - 🙈 Ocultar dados pessoais na tela (menu da bandeja ou Ctrl+Shift+O), para compartilhar a tela com o cliente.
 - Ações rápidas abaixo das respostas: 📄 Exportar e 💾 Salvar consulta depois de um resultado; ✉ Para o cliente depois de uma resposta.

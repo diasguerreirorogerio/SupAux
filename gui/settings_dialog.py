@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics
+from core import autostart, diagnostics, llm_config
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -124,8 +124,12 @@ class SettingsDialog(QDialog):
         w = QWidget()
         form = QFormLayout(w)
         self.llm_provider = QComboBox()
-        self.llm_provider.addItems(["openai"])
-        self.llm_provider.setCurrentText(s.llm_provider)
+        for key, label in llm_config.PROVIDERS.items():
+            self.llm_provider.addItem(label, key)
+        self.llm_provider.setCurrentIndex(max(0, self.llm_provider.findData(s.llm_provider)))
+        self.llm_base_url = QLineEdit(s.llm_base_url)
+        self.llm_base_url.setPlaceholderText("ex.: http://localhost:11434/v1 (Ollama)")
+        self.llm_provider.currentIndexChanged.connect(self._update_provider_fields)
         self.llm_model = QLineEdit(s.llm_model)
         self.llm_temperature = QDoubleSpinBox(
             minimum=0.0, maximum=1.0, singleStep=0.1, value=s.llm_temperature
@@ -133,7 +137,20 @@ class SettingsDialog(QDialog):
         self.kb_dir = QLineEdit(s.knowledge_base_dir)
         self.embedding_model = QLineEdit(s.embedding_model)
         form.addRow("Provedor:", self.llm_provider)
-        form.addRow("Modelo:", self.llm_model)
+        form.addRow("Endereço do servidor:", self.llm_base_url)
+        self.base_url_hint = _hint("Ollama: http://localhost:11434/v1 · LM Studio: "
+                                   "http://localhost:1234/v1. A chave é opcional (use o .env se "
+                                   "o servidor pedir). Os dados não saem da sua rede.")
+        form.addRow(self.base_url_hint)
+        models_btn = QPushButton("Listar modelos…")
+        models_btn.setToolTip("Pergunta ao servidor quais modelos estão disponíveis")
+        models_btn.clicked.connect(self._pick_model)
+        model_row = QWidget()
+        model_layout = QHBoxLayout(model_row)
+        model_layout.setContentsMargins(0, 0, 0, 0)
+        model_layout.addWidget(self.llm_model, 1)
+        model_layout.addWidget(models_btn)
+        form.addRow("Modelo:", model_row)
         form.addRow("Temperatura:", self.llm_temperature)
         self.mask_personal_data = QCheckBox(
             "Mascarar dados pessoais enviados à IA (CPF, CNPJ, e-mail, telefone, cartão)",
@@ -147,8 +164,31 @@ class SettingsDialog(QDialog):
                           "aos locais (se o nome repetir, vale o local)."))
         form.addRow("Modelo de embeddings:", self.embedding_model)
         form.addRow(_hint("A chave da OpenAI (OPENAI_API_KEY) é lida do arquivo .env."))
-        form.addRow(self._check_row(diagnostics.check_openai, "Testar OpenAI"))
+        form.addRow(self._check_row(diagnostics.check_openai, "Testar IA"))
+        self._update_provider_fields()
         return w
+
+    def _update_provider_fields(self) -> None:
+        compatible = self.llm_provider.currentData() == "compativel"
+        self.llm_base_url.setEnabled(compatible)
+        self.base_url_hint.setVisible(compatible)
+
+    def _pick_model(self) -> None:
+        settings = self._form_settings()
+
+        def done(result) -> None:
+            ok, value = result if isinstance(result, tuple) else (False, str(result))
+            if not ok:
+                QMessageBox.warning(self, "Modelos disponíveis", value)
+                return
+            current = value.index(self.llm_model.text()) if self.llm_model.text() in value else 0
+            name, chosen = QInputDialog.getItem(self, "Modelos disponíveis",
+                                                "Escolha o modelo de conversa:", value, current,
+                                                False)
+            if chosen and name:
+                self.llm_model.setText(name)
+
+        run_in_background(lambda: diagnostics.list_models(settings), done, owner=self)
 
     def _db_tab(self) -> QWidget:
         s = self._settings
@@ -384,7 +424,8 @@ class SettingsDialog(QDialog):
             theme=self.theme_combo.currentData(),
             font_size=self.font_size.value(),
             chat_on_top=self._settings.chat_on_top,  # alterado pelo 📌 do chat, não aqui
-            llm_provider=self.llm_provider.currentText(),
+            llm_provider=self.llm_provider.currentData(),
+            llm_base_url=self.llm_base_url.text().strip(),
             llm_model=self.llm_model.text().strip() or AppSettings.llm_model,
             llm_temperature=self.llm_temperature.value(),
             mask_personal_data=self.mask_personal_data.isChecked(),

@@ -186,7 +186,7 @@ def test_diagnostics_offline(workdir, no_openai_key, monkeypatch):
     agent = agent_mod.build_agent(AppSettings(save_history=False, team_folder=str(workdir / "x")))
     text = agent.invoke("/diagnostico")
     assert "## Diagnóstico do SupAux" in text
-    assert "| ⚠ | OpenAI (IA) | sem chave" in text
+    assert "| ⚠ | IA (OpenAI) | sem chave OpenAI" in text
     assert "| ❌ | Banco (Padrão) | não foi possível conectar |" in text
     assert "| ⚠ | E-mail (SMTP) | não configurado" in text
     assert "| ✅ | Base de conhecimento |" in text
