@@ -155,6 +155,11 @@ class TrayApp(QObject):
             lambda: self.team_folder_action.setVisible(bool(self.settings.team_folder.strip())))
         self.team_folder_action.setVisible(bool(self.settings.team_folder.strip()))
 
+        self.privacy_action = QAction("Ocultar dados pessoais na tela", menu, checkable=True)
+        self.privacy_action.setToolTip("Para compartilhar a tela: CPF, e-mail e telefone mascarados")
+        self.privacy_action.toggled.connect(self.chat.set_privacy)
+        self.chat.privacy_changed.connect(self._sync_privacy_action)
+
         capture_action = QAction("Capturar área da tela…", menu)
         capture_action.triggered.connect(self.chat.capture_screen)
 
@@ -177,6 +182,7 @@ class TrayApp(QObject):
         menu.addAction(reindex_action)
         menu.addMenu(folders)
         menu.addMenu(self._build_dnd_menu(menu))
+        menu.addAction(self.privacy_action)
         menu.addSeparator()
         menu.addAction(settings_action)
         menu.addAction(api_key_action)
@@ -411,6 +417,13 @@ class TrayApp(QObject):
         if len(text) > MAX_CLIPBOARD_CHARS:
             text = text[:MAX_CLIPBOARD_CHARS] + "\n[…texto cortado…]"
         self.chat.ask_about(text)
+
+    @pyqtSlot(bool)
+    def _sync_privacy_action(self, on: bool) -> None:
+        if self.privacy_action.isChecked() != on:  # mudou pelo atalho no chat
+            self.privacy_action.blockSignals(True)
+            self.privacy_action.setChecked(on)
+            self.privacy_action.blockSignals(False)
 
     @pyqtSlot(str)
     def email_answer(self, text: str) -> None:

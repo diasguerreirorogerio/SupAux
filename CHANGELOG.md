@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.22.0
+- 🙈 Ocultar dados pessoais na tela (menu da bandeja ou Ctrl+Shift+O), para compartilhar a tela com o cliente.
+- Ações rápidas abaixo das respostas: 📄 Exportar e 💾 Salvar consulta depois de um resultado; ✉ Para o cliente depois de uma resposta.
+- O chat não pula mais para o fim enquanto você lê mensagens anteriores: aparece o botão "↓ Novas mensagens".
+
 ## 0.21.0
 - `/ajuda` organizada por temas: `/ajuda banco`, `/ajuda atendimento`, `/ajuda tudo`; F1 abre a ajuda.
 - Depois de atualizar, o chat mostra uma vez o que mudou; `/novidades` mostra de novo.

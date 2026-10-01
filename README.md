@@ -70,6 +70,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Clique direito numa resposta: Copiar código e Enviar por e-mail
 - [x] `/ajuda` por temas (`/ajuda banco`, `/ajuda tudo`) e F1
 - [x] Novidades da versão mostradas uma vez após atualizar (`/novidades`, `CHANGELOG.md`)
+- [x] 🙈 Ocultar dados pessoais na tela (compartilhamento de tela com o cliente)
+- [x] Ações rápidas abaixo das respostas e botão "↓ Novas mensagens"
 
 ## Online × offline
 
@@ -475,6 +477,15 @@ O CI (GitHub Actions) faz isso automaticamente.
 - **Arraste arquivos ou pastas** para a janela do chat: os formatos suportados são
   copiados para `data/knowledge_base/importados/` e a base é reindexada. Arquivos
   `.log` são **analisados** em vez de importados (veja "Analisar um arquivo de log").
+- **🙈 Ocultar dados pessoais na tela** (menu da bandeja ou **Ctrl+Shift+O**): para
+  compartilhar a tela com o cliente. CPF, CNPJ, e-mail, telefone e cartões aparecem
+  mascarados em todas as mensagens; *Copiar mensagem* continua copiando o texto
+  real. Vale até desligar ou fechar o SupAux.
+- **Ações rápidas** abaixo das respostas: depois de um resultado do banco,
+  *📄 Exportar* e (no `/sql`) *💾 Salvar consulta*; depois de uma resposta,
+  *✉ Para o cliente*.
+- **Rolagem:** enquanto você lê mensagens anteriores, o chat não pula para o fim;
+  aparece o botão *↓ Novas mensagens*.
 - **Ajuda:** `/ajuda` (ou **F1**) mostra os temas; `/ajuda banco`, `/ajuda atendimento`,
   `/ajuda email`, `/ajuda relatorios`, `/ajuda sistema` ou `/ajuda tudo` mostram os
   comandos com detalhes. Depois de atualizar o SupAux, o chat mostra uma vez o que
