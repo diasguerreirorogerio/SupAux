@@ -25,7 +25,8 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import aliases, conversation_export, db_compare, db_health, sql_explain, tickets
+from core import (aliases, conversation_export, db_compare, db_health, sql_explain, tickets,
+                  value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -404,6 +405,7 @@ class HybridAgent:
             "/explicar-sql": ("Analisando a consulta", self._explain_sql),
             "/comparar": (db_msg, self._compare_databases),
             "/saude-banco": ("Verificando o banco", self._db_health),
+            "/onde-esta": ("Procurando no banco", self._find_value),
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
@@ -526,6 +528,27 @@ class HybridAgent:
         except db.DatabaseUnavailable as exc:
             return f"🔴 Banco {label} indisponível: {exc}".replace("  ", " ")
         return db_health.report(db_health.evaluate(results), f"**{label}**" if label else "")
+
+    def _find_value(self, arg: str) -> str:
+        """/onde-esta <valor> [schema=nome]: tabelas e colunas em que o valor aparece."""
+        arg = arg.strip()
+        schema = ""
+        m = re.search(r"\s+schema=(\S+)$", arg)
+        if m:
+            schema, arg = m.group(1), arg[:m.start()].strip()
+        value = arg[1:-1] if len(arg) > 1 and arg[0] == arg[-1] and arg[0] in "\"'" else arg
+        if not value:
+            return ("Uso: `/onde-esta <valor> [schema=nome]` — ex.: `/onde-esta 123456` ou "
+                    "`/onde-esta \"maria@empresa.com\"`. Mostra em que tabelas e colunas o "
+                    "valor aparece (comparação exata, só leitura).")
+        try:
+            result = value_search.search(value, self.db_cfg, schema, progress=self._progress,
+                                         cancelled=self._cancel.is_set)
+        except db.DatabaseUnavailable as exc:
+            return f"⚠ Banco indisponível: {exc}"
+        except Exception as exc:  # noqa: BLE001 - ex.: sem permissão no catálogo
+            return f"⚠ Não foi possível listar as colunas do banco: {str(exc).strip()}"
+        return value_search.report(value, result)
 
     def _resolve_sql(self, arg: str) -> tuple[str, dict[str, str]] | str:
         """SQL digitado, `consulta_salva param=valor` ou (vazio) o último /sql."""
