@@ -59,7 +59,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import completion
+from core import completion, conversation_export
 from core.agent import SupportAgent
 from core.config import APP_DISPLAY_NAME
 from core.feedback import record_feedback
@@ -1026,16 +1026,25 @@ class ChatWindow(QWidget):
             parts.append(f"### {names.get(b.role, b.role)} — {b.created_at:%H:%M}\n\n{b.raw_text}\n")
         return "\n".join(parts)
 
+    def conversation_html(self) -> str:
+        names = {"user": "Usuário", "bot": "SupAux", "error": "Erro"}
+        entries = [(f"{b.created_at:%d/%m/%Y %H:%M:%S}", names.get(b.role, b.role), b.raw_text)
+                   for b in self._bubbles]
+        return conversation_export.to_html(entries, datetime.now())
+
     @pyqtSlot()
     def export_conversation(self) -> None:
-        default = f"conversa_supaux_{datetime.now():%Y%m%d_%H%M}.md"
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar conversa", default,
-                                              "Markdown (*.md);;Texto (*.txt)")
+        default = f"conversa_supaux_{datetime.now():%Y%m%d_%H%M}.html"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar conversa", default,
+            "Página HTML (*.html);;Markdown (*.md);;Texto (*.txt)")
         if not path:
             return
+        body = (self.conversation_html() if path.lower().endswith((".html", ".htm"))
+                else self.conversation_markdown())
         try:
             with open(path, "w", encoding="utf-8") as fh:
-                fh.write(self.conversation_markdown())
+                fh.write(body)
         except OSError as exc:
             QMessageBox.warning(self, "Exportar conversa", f"Não foi possível salvar: {exc}")
             return
