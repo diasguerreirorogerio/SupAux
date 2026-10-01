@@ -94,6 +94,56 @@ def structure(sql: str) -> list[str]:
     return lines
 
 
+# --------------------------- sugestão de índice ---------------------------- #
+_EQUALITY = (exp.EQ, exp.In, exp.Is)
+_RANGE = (exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between, exp.Like)
+MAX_INDEX_COLUMNS = 3
+
+
+def _comparison_of(node: exp.Expression) -> exp.Expression | None:
+    """Sobe por parênteses/casts até a comparação que usa a coluna (ou a função dela)."""
+    parent = node.parent
+    while isinstance(parent, (exp.Paren, exp.Cast)):
+        node, parent = parent, parent.parent
+    return parent if isinstance(parent, _EQUALITY + _RANGE) else None
+
+
+def index_suggestion(relation: str, filter_text: str) -> str:
+    """`CREATE INDEX` sugerido a partir do filtro de um Seq Scan ('' se não der para sugerir).
+
+    Só texto para o DBA avaliar: o SupAux nunca executa nada além de SELECT/EXPLAIN.
+    Colunas de igualdade vêm antes das de intervalo; LIKE começando com % fica de fora
+    (índice comum não ajuda nesse caso)."""
+    try:
+        tree = sqlglot.parse_one(filter_text, read="postgres")
+    except Exception:  # noqa: BLE001 - filtro em formato inesperado: sem sugestão
+        return ""
+    equality: list[str] = []
+    ranges: list[str] = []
+    for column in tree.find_all(exp.Column, bfs=False):  # na ordem do texto
+        target: exp.Expression = column
+        if isinstance(column.parent, exp.Func) and not isinstance(column.parent, exp.Cast):
+            target = column.parent  # ex.: lower(email) -> índice de expressão
+        comparison = _comparison_of(target)
+        if comparison is None:
+            continue
+        if isinstance(comparison, exp.Like):
+            pattern = comparison.expression
+            literal = pattern.this if isinstance(pattern, exp.Cast) else pattern
+            if isinstance(literal, exp.Literal) and str(literal.this).startswith("%"):
+                continue
+        text = column.name if target is column else f"({target.sql(dialect='postgres')})"
+        bucket = equality if isinstance(comparison, _EQUALITY) else ranges
+        if text not in equality + ranges:
+            bucket.append(text)
+    columns = (equality + ranges)[:MAX_INDEX_COLUMNS]
+    if not columns or not relation:
+        return ""
+    plain = [re.sub(r"\W+", "_", c).strip("_") for c in columns]
+    name = f"idx_{relation}_{'_'.join(plain)}".lower()[:63]
+    return f"CREATE INDEX CONCURRENTLY {name} ON {relation} ({', '.join(columns)});"
+
+
 # --------------------------------- plano ---------------------------------- #
 def _describe_node(node: dict) -> str:
     kind = node.get("Node Type", "?")
@@ -129,6 +179,10 @@ def plan_alerts(plan: dict) -> list[str]:
         if kind == "Seq Scan" and rows >= BIG_TABLE_ROWS:
             hint = (f" Um índice nas colunas de `{node['Filter']}` pode ajudar."
                     if node.get("Filter") else " Sem filtro, a tabela inteira é lida.")
+            suggestion = index_suggestion(relation, node.get("Filter", ""))
+            if suggestion:
+                hint += (f" Sugestão para o DBA avaliar (o SupAux não executa): "
+                         f"`{suggestion}`")
             alerts.append(f"⚠ Leitura completa da tabela `{relation}` (~{int(rows):,} linhas)."
                           .replace(",", ".") + hint)
         elif kind == "Sort" and rows >= HEAVY_ROWS:
