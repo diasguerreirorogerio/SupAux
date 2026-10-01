@@ -25,7 +25,7 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import aliases, tickets
+from core import aliases, conversation_export, tickets
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -33,7 +33,8 @@ from core.feedback import feedback_report
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
 from core import templates
-from core.summary import SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm
+from core.summary import (SUMMARY_PROMPT, offline_summary, relevant_entries, transcript_for_llm,
+                          with_duration)
 from core.usage import UsageTracker
 from rag import glossary, web_import
 from rag.ingestion import describe_error, resolve_source
@@ -404,6 +405,7 @@ class HybridAgent:
             "/lembrar": (None, lambda arg: reminders.create(self.reminders, arg)),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
             "/continuar": (None, self._continue),
+            "/salvar-conversa": (None, self._save_conversation),
             "/historico": (None, lambda arg: history_report(HISTORY_DIR, arg,
                                                             current=self._history_file)),
             # e-mail
@@ -545,7 +547,7 @@ class HybridAgent:
                     HumanMessage(self._for_llm(transcript_for_llm(entries))),
                 ])
                 self.usage.record([message])
-                return _message_text(message)
+                return with_duration(_message_text(message), entries)
             except Exception as exc:  # noqa: BLE001 - sem IA, o resumo local assume
                 reason = describe_error(exc)
                 self._llm_problem = reason
@@ -780,6 +782,20 @@ class HybridAgent:
         return (f"📄 {len(result.rows)} linha(s) de **{label}** exportada(s){note}: "
                 f"[{path.name}]({path.resolve().as_uri()})")
 
+    def _save_conversation(self, arg: str) -> str:
+        entries = conversation_export.relevant(self.transcript)
+        if not any(who == "Usuário" for _, who, _ in entries):
+            return "Ainda não há conversa para salvar."
+        try:
+            path = conversation_export.save(entries, arg)
+        except ValueError as exc:
+            return f"⚠ {exc}"
+        except OSError as exc:
+            return f"⚠ Não foi possível salvar a conversa: {exc}"
+        return (f"💾 Conversa salva ({len(entries)} mensagem(ns)): "
+                f"[{path.name}]({path.resolve().as_uri()}). "
+                "Pode anexar ao chamado ou ao e-mail; o arquivo tem o texto completo.")
+
     def _switch_database(self, name: str) -> str:
         """/banco lista os perfis; /banco <nome> troca o banco ativo (e grava a escolha)."""
         profiles = load_profiles(self.settings)
@@ -856,6 +872,8 @@ class HybridAgent:
                 "/nota": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
+                "/salvar-conversa": [("html", "página para abrir no navegador"),
+                                     ("md", "texto Markdown")],
             })
 
     def _search_everything(self, term: str) -> str:

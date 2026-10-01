@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.29.0
+- `/salvar-conversa`: salva a conversa em `data/exportacoes/` como página HTML (abre no navegador, com tabelas e código formatados) ou `/salvar-conversa md`, para anexar ao chamado ou e-mail.
+- Ctrl+S (⤓) também exporta em HTML, além de Markdown.
+- `/resumo` (e o chamado e o e-mail de resumo) mostra a duração do atendimento: "25 min (10:02 → 10:27)".
+
 ## 0.28.0
 - Tema "Automático (segue o Windows)": troca entre claro e escuro junto com o sistema, inclusive com o SupAux aberto.
 - ↑/↓ no campo lembra as mensagens anteriores mesmo depois de fechar o SupAux (se o histórico estiver ligado).

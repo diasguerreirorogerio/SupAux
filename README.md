@@ -80,6 +80,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Exemplos de chamado (Jira, integradores), `TICKET_AUTH` e a IA abrindo chamado a pedido
 - [x] `/para-cliente` em inglês ou espanhol
 - [x] Tema automático (segue o Windows), ↑/↓ lembrado entre execuções e "Copiar tabela" para o Excel
+- [x] `/salvar-conversa`: conversa em HTML ou Markdown para anexar ao chamado (Ctrl+S); duração no `/resumo`
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -119,7 +120,8 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/email <dest> \| <assunto> \| <texto>` | Envia e-mail (com confirmação) |
 | `/enviar-log <dest>` | Envia o histórico do atendimento como anexo |
 | `/reindexar` | Reprocessa a base (também no menu da bandeja) |
-| `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos) e envia por e-mail |
+| `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos, duração) e envia por e-mail |
+| `/salvar-conversa [html\|md]` | Salva esta conversa em `data/exportacoes/` (HTML para o navegador ou Markdown) para anexar ao chamado |
 | `/fontes` | Lista os documentos da base, com links para abrir |
 | `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente |
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
@@ -566,7 +568,7 @@ O CI (GitHub Actions) faz isso automaticamente.
   fecha a lista.
 - **Ctrl+F** localiza um texto na conversa (sem diferenciar acentos): Enter vai
   para a próxima ocorrência, Shift+Enter para a anterior, Esc fecha.
-- **⤓ / Ctrl+S** exporta a conversa atual em Markdown.
+- **⤓ / Ctrl+S** exporta a conversa atual em HTML (abre no navegador) ou Markdown.
 
 - **👍/👎** abaixo de cada resposta registra a avaliação em `data/feedback.jsonl`.
   O `/feedback` lista as perguntas mal respondidas, que são candidatas a ganhar um
@@ -618,6 +620,7 @@ core/llm_config.py      OpenAI ou servidor compatível (Ollama, LM Studio, Azure
 core/problem_report.py  Relato de problema do SupAux (.zip sem dados sensíveis)
 core/aliases.py         Atalhos de comando personalizados (/atalho, /atalhos)
 core/tickets.py         Abertura de chamado por webhook (/chamado)
+core/conversation_export.py  Conversa salva em HTML/Markdown (/salvar-conversa)
 data/roteiros/          Roteiros de diagnóstico (/roteiros, /roteiro)
 gui/tray_app.py         QSystemTrayIcon, menu de contexto, atalho, notificações
 gui/chat_window.py      Janela de chat; o agente roda numa QThread

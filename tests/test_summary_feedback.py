@@ -53,7 +53,7 @@ def test_summary_with_llm_masks_personal_data_and_counts_tokens(workdir, monkeyp
     monkeypatch.setattr(langchain_openai, "ChatOpenAI", lambda **kw: model)
     agent = agent_mod.build_agent(AppSettings(save_history=False))
     agent.invoke("cliente CPF 529.982.247-25 não consegue emitir nota")
-    assert agent.invoke("/resumo") == "## Problema relatado\nX"
+    assert agent.invoke("/resumo").startswith("## Problema relatado\nX\n\n*Duração do atendimento:")
     sent = model.seen[-1][-1].content
     assert "[CPF]" in sent and "529.982.247-25" not in sent  # LGPD também no resumo
     assert agent.usage.session.requests == 2

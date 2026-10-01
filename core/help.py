@@ -44,6 +44,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
         ("/continuar [nº]", "Retoma uma conversa anterior (o mesmo chamado em outro dia)"),
         ("/historico [termo]", "Lista (ou busca) as conversas anteriores, com link para abrir"),
+        ("/salvar-conversa [html|md]", "Salva esta conversa num arquivo para anexar ao chamado ou e-mail"),
     ]),
     ("email", "✉ E-mail e chamados", [
         ("/email <dest> | <assunto> | <texto>", "Envia um e-mail (com confirmação)"),

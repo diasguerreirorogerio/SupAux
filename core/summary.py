@@ -6,6 +6,8 @@ as seções a completar pelo analista, então o recurso funciona sempre.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 SUMMARY_PROMPT = """\
 Resuma o atendimento de suporte técnico abaixo em português do Brasil, em
 Markdown, EXATAMENTE com estas seções (use "Não identificado" se faltar dado):
@@ -39,6 +41,36 @@ def relevant_entries(transcript: list[Entry]) -> list[Entry]:
     return out
 
 
+def _parse(stamp: str) -> datetime | None:
+    try:
+        return datetime.strptime(stamp, "%d/%m/%Y %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def duration_text(entries: list[Entry]) -> str:
+    """'25 min (10:02 → 10:27)' a partir da 1ª e da última mensagem; '' sem horários."""
+    times = [t for t in (_parse(stamp) for stamp, _, _ in entries) if t is not None]
+    if not times:
+        return ""
+    start, end = min(times), max(times)
+    minutes = round((end - start).total_seconds() / 60)
+    if minutes < 1:
+        amount = "menos de 1 min"
+    elif minutes < 60:
+        amount = f"{minutes} min"
+    else:
+        amount = f"{minutes // 60}h{minutes % 60:02d}"
+    fmt = "%H:%M" if start.date() == end.date() else "%d/%m %H:%M"
+    return f"{amount} ({start:{fmt}} → {end:{fmt}})"
+
+
+def with_duration(summary: str, entries: list[Entry]) -> str:
+    """Acrescenta a duração ao resumo da IA (o modelo não sabe os horários com precisão)."""
+    duration = duration_text(entries)
+    return f"{summary.rstrip()}\n\n*Duração do atendimento: {duration}.*" if duration else summary
+
+
 def transcript_for_llm(entries: list[Entry]) -> str:
     text = "\n\n".join(f"[{t}] {who}: {msg}" for t, who, msg in entries)
     if len(text) > MAX_TRANSCRIPT_CHARS:  # mantém o começo (problema) e o fim (solução)
@@ -51,14 +83,14 @@ def offline_summary(entries: list[Entry]) -> str:
     questions = [msg for _, who, msg in entries if who == "Usuário" and not msg.startswith("/")]
     commands = [msg for _, who, msg in entries if who == "Usuário" and msg.startswith("/")]
     answers = [msg for _, who, msg in entries if who != "Usuário"]
-    start = entries[0][0] if entries else "—"
-    end = entries[-1][0] if entries else "—"
+    duration = duration_text(entries)
 
     def bullets(items: list[str], limit: int = 200) -> str:
         return "\n".join(f"- {_one_line(i, limit)}" for i in items) or "- Nenhum"
 
     return "\n".join([
-        f"*Resumo gerado sem IA. Complete as seções marcadas com ✍.* ({start} → {end})",
+        "*Resumo gerado sem IA. Complete as seções marcadas com ✍.*"
+        + (f" Duração: {duration}." if duration else ""),
         "", "## Problema relatado", bullets(questions[:5]),
         "", "## Diagnóstico", "- ✍ ",
         "", "## Solução / ações realizadas",
