@@ -25,7 +25,7 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import aliases, conversation_export, sql_explain, tickets
+from core import aliases, conversation_export, db_compare, sql_explain, tickets
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -400,6 +400,7 @@ class HybridAgent:
             "/consultas": (None, lambda arg: saved.format_catalog(self._queries())),
             "/rodar": (db_msg, self._cmd_run),
             "/explicar-sql": ("Analisando a consulta", self._explain_sql),
+            "/comparar": (db_msg, self._compare_databases),
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
@@ -496,16 +497,10 @@ class HybridAgent:
 
     def _explain_sql(self, arg: str) -> str:
         """/explicar-sql [SELECT … | consulta_salva param=valor]; sem nada: o último /sql."""
-        arg = arg.strip()
-        values: dict[str, str] = {}
-        sql = arg or self._last_sql
-        first = arg.split(maxsplit=1)[0] if arg else ""
-        if first and first in (queries := self._queries()):
-            try:
-                _, values = saved.parse_run_args(arg)
-            except db.QueryRejected as exc:
-                return f"⚠ {exc}"
-            sql = queries[first].sql
+        resolved = self._resolve_sql(arg)
+        if isinstance(resolved, str):
+            return resolved
+        sql, values = resolved
         if not sql:
             return ("Uso: `/explicar-sql SELECT …`, `/explicar-sql <consulta salva> [param=valor]` "
                     "ou só `/explicar-sql` depois de um `/sql`.")
@@ -516,6 +511,59 @@ class HybridAgent:
         if simple:
             parts[2:2] = [f"**Em palavras simples:** {simple}", ""]
         return "\n".join(parts).rstrip()
+
+    def _resolve_sql(self, arg: str) -> tuple[str, dict[str, str]] | str:
+        """SQL digitado, `consulta_salva param=valor` ou (vazio) o último /sql."""
+        arg = arg.strip()
+        first = arg.split(maxsplit=1)[0] if arg else ""
+        if first and first in (queries := self._queries()):
+            try:
+                _, values = saved.parse_run_args(arg)
+            except db.QueryRejected as exc:
+                return f"⚠ {exc}"
+            return queries[first].sql, values
+        return arg or self._last_sql, {}
+
+    def _compare_databases(self, arg: str) -> str:
+        """/comparar <perfil A> [perfil B] <SELECT… | consulta param=valor>."""
+        profiles = load_profiles(self.settings)
+        names, rest = db_compare.split_profiles(
+            arg, lambda n: find_profile(profiles, n) is not None)
+        usage = ("Uso: `/comparar Produção Homologação SELECT …` ou "
+                 "`/comparar Produção Homologação <consulta salva> [param=valor]` "
+                 "(com um perfil só, compara o banco ativo com ele). Perfis: "
+                 + ", ".join(f"`{p.name}`" for p in profiles) + ".")
+        if not names:
+            return usage
+        if len(names) == 1:
+            names.insert(0, self.db_cfg.profile or self.settings.active_db_profile or "")
+        resolved = self._resolve_sql(rest)
+        if isinstance(resolved, str):
+            return resolved
+        sql, values = resolved
+        if not sql:
+            return usage
+        targets = []
+        for name in names:
+            cfg = self._db_cfg_for(name)
+            if isinstance(cfg, str):
+                return f"⚠ {cfg}"
+            targets.append((cfg.profile or name or "banco ativo", cfg))
+        if targets[0][0] == targets[1][0]:
+            return f"Os dois perfis são o mesmo banco (**{targets[0][0]}**). {usage}"
+        results = []
+        for label, cfg in targets:
+            self._progress(f"Consultando {label}")
+            try:
+                results.append((label, db.run_readonly_query(sql, cfg, values or None)))
+            except db.QueryRejected as exc:
+                return f"⛔ Consulta bloqueada: {exc}"
+            except db.DatabaseUnavailable as exc:
+                return f"⚠ {label} indisponível: {exc}"
+            except Exception as exc:  # noqa: BLE001 - erro SQL num dos lados
+                return f"⚠ Erro ao consultar {label}: {str(exc).strip()}"
+        (name_a, a), (name_b, b) = results
+        return db_compare.compare(a, b, name_a, name_b)
 
     @staticmethod
     def _sql_analysis(sql: str, values: dict, cfg) -> list[str] | str:
@@ -945,6 +993,7 @@ class HybridAgent:
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
                 "/explicar-sql": queries,
+                "/comparar": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
                 "/salvar-conversa": [("html", "página para abrir no navegador"),
                                      ("md", "texto Markdown")],
             })
