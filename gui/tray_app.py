@@ -33,6 +33,7 @@ ONBOARDING_KEY = "onboarding/api_key_offered"
 KB_POLL_INTERVAL_MS = 15_000
 REMINDER_POLL_INTERVAL_MS = 20_000
 MONITOR_POLL_INTERVAL_MS = 60_000
+INPUT_HISTORY_FILE = Path("data/historico_campo.json")
 MAX_CLIPBOARD_CHARS = 4000
 
 
@@ -77,6 +78,7 @@ class TrayApp(QObject):
         self.chat.response_ready_hidden.connect(self._on_response_while_hidden)
         self.chat.zoom_requested.connect(self.zoom)
         self.chat.save_solution_requested.connect(self.save_solution)
+        self._apply_input_history()
         self.chat.email_answer_requested.connect(self.email_answer)
         self.chat.set_on_top(self.settings.chat_on_top)
         self.chat.on_top_changed.connect(self._save_on_top)
@@ -103,6 +105,9 @@ class TrayApp(QObject):
         self._monitor_timer = QTimer(self, interval=MONITOR_POLL_INTERVAL_MS)
         self._monitor_timer.timeout.connect(self.chat.check_monitors)
         self._monitor_timer.start()
+
+        # Tema automático: acompanha a troca de claro/escuro no Windows com o app aberto
+        app.styleHints().colorSchemeChanged.connect(self._on_color_scheme_changed)
 
         self.tray = QSystemTrayIcon(theme.create_app_icon(), self)
         self.tray.activated.connect(self._on_activated)
@@ -329,6 +334,18 @@ class TrayApp(QObject):
         box.exec()
 
     @pyqtSlot(int)
+    def _apply_input_history(self) -> None:
+        """↑/↓ lembra as mensagens entre execuções só se o histórico estiver ligado."""
+        if self.settings.save_history:
+            self.chat.input.set_history_file(INPUT_HISTORY_FILE)
+        else:
+            self.chat.input.set_history_file(None)
+            INPUT_HISTORY_FILE.unlink(missing_ok=True)
+
+    def _on_color_scheme_changed(self, *_args) -> None:
+        if self.settings.theme == theme.AUTO:
+            theme.apply_theme(self.app, theme.AUTO, self.settings.font_size)
+
     def zoom(self, delta: int) -> None:
         """Ctrl+/Ctrl- no chat (delta 0 = tamanho padrão). Persiste a preferência."""
         size = theme.DEFAULT_FONT_PT if delta == 0 else self.settings.font_size + delta
@@ -370,6 +387,8 @@ class TrayApp(QObject):
                 old, self.settings = self.settings, self._settings_dialog.result_settings()
                 self.settings.save()
                 self._apply_hotkey()
+                if old.save_history != self.settings.save_history:
+                    self._apply_input_history()
                 if (old.theme, old.font_size) != (self.settings.theme, self.settings.font_size):
                     theme.apply_theme(self.app, self.settings.theme, self.settings.font_size)
                 wanted =self._settings_dialog.autostart.isChecked()

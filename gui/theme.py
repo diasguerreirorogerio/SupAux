@@ -29,6 +29,19 @@ LIGHT = {
     "ERROR_BG": "#fdecec", "ERROR_BORDER": "#f5c2c0", "LINK": "#1a56db", "LINK_VISITED": "#6d3fc4",
 }
 THEMES = {"escuro": DARK, "claro": LIGHT}
+AUTO = "automatico"  # segue o claro/escuro do sistema operacional
+
+
+def resolve_theme(name: str) -> str:
+    """'automatico' vira 'escuro' ou 'claro' conforme o Windows (escuro se desconhecido)."""
+    if name != AUTO:
+        return name if name in THEMES else "escuro"
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QGuiApplication
+
+    app = QGuiApplication.instance()
+    scheme = app.styleHints().colorScheme() if app is not None else Qt.ColorScheme.Unknown
+    return "claro" if scheme == Qt.ColorScheme.Light else "escuro"
 DEFAULT_FONT_PT = 10
 MIN_FONT_PT, MAX_FONT_PT = 8, 18
 
@@ -271,7 +284,7 @@ def apply_theme(app, name: str = "escuro", font_pt: float = DEFAULT_FONT_PT) -> 
 
     Pode ser chamada de novo a qualquer momento (troca de tema ou zoom).
     """
-    p = THEMES.get(name, DARK)
+    p = THEMES[resolve_theme(name)]
     font_pt = max(MIN_FONT_PT, min(MAX_FONT_PT, font_pt))
     app.setStyleSheet(build_stylesheet(p, font_pt))
     palette = app.palette()
