@@ -77,6 +77,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Cliente com notas citado na pergunta vira atalho "📝 Notas" na resposta
 - [x] Atalhos de comando personalizados (`/atalho`, `/atalhos`) e "Você quis dizer…?"
 - [x] `/chamado`: abre chamado no sistema da empresa (webhook) com confirmação, ou gera o texto
+- [x] Exemplos de chamado (Jira, integradores), `TICKET_AUTH` e a IA abrindo chamado a pedido
+- [x] `/para-cliente` em inglês ou espanhol
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -329,6 +331,13 @@ conversa cita um cliente que tem notas) e descrição (o resumo do atendimento).
   `{"fields": {"summary": "{titulo}", "description": "{descricao}"}}`. Funciona com
   qualquer ferramenta que receba webhooks (GLPI, Jira, Zendesk, Power Automate,
   n8n). O número do chamado devolvido pelo sistema aparece no chat.
+- **Exemplos prontos** em `data/exemplos_chamado/` (Jira e integradores), com um
+  LEIA-ME de configuração. Para o Jira Cloud, a autenticação é Basic:
+  `TICKET_AUTH=Basic <base64 de e-mail:token>` no `.env` (`TICKET_AUTH` envia o
+  cabeçalho como está; `TICKET_TOKEN` envia `Bearer <token>`). O GLPI fica mais
+  simples via integrador (n8n/Power Automate).
+- **Pela IA:** com a IA online, basta pedir "abre um chamado disso"; a mesma
+  janela de confirmação aparece antes do envio.
 
 ## Atalhos de comando
 
@@ -357,7 +366,7 @@ receberam 👎. São as melhores candidatas a virar documento ou solução na ba
 ## Reescrever para o cliente
 
 Clique com o botão direito numa resposta → **Reescrever para o cliente** (ou use
-`/para-cliente <texto>`): a IA transforma o texto técnico numa mensagem cordial,
+`/para-cliente <texto>`; `/para-cliente en <texto>` ou `es` para inglês ou espanhol): a IA transforma o texto técnico numa mensagem cordial,
 sem jargão, SQL ou detalhes internos, com passos numerados quando houver. Os
 dados pessoais continuam mascarados antes de ir para a IA; se algum marcador
 como `[CPF]` aparecer, troque pelo dado real antes de enviar. Sem IA, use os

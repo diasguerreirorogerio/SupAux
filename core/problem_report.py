@@ -25,7 +25,7 @@ from core.privacy import mask_sensitive
 
 LOG_NAMES = ("supaux.log", "supaux.log.1", "supaux.log.2")
 MAX_LOG_BYTES = 2 * 1024 * 1024
-_SECRET_VARS = re.compile(r"(KEY|PASSWORD|SECRET|TOKEN|DSN)", re.IGNORECASE)
+_SECRET_VARS = re.compile(r"(KEY|PASSWORD|SECRET|TOKEN|DSN|AUTH)", re.IGNORECASE)
 
 
 def _secrets() -> list[str]:

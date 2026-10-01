@@ -74,6 +74,8 @@ Ferramentas:
   ao cliente em 30 minutos).
 - Resultados do banco podem ser salvos em planilha com o comando `/exportar`;
   sugira-o quando o usuário quiser a lista completa ou enviar a alguém.
+- abrir_chamado: só quando o usuário pedir explicitamente para abrir/registrar um
+  chamado; ele confirma numa janela antes do envio.
 - enviar_email: só quando o usuário pedir explicitamente. O usuário sempre
   confirma o envio numa janela antes de o e-mail sair.
 
@@ -95,6 +97,10 @@ Você reescreve textos técnicos de suporte para enviar ao CLIENTE final.
   [TELEFONE] devem ser mantidos exatamente como estão.
 - Responda só com o texto pronto para enviar, sem comentários.
 """
+
+CLIENT_LANGUAGES = {"en": "inglês", "ingles": "inglês", "inglês": "inglês", "english": "inglês",
+                    "es": "espanhol", "espanhol": "espanhol", "spanish": "espanhol",
+                    "pt": "português do Brasil"}
 
 LOG_PROMPT = """\
 Analise o resumo deste arquivo de log de um sistema do cliente. Diga:
@@ -654,6 +660,10 @@ class HybridAgent:
         return text + "\n\n*Nada sobre esses erros na base de conhecimento.*"
 
     def _rewrite_for_client(self, text: str) -> str:
+        language = ""
+        first, _, rest = text.partition(" ")
+        if first.lower() in CLIENT_LANGUAGES and rest.strip():
+            language, text = CLIENT_LANGUAGES[first.lower()], rest.strip()
         if not text:
             return ("Uso: `/para-cliente <texto técnico>` — ou clique com o botão direito numa "
                     "resposta → *Reescrever para o cliente*.")
@@ -665,7 +675,9 @@ class HybridAgent:
         try:
             from langchain_core.messages import HumanMessage, SystemMessage
 
-            message = self._llm.invoke([SystemMessage(CLIENT_REWRITE_PROMPT), HumanMessage(masked)])
+            prompt = CLIENT_REWRITE_PROMPT + (
+                f"- IMPORTANTE: escreva a mensagem final em {language}.\n" if language else "")
+            message = self._llm.invoke([SystemMessage(prompt), HumanMessage(masked)])
             self.usage.record([message])
         except Exception as exc:  # noqa: BLE001 - sem crédito/rede: explica e segue offline
             reason = describe_error(exc)
@@ -1114,6 +1126,13 @@ class HybridAgent:
             return agent._for_llm(text) if text else f"Sem notas registradas para '{nome}'."
 
         @tool
+        def abrir_chamado(titulo: str = "") -> str:
+            """Abre um chamado no sistema da empresa com o resumo deste atendimento. Use SÓ
+            quando o usuário pedir explicitamente para abrir/registrar um chamado. O usuário
+            confirma numa janela antes do envio; sem sistema configurado, devolve o texto."""
+            return agent._cmd_ticket(titulo)
+
+        @tool
         def criar_lembrete(quando: str, texto: str) -> str:
             """Cria um lembrete para o analista (aviso na bandeja no horário). Use quando ele
             pedir "me lembre de...". `quando`: prazo como '30m', '2h', '1h30' ou horário '14:30'."""
@@ -1133,7 +1152,8 @@ class HybridAgent:
 
         return [buscar_base_conhecimento, listar_consultas_salvas, executar_consulta_salva,
                 listar_modelos_resposta, usar_modelo_resposta, listar_bancos, listar_tabelas,
-                descrever_tabela, consultar_banco, listar_roteiros, usar_roteiro, consultar_cliente, criar_lembrete, enviar_email]
+                descrever_tabela, consultar_banco, abrir_chamado, listar_roteiros, usar_roteiro,
+                consultar_cliente, criar_lembrete, enviar_email]
 
 
 # --------------------------------------------------------------------------- #

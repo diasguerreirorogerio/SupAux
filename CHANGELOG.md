@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.27.0
+- Exemplos prontos de chamado em `data/exemplos_chamado/` (Jira e integradores como Power Automate/n8n), com instruções.
+- Autenticação do sistema de chamados por cabeçalho completo (`TICKET_AUTH`, ex.: Basic do Jira), além do `TICKET_TOKEN`.
+- A IA abre chamado quando você pedir ("abre um chamado disso"), sempre com a janela de confirmação.
+- `/para-cliente en …` / `es …`: reescreve para o cliente em inglês ou espanhol.
+
 ## 0.26.0
 - `/chamado [título]`: monta o chamado com o resumo do atendimento e o cliente reconhecido; envia ao sistema de chamados (GLPI, Jira, Zendesk, Power Automate, n8n…) depois da sua confirmação, ou entrega o texto pronto para copiar.
 - Configurações → E-mail / Chamados: endereço do sistema de chamados (token opcional no `.env`).

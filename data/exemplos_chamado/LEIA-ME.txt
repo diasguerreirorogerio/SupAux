@@ -1,0 +1,25 @@
+Modelos de chamado para o /chamado do SupAux
+============================================
+
+Copie o modelo desejado para data/chamado_modelo.json e ajuste.
+
+jira.json
+  Endereço (Configurações -> E-mail / Chamados):
+    https://SUAEMPRESA.atlassian.net/rest/api/2/issue
+  Troque "SUP" pela chave do seu projeto e "Task" pelo tipo de item.
+  No .env, a autenticação do Jira Cloud é Basic com e-mail:token de API em base64:
+    TICKET_AUTH=Basic <base64 de voce@empresa.com:SEU_TOKEN_DE_API>
+  (no PowerShell: [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("voce@empresa.com:TOKEN")))
+
+integrador.json
+  Para Power Automate ("Quando uma solicitação HTTP é recebida"), n8n, Zapier ou
+  Make: use o endereço do gatilho HTTP e monte lá o chamado no seu sistema
+  (GLPI, Zendesk, Movidesk, ServiceNow...). Se o gatilho pedir token, use
+  TICKET_TOKEN (Bearer) ou TICKET_AUTH (cabeçalho completo) no .env.
+
+GLPI
+  A API nativa do GLPI exige abrir sessão antes (initSession), então o caminho
+  mais simples é um integrador (n8n/Power Automate) recebendo o integrador.json
+  e criando o ticket no GLPI.
+
+Marcadores disponíveis: {titulo} {descricao} {cliente} {analista}

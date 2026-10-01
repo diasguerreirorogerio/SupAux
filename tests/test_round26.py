@@ -1,13 +1,12 @@
 """Abrir chamado a partir do atendimento (/chamado) com webhook opcional."""
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 import core.agent as agent_mod
 from core import notes, tickets
 from core.config import AppSettings
+from tests.conftest import TicketServer
 
 
 @pytest.fixture
@@ -17,34 +16,6 @@ def app():
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
     return app
-
-
-class TicketServer(BaseHTTPRequestHandler):
-    received: list = []
-    status = 201
-    reply = b'{"id": 4821, "status": "novo"}'
-
-    def log_message(self, *args):
-        pass
-
-    def do_POST(self):  # noqa: N802
-        body = self.rfile.read(int(self.headers["Content-Length"]))
-        TicketServer.received.append((self.path, json.loads(body), dict(self.headers)))
-        self.send_response(TicketServer.status)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(TicketServer.reply)
-
-
-@pytest.fixture
-def ticket_server():
-    TicketServer.received, TicketServer.status = [], 201
-    TicketServer.reply = b'{"id": 4821, "status": "novo"}'
-    server = ThreadingHTTPServer(("127.0.0.1", 0), TicketServer)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/api/chamados"
-    server.shutdown()
-    server.server_close()
 
 
 def draft(url="http://x"):
