@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.32.0
+- `/comparar Produção Homologação SELECT …` roda a mesma consulta nos dois bancos e mostra só as diferenças: linhas que existem de um lado só e, linha a linha, as colunas que mudaram ("`valor`: 30 → 60"). Bom para o caso "em homologação funciona e em produção não".
+- Também funciona com consulta salva (`/comparar Produção Homologação parametros nome=timeout`) e, com um perfil só, compara o banco ativo com ele.
+
 ## 0.31.0
 - `/explicar-sql` sugere o índice quando uma tabela grande é lida inteira, por exemplo `CREATE INDEX CONCURRENTLY idx_pedidos_status ON pedidos (status);`, pronto para enviar ao DBA. O SupAux só sugere; nunca cria nada no banco.
 - Pergunte à IA "por que essa consulta está lenta?" ou "o que esse SQL faz?": ela analisa o plano sozinha, sem executar a consulta (também em outro ambiente, como Homologação).
