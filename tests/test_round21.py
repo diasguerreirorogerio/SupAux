@@ -141,7 +141,8 @@ def test_novidades_command_and_startup_notice(workdir, no_openai_key):
 
     (workdir / "data" / "versao_vista.txt").write_text("0.19.0", encoding="utf-8")
     notice = agent.warmup()
-    assert f"atualizado para a versão {APP_VERSION}" in notice and "**Versão 0.20.0**" in notice
+    assert f"atualizado para a versão {APP_VERSION}" in notice
+    assert f"**Versão {APP_VERSION}**" in notice and "**Versão 0.19.0**" not in notice
     assert "atualizado" not in (agent.warmup() or "")
 
 
