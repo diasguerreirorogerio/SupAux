@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.25.0
+- Atalhos de comando: `/atalho sl = /rodar sessoes_lentas minutos=5` e depois é só digitar `/sl` (também da pasta da equipe, em `atalhos.txt`).
+- Comando digitado errado sugere o certo: "Você quis dizer `/rodar`?".
+- Organização interna dos comandos (mais fácil de manter e de testar).
+
 ## 0.24.0
 - "Relatar problema do SupAux…" no menu da bandeja: gera um .zip com log, testes do ambiente e configurações para enviar ao responsável (sem senhas, conversas ou dados pessoais).
 - Cliente com notas citado na pergunta: a resposta ganha o botão "📝 Notas: <cliente>".
