@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, llm_config
+from core import autostart, llm_config, manual
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
@@ -177,6 +177,9 @@ class TrayApp(QObject):
         report_action = QAction("Relatar problema do SupAux…", menu)
         report_action.triggered.connect(self.report_problem)
 
+        manual_action = QAction("Manual do usuário", menu)
+        manual_action.triggered.connect(self.open_manual)
+
         about_action = QAction("Sobre o SupAux", menu)
         about_action.triggered.connect(self.show_about)
 
@@ -196,6 +199,7 @@ class TrayApp(QObject):
         menu.addAction(api_key_action)
         menu.addAction(backup_action)
         menu.addAction(report_action)
+        menu.addAction(manual_action)
         menu.addAction(about_action)
         menu.addSeparator()
         menu.addAction(quit_action)
@@ -323,6 +327,15 @@ class TrayApp(QObject):
                 f"<b>Logs:</b> {log_dir()}<br><br>"
                 "Em caso de problema, envie o arquivo <code>supaux.log</code> da pasta de logs "
                 "(menu Abrir pasta → Logs).")
+
+    @pyqtSlot()
+    def open_manual(self) -> None:
+        path = manual.manual_path()
+        if path is None:
+            self.chat.show_and_raise()
+            self.chat.add_message(manual.command(), "bot")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     @pyqtSlot()
     def show_about(self) -> None:

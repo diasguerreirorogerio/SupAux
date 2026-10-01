@@ -64,6 +64,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
     ]),
     ("sistema", "⚙ Sistema", [
+        ("/manual", "Abre o manual do usuário, com as telas e o passo a passo"),
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/online", "Tenta reconectar à OpenAI agora"),

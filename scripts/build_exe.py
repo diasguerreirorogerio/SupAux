@@ -70,6 +70,7 @@ def main() -> None:
                     dirs_exist_ok=True)
     for folder in ("consultas", "modelos", "roteiros", "exemplos_chamado"):
         shutil.copytree(ROOT / "data" / folder, DIST / "data" / folder, dirs_exist_ok=True)
+    shutil.copytree(ROOT / "docs" / "manual", DIST / "docs" / "manual", dirs_exist_ok=True)
     print(f"\nPronto: {DIST}")
 
 

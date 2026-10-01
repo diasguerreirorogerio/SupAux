@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual do SupAux</title>
+<style>
+  :root {
+    --bg: #ffffff; --text: #1f2328; --muted: #57606a; --line: #d8dee4;
+    --accent: #2f6fdb; --accent-soft: #eaf2ff; --tip: #e9f7ef; --tip-line: #2e9e5b;
+    --warn: #fff6e5; --warn-line: #d98a00; --code: #f1f3f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.capa { background: linear-gradient(135deg, #2f6fdb, #6a4fd8); color: #fff;
+                padding: 48px 20px; text-align: center; }
+  header.capa h1 { margin: 0 0 8px; font-size: 2.4em; }
+  header.capa p { margin: 0; font-size: 1.15em; opacity: .92; }
+  h2 { margin-top: 56px; padding-bottom: 6px; border-bottom: 2px solid var(--line);
+       font-size: 1.6em; }
+  h2 .num { display: inline-block; min-width: 1.6em; height: 1.6em; line-height: 1.6em;
+            margin-right: 8px; border-radius: 50%; background: var(--accent); color: #fff;
+            text-align: center; font-size: .75em; vertical-align: middle; }
+  h3 { margin-top: 32px; font-size: 1.2em; }
+  a { color: var(--accent); }
+  code, kbd { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px; }
+  kbd { display: inline-block; padding: 1px 7px; border: 1px solid #b6bec7;
+        border-bottom-width: 2px; border-radius: 5px; background: #fafbfc; }
+  figure { margin: 20px 0; text-align: center; }
+  figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line);
+               box-shadow: 0 6px 22px rgba(0,0,0,.12); }
+  figcaption { margin-top: 8px; color: var(--muted); font-size: .92em; }
+  .dica, .atencao { margin: 18px 0; padding: 12px 16px; border-radius: 8px;
+                    border-left: 5px solid; }
+  .dica { background: var(--tip); border-color: var(--tip-line); }
+  .atencao { background: var(--warn); border-color: var(--warn-line); }
+  .dica b:first-child, .atencao b:first-child { display: block; margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: .95em; }
+  th, td { padding: 8px 10px; border: 1px solid var(--line); text-align: left;
+           vertical-align: top; }
+  th { background: var(--accent-soft); }
+  .sumario { background: #f6f8fa; border: 1px solid var(--line); border-radius: 10px;
+             padding: 16px 24px; columns: 2; column-gap: 32px; }
+  .sumario ol { margin: 0; padding-left: 20px; }
+  .sumario li { break-inside: avoid; margin: 3px 0; }
+  .passos { counter-reset: passo; list-style: none; padding: 0; }
+  .passos > li { counter-increment: passo; position: relative; padding: 4px 0 10px 44px; }
+  .passos > li::before { content: counter(passo); position: absolute; left: 0; top: 2px;
+                         width: 30px; height: 30px; line-height: 30px; text-align: center;
+                         border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+                         font-weight: 700; }
+  .lado { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  footer { margin-top: 64px; color: var(--muted); font-size: .9em; text-align: center; }
+  @media (max-width: 680px) { .sumario { columns: 1; } .lado { grid-template-columns: 1fr; } }
+  @media print {
+    header.capa { background: none; color: var(--text); border-bottom: 3px solid var(--accent); }
+    h2 { break-before: page; } h2:first-of-type { break-before: auto; }
+    figure, .dica, .atencao, table { break-inside: avoid; }
+    a { color: var(--text); text-decoration: none; }
+    figure img { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<header class="capa">
+  <h1>💬 Manual do SupAux</h1>
+  <p>Seu assistente de suporte técnico, explicado passo a passo</p>
+</header>
+<main>
+
+<div class="sumario">
+  <ol>
+    <li><a href="#o-que-e">O que é o SupAux</a></li>
+    <li><a href="#comecando">Primeiros passos</a></li>
+    <li><a href="#tela">Conhecendo a janela</a></li>
+    <li><a href="#perguntas">Fazendo perguntas</a></li>
+    <li><a href="#comandos">Comandos e ajuda</a></li>
+    <li><a href="#banco">Consultando o banco de dados</a></li>
+    <li><a href="#atendimento">No dia a dia do atendimento</a></li>
+    <li><a href="#email">E-mails e chamados</a></li>
+    <li><a href="#bandeja">O menu da bandeja</a></li>
+    <li><a href="#config">Configurações</a></li>
+    <li><a href="#privacidade">Privacidade e segurança</a></li>
+    <li><a href="#atalhos">Atalhos de teclado</a></li>
+    <li><a href="#problemas">Quando algo não funciona</a></li>
+  </ol>
+</div>
+
+<!-- ===================================================================== -->
+<h2 id="o-que-e"><span class="num">1</span>O que é o SupAux</h2>
+<p>O SupAux é um <b>ajudante que fica no canto da tela</b> (perto do relógio do Windows)
+enquanto você atende clientes. Você conversa com ele como num chat e ele:</p>
+<ul>
+  <li><b>responde dúvidas</b> procurando nos manuais e documentos da equipe;</li>
+  <li><b>consulta o banco de dados</b> para diagnosticar problemas, <u>sem nunca alterar nada</u>;</li>
+  <li><b>resume o atendimento</b>, escreve respostas para o cliente, envia e-mails e abre chamados.</li>
+</ul>
+<div class="dica"><b>💡 Funciona mesmo sem internet ou sem IA</b>
+Sem a inteligência artificial, o SupAux continua buscando nos documentos e executando todos os
+comandos. É o <i>modo offline</i>. A IA só deixa as respostas mais completas.</div>
+<div class="atencao"><b>🔒 Três garantias</b>
+1) O banco de dados é <b>só leitura</b>: nada é apagado ou alterado.<br>
+2) E-mails e chamados <b>só saem depois que você confirma</b> numa janela.<br>
+3) CPF, e-mail e telefone são <b>mascarados</b> antes de ir para a IA (LGPD).</div>
+
+<!-- ===================================================================== -->
+<h2 id="comecando"><span class="num">2</span>Primeiros passos</h2>
+<h3>Instalar (só na primeira vez)</h3>
+<ol class="passos">
+  <li>Instale o <b>Python 3.12</b> (python.org), marcando a opção <b>“Add python.exe to PATH”</b>.</li>
+  <li>Baixe o SupAux (arquivo ZIP) e extraia, por exemplo, em <code>C:\SupAux</code>.</li>
+  <li>Dê <b>duplo clique em <code>instalar.bat</code></b>. Ele prepara tudo e cria o atalho
+      <b>SupAux</b> na área de trabalho e no menu Iniciar.</li>
+  <li>Abra pelo atalho <b>SupAux</b>.</li>
+</ol>
+<div class="dica"><b>🔄 Para atualizar</b>
+Baixe o ZIP novo, extraia por cima da mesma pasta e rode o <code>instalar.bat</code> de novo.
+Suas configurações e anotações são mantidas.</div>
+
+<h3>Conectar a IA (opcional)</h3>
+<p>Na primeira vez, o SupAux pergunta pela <b>chave da OpenAI</b>. Cole a chave, clique em
+<b>Testar</b> e depois em <b>Salvar</b>. Se não tiver chave, clique em <b>Usar sem IA</b>.</p>
+<figure><img src="img/18_chave_ia.png" alt="Janela para configurar a chave da OpenAI">
+<figcaption>A chave fica guardada só no seu computador. Dá para trocar depois pelo menu da bandeja.</figcaption></figure>
+<div class="atencao"><b>⚠ Nunca compartilhe a chave</b>
+Não cole a chave em conversas, e-mails ou chamados. Quem tem a chave usa o crédito da empresa.</div>
+
+<h3>Onde o SupAux fica</h3>
+<p>Depois de aberto, ele fica como um <b>ícone na bandeja do Windows</b>, perto do relógio.
+Para abrir o chat:</p>
+<ul>
+  <li>dê <b>duplo clique</b> no ícone; ou</li>
+  <li>use o atalho <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Espaço</kbd> de qualquer programa.</li>
+</ul>
+<p>Fechar a janela (ou apertar <kbd>Esc</kbd>) <b>não encerra</b> o SupAux: ele volta para a
+bandeja. Para sair de verdade, use <b>Sair</b> no menu da bandeja.</p>
+
+<!-- ===================================================================== -->
+<h2 id="tela"><span class="num">3</span>Conhecendo a janela</h2>
+<div class="lado">
+<figure><img src="img/02_chat_inicio.png" alt="Janela do chat vazia"></figure>
+<div>
+<table>
+  <tr><th>Onde</th><th>O que faz</th></tr>
+  <tr><td>● <b>Online</b> / <b>Modo offline</b></td><td>Mostra se a IA está ligada. Verde = com IA.</td></tr>
+  <tr><td>📌</td><td>Mantém a janela sempre por cima das outras.</td></tr>
+  <tr><td>⟲</td><td>Começa uma conversa nova (<kbd>Ctrl</kbd>+<kbd>L</kbd>).</td></tr>
+  <tr><td>⤓</td><td>Salva a conversa em arquivo (<kbd>Ctrl</kbd>+<kbd>S</kbd>).</td></tr>
+  <tr><td>⚙</td><td>Abre as configurações.</td></tr>
+  <tr><td>Campo de texto</td><td>Escreva aqui e aperte <kbd>Enter</kbd>.
+      <kbd>Shift</kbd>+<kbd>Enter</kbd> pula linha.</td></tr>
+  <tr><td>📷</td><td>Tira um print de uma parte da tela e anexa à pergunta.</td></tr>
+  <tr><td>➤</td><td>Envia. Enquanto responde, vira ■ para <b>parar</b>.</td></tr>
+</table>
+</div>
+</div>
+<div class="dica"><b>💡 Arraste arquivos para a janela</b>
+Um <b>print</b> (imagem) vira anexo da pergunta; um arquivo <b>.log</b> é analisado; outros
+documentos (PDF, Word, TXT…) entram na base de conhecimento. Também dá para colar um print com
+<kbd>Ctrl</kbd>+<kbd>V</kbd>.</div>
+
+<!-- ===================================================================== -->
+<h2 id="perguntas"><span class="num">4</span>Fazendo perguntas</h2>
+<p>Escreva do jeito que você falaria com um colega. Quanto mais detalhes, melhor:
+<b>o cliente, a tela, a mensagem de erro exata</b>.</p>
+<figure><img src="img/03_pergunta.png" alt="Pergunta e resposta no chat">
+<figcaption>A resposta traz o passo a passo e, no fim, as <b>Fontes</b>: os documentos de onde a informação veio.</figcaption></figure>
+<p>Embaixo de cada resposta há botões:</p>
+<ul>
+  <li><b>👍 / 👎</b>: diga se a resposta ajudou. Isso mostra para a equipe o que falta documentar.</li>
+  <li><b>✉ Para o cliente</b>: reescreve a resposta em linguagem simples, pronta para enviar ao cliente.</li>
+  <li>Clique com o <b>botão direito</b> na resposta para copiar, salvar na base de conhecimento,
+      enviar por e-mail ou copiar uma tabela para o Excel.</li>
+</ul>
+<div class="dica"><b>💡 Boas perguntas</b>
+❌ “erro na nota”<br>
+✅ “cliente Padaria Pão Quente não consegue emitir nota, aparece rejeição 539”</div>
+
+<!-- ===================================================================== -->
+<h2 id="comandos"><span class="num">5</span>Comandos e ajuda</h2>
+<p>Além de perguntas, você pode usar <b>comandos</b>, que começam com barra <code>/</code>.
+Não precisa decorar: digite <code>/</code> e o SupAux mostra as opções.</p>
+<figure><img src="img/04_autocompletar.png" alt="Lista de sugestões de comandos">
+<figcaption>Ao digitar <code>/ro</code>, aparecem os comandos que começam assim. Use as setas e <kbd>Tab</kbd> para completar.</figcaption></figure>
+<p>Para ver todos os comandos, digite <code>/ajuda</code> ou aperte <kbd>F1</kbd>.
+Use <code>/ajuda banco</code>, <code>/ajuda atendimento</code>, etc. para ver os detalhes de cada tema.</p>
+<figure><img src="img/11_ajuda.png" alt="Lista de comandos da ajuda">
+<figcaption>Os comandos agrupados por tema.</figcaption></figure>
+<div class="dica"><b>💡 Erro de digitação?</b>
+Se você digitar um comando errado, o SupAux sugere o certo: “Você quis dizer <code>/rodar</code>?”</div>
+
+<!-- ===================================================================== -->
+<h2 id="banco"><span class="num">6</span>Consultando o banco de dados</h2>
+<div class="atencao"><b>🔒 Só leitura, sempre</b>
+O SupAux só aceita consultas que <b>leem</b> dados (SELECT). Qualquer tentativa de alterar
+ou apagar algo é bloqueada antes de chegar ao banco.</div>
+
+<h3>Rodar uma consulta: <code>/sql</code></h3>
+<p>Escreva <code>/sql</code> seguido da consulta. O resultado aparece em tabela.</p>
+<figure><img src="img/05_sql_resultado.png" alt="Resultado de uma consulta SQL">
+<figcaption>Abaixo do resultado: <b>📄 Exportar</b> (planilha Excel), <b>💾 Salvar consulta</b> (para usar de novo) e <b>🔍 Explicar</b>.</figcaption></figure>
+<p>Não sabe SQL? Pergunte normalmente para a IA, por exemplo “quantos pedidos estão em aberto?”.
+Ela monta e roda a consulta por você.</p>
+
+<h3>Consultas prontas: <code>/consultas</code> e <code>/rodar</code></h3>
+<p>A equipe pode deixar consultas prontas. <code>/consultas</code> mostra a lista;
+<code>/rodar bloqueios</code> executa uma delas. Algumas pedem informações, como em
+<code>/rodar sessoes_lentas minutos=5</code>.</p>
+
+<h3>Entender uma consulta lenta: <code>/explicar-sql</code></h3>
+<p>Mostra, em português, <b>o que a consulta faz</b> e <b>por que pode estar lenta</b>.
+A consulta não chega a ser executada.</p>
+<figure><img src="img/06_explicar_sql.png" alt="Explicação de uma consulta">
+<figcaption>Quando falta um índice, aparece a sugestão pronta para enviar ao DBA. O SupAux nunca cria nada no banco.</figcaption></figure>
+
+<h3>O banco está com problema agora? <code>/saude-banco</code></h3>
+<p>Um check-up rápido: conexões, consultas demoradas, sessões travadas e mais.</p>
+<figure><img src="img/07_saude_banco.png" alt="Check-up do banco">
+<figcaption>✅ tudo certo · ⚠ atenção · 🔴 problema agora. Em “Bloqueios” aparece quem está travando quem.</figcaption></figure>
+<div class="dica"><b>💡 Sistema lento ou travando?</b>
+Diga isso para a IA (“o sistema está travando”) e ela faz esse check-up sozinha.</div>
+
+<h3>Onde está esse dado? <code>/onde-esta</code></h3>
+<p>Tem só um código de cliente, número de pedido ou e-mail e não sabe em que tabela procurar?</p>
+<figure><img src="img/08_onde_esta.png" alt="Busca de um valor em todas as tabelas">
+<figcaption>Mostra as tabelas e colunas onde o valor aparece, com a consulta pronta para ver as linhas.</figcaption></figure>
+
+<h3>Comparar dois ambientes: <code>/comparar</code></h3>
+<p>“Em homologação funciona e em produção não”? Rode a mesma consulta nos dois bancos e veja
+só as diferenças:<br><code>/comparar Produção Homologação SELECT parametro, valor FROM config</code></p>
+
+<h3>O que já rodou: <code>/consultas-executadas</code></h3>
+<p>Lista as consultas feitas no banco, <b>inclusive as que a IA fez sozinha</b>, com o tempo e
+o número de linhas.</p>
+<figure><img src="img/09_consultas_executadas.png" alt="Lista das consultas executadas">
+<figcaption><code>/consultas-executadas 2</code> mostra o SQL completo da linha 2, pronto para rodar de novo.</figcaption></figure>
+
+<table>
+  <tr><th>Outros comandos de banco</th><th>Para quê</th></tr>
+  <tr><td><code>/tabelas</code></td><td>Lista as tabelas do banco.</td></tr>
+  <tr><td><code>/tabela clientes</code></td><td>Mostra as colunas de uma tabela.</td></tr>
+  <tr><td><code>/exportar</code></td><td>Salva o último resultado em planilha Excel (ou <code>/exportar csv</code>).</td></tr>
+  <tr><td><code>/banco Homologação</code></td><td>Troca o banco ativo (se houver mais de um configurado).</td></tr>
+  <tr><td><code>/monitorar bloqueios 5m</code></td><td>Repete uma consulta pronta e avisa quando ela encontrar algo.</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="atendimento"><span class="num">7</span>No dia a dia do atendimento</h2>
+<h3>Fechar o atendimento: <code>/resumo</code></h3>
+<p>Gera um resumo organizado da conversa: problema, diagnóstico, solução, próximos passos e
+quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
+<figure><img src="img/10_resumo.png" alt="Resumo do atendimento">
+<figcaption>Sem IA, o resumo vem com as partes principais preenchidas e espaços ✍ para você completar.</figcaption></figure>
+
+<table>
+  <tr><th>Comando</th><th>O que faz</th></tr>
+  <tr><td><code>/para-cliente texto</code></td><td>Reescreve um texto técnico em linguagem simples.
+      <code>/para-cliente en …</code> escreve em inglês; <code>es</code>, em espanhol.</td></tr>
+  <tr><td><code>/modelos</code> e <code>/modelo nome</code></td><td>Respostas prontas da equipe, ex.:
+      <code>/modelo chamado_resolvido cliente=Maria</code>.</td></tr>
+  <tr><td><code>/nota Cliente | texto</code></td><td>Anota algo sobre um cliente.</td></tr>
+  <tr><td><code>/cliente Nome</code></td><td>Mostra as notas e as conversas anteriores do cliente.</td></tr>
+  <tr><td><code>/lembrar 30m retornar ao cliente</code></td><td>Cria um lembrete que aparece na hora certa.</td></tr>
+  <tr><td><code>/continuar</code></td><td>Retoma uma conversa de outro dia (o mesmo chamado).</td></tr>
+  <tr><td><code>/historico termo</code></td><td>Procura nas conversas anteriores.</td></tr>
+  <tr><td><code>/salvar-conversa</code></td><td>Salva a conversa como página (HTML) para anexar ao chamado.</td></tr>
+  <tr><td><code>/log arquivo</code></td><td>Analisa um arquivo de log (ou arraste o .log para a janela).</td></tr>
+  <tr><td><code>/roteiros</code></td><td>Passo a passo de diagnóstico da equipe para problemas comuns.</td></tr>
+  <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes e avisos.</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="email"><span class="num">8</span>E-mails e chamados</h2>
+<p>O SupAux pode enviar e-mails e abrir chamados no sistema da empresa. <b>Sempre</b> aparece
+uma janela de confirmação antes. Nada sai sem o seu clique.</p>
+<div class="lado">
+<figure><img src="img/12_confirmar_email.png" alt="Confirmação de envio de e-mail">
+<figcaption><code>/email destinatario | assunto | texto</code>. Em <b>Mostrar detalhes</b> você confere o texto.</figcaption></figure>
+<figure><img src="img/13_confirmar_chamado.png" alt="Confirmação de abertura de chamado">
+<figcaption><code>/chamado</code> monta o chamado com o resumo do atendimento.</figcaption></figure>
+</div>
+<ul>
+  <li><code>/enviar-resumo destinatario</code>: envia o resumo com a conversa em anexo.</li>
+  <li><code>/enviar-log destinatario</code>: envia o histórico deste atendimento.</li>
+  <li>Você também pode pedir para a IA: “abre um chamado disso” ou “manda esse resumo para o financeiro”.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="bandeja"><span class="num">9</span>O menu da bandeja</h2>
+<div class="lado">
+<figure><img src="img/01_bandeja.png" alt="Menu do ícone da bandeja">
+<figcaption>Clique com o botão direito no ícone do SupAux, perto do relógio.</figcaption></figure>
+<div>
+<ul>
+  <li><b>Perguntar sobre o texto copiado</b>: copie um erro (<kbd>Ctrl</kbd>+<kbd>C</kbd>) e pergunte
+      sem digitar. Atalho: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espaço</kbd>.</li>
+  <li><b>Capturar área da tela</b>: tira um print e anexa à pergunta.</li>
+  <li><b>Analisar arquivo de log</b>: escolhe um .log para análise.</li>
+  <li><b>Abrir pasta</b>: documentos, consultas, planilhas exportadas, histórico…</li>
+  <li><b>Não perturbe</b>: segura os avisos por um tempo.</li>
+  <li><b>Ocultar dados pessoais na tela</b>: para compartilhar a tela com o cliente.</li>
+  <li><b>Fazer backup dos dados</b>: guarda suas configurações e anotações (sem senhas).</li>
+  <li><b>Relatar problema do SupAux</b>: gera um arquivo para enviar ao responsável.</li>
+  <li><b>Manual do usuário</b>: abre este manual.</li>
+</ul>
+</div>
+</div>
+
+<!-- ===================================================================== -->
+<h2 id="config"><span class="num">10</span>Configurações</h2>
+<p>Abra pelo botão ⚙ do chat ou pelo menu da bandeja. Normalmente quem configura é o
+responsável pela ferramenta; o dia a dia não exige mexer aqui.</p>
+<h3>Geral</h3>
+<figure><img src="img/14_config_geral.png" alt="Aba Geral das configurações">
+<figcaption>Atalhos, notificações, histórico das conversas, tema (claro, escuro ou automático) e tamanho da letra.</figcaption></figure>
+<h3>IA / RAG</h3>
+<figure><img src="img/15_config_ia.png" alt="Aba IA das configurações">
+<figcaption>Qual IA usar (OpenAI ou um servidor da empresa), a pasta dos documentos e a pasta compartilhada da equipe. <b>Testar IA</b> confere se está tudo certo.</figcaption></figure>
+<h3>Banco de dados</h3>
+<figure><img src="img/16_config_banco.png" alt="Aba Banco de dados das configurações">
+<figcaption>Endereço do banco e usuário (de preferência, um usuário que só pode ler). Dá para cadastrar vários: Produção, Homologação… <b>Testar conexão</b> confere.</figcaption></figure>
+<h3>E-mail / Chamados</h3>
+<figure><img src="img/17_config_email.png" alt="Aba E-mail e Chamados das configurações">
+<figcaption>Servidor de e-mail, destinatário padrão e o endereço do sistema de chamados.</figcaption></figure>
+<div class="atencao"><b>🔑 Senhas não ficam aqui</b>
+Senhas e chaves ficam só no arquivo <code>.env</code> da pasta do SupAux, nunca nas
+configurações nem nos backups.</div>
+
+<h3>Aparência</h3>
+<p>O tema pode ser <b>Escuro</b>, <b>Claro</b> ou <b>Automático</b> (segue o Windows). Para
+aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</kbd>+<kbd>−</kbd>.</p>
+<figure><img src="img/19_tema_claro.png" alt="Chat no tema claro">
+<figcaption>O mesmo chat no tema claro.</figcaption></figure>
+
+<!-- ===================================================================== -->
+<h2 id="privacidade"><span class="num">11</span>Privacidade e segurança</h2>
+<ul>
+  <li><b>Dados pessoais mascarados para a IA</b>: CPF, CNPJ, e-mail, telefone e cartão viram
+      marcadores como <code>[CPF]</code> antes de sair do seu computador.</li>
+  <li><b>Compartilhando a tela?</b> Aperte <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> para esconder
+      esses dados também na janela. Aparece 🙈 no topo enquanto estiver ligado.</li>
+  <li><b>Banco só leitura</b>: escritas são bloqueadas, cada consulta tem tempo limite e número
+      máximo de linhas.</li>
+  <li><b>Tudo local</b>: histórico, anotações e planilhas ficam na pasta do SupAux, no seu computador.
+      Em <i>Configurações → Geral</i> você pode desligar o histórico ou apagar conversas antigas
+      automaticamente.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="atalhos"><span class="num">12</span>Atalhos de teclado</h2>
+<table>
+  <tr><th>Atalho</th><th>O que faz</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Espaço</kbd></td><td>Mostra/esconde o chat (de qualquer programa)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espaço</kbd></td><td>Pergunta sobre o texto copiado</td></tr>
+  <tr><td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>Envia / pula linha</td></tr>
+  <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> no campo vazio</td><td>Volta às mensagens que você já enviou</td></tr>
+  <tr><td><kbd>Tab</kbd></td><td>Completa o comando sugerido</td></tr>
+  <tr><td><kbd>F1</kbd></td><td>Ajuda (lista de comandos)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Procura um texto na conversa</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Nova conversa</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Salva a conversa (HTML ou Markdown)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Oculta/mostra dados pessoais na tela</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>−</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Aumenta / diminui / volta o tamanho da letra</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Esconde o chat (o SupAux continua na bandeja)</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="problemas"><span class="num">13</span>Quando algo não funciona</h2>
+<table>
+  <tr><th>O que acontece</th><th>O que fazer</th></tr>
+  <tr><td>Aparece <b>Modo offline</b> no topo</td><td>A IA está sem chave, sem crédito ou sem internet.
+      O SupAux continua funcionando com a base e os comandos. Confira a chave no menu da bandeja →
+      <i>Configurar chave da OpenAI</i>.</td></tr>
+  <tr><td>“Banco indisponível”</td><td>Confira em <i>Configurações → Banco de dados → Testar conexão</i>.
+      A senha do banco fica no arquivo <code>.env</code>.</td></tr>
+  <tr><td>O e-mail não sai</td><td><i>Configurações → E-mail / Chamados → Testar SMTP</i>.</td></tr>
+  <tr><td>A resposta não achou um documento que existe</td><td>Use <code>/reindexar</code> e confira em
+      <code>/fontes</code> se o documento está na base.</td></tr>
+  <tr><td>Não sei o que está errado</td><td>Digite <code>/diagnostico</code>: ele testa IA, banco, e-mail,
+      pastas e disco e diz o que corrigir.</td></tr>
+  <tr><td>Nada resolveu</td><td>Menu da bandeja → <b>Relatar problema do SupAux…</b>. Gera um arquivo
+      (sem senhas nem conversas) para enviar ao responsável.</td></tr>
+</table>
+<div class="dica"><b>💡 Novidades</b>
+Depois de cada atualização, o SupAux mostra o que mudou. Para ver de novo: <code>/novidades</code>.</div>
+
+<footer>Manual do SupAux · abra a qualquer momento pelo menu da bandeja → <i>Manual do usuário</i>
+ou com o comando <code>/manual</code>.</footer>
+</main>
+</body>
+</html>

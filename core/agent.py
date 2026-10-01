@@ -25,8 +25,8 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import (aliases, conversation_export, db_compare, db_health, query_log, sql_explain,
-                  tickets, value_search)
+from core import (aliases, conversation_export, db_compare, db_health, manual, query_log,
+                  sql_explain, tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -445,6 +445,7 @@ class HybridAgent:
             "/diagnostico": ("Verificando o SupAux", lambda arg: self._diagnostics_report()),
             "/online": (None, self._cmd_online),
             "/novidades": (None, whatsnew.command),
+            "/manual": (None, manual.command),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
         }
