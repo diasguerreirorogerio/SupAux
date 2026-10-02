@@ -93,6 +93,34 @@ renova pagando de novo). A nota fiscal e os termos de uso são com você. O Merc
 aqui contra a API real, só contra uma simulação das chamadas usadas; faça um pagamento de teste no
 ambiente de testes do Mercado Pago antes de vender.
 
+## Site e painel do cliente
+
+O mesmo servidor serve o **site** (pasta `site/` na raiz do projeto; outra pasta com `LICENCAS_PASTA_SITE`)
+e o manual (`/manual/`, vindo de `docs/manual`). Abrindo o endereço do servidor no navegador:
+
+| Página | O que tem |
+|---|---|
+| `/` , `/recursos/`, `/equipe/`, `/seguranca/` | apresentação do SupAux |
+| `/planos/` | planos e preços (lidos do `precos.json`), formulário de contratação e pagamento |
+| `/retorno/?pedido=…` | para onde o Mercado Pago devolve o cliente: mostra a chave quando o pagamento é confirmado |
+| `/conta/` | **painel do cliente**: situação, validade, analistas usando, histórico de pagamentos, **renovar e pagar**, baixar o arquivo da licença |
+| `/baixar/` | instalação e link de download |
+
+**Entrada no painel:** chave da licença + o e-mail informado na compra (sem e-mail cadastrado, a licença não
+entra). A sessão dura 2 horas, e 5 tentativas erradas bloqueiam por 15 minutos. Os endereços são
+`POST /portal/entrar`, `GET /portal/minha-licenca`, `POST /portal/renovar` e `GET /portal/licenca.json`
+(todos com a sessão do próprio cliente; ninguém consegue olhar a licença de outro).
+
+**Ajustes sem mexer no código:** `site/config.js` guarda o endereço do download (`downloadUrl`, por exemplo a
+página de Releases se o repositório for público), o e-mail de contato (`contato`) e, se o site ficar em outro
+endereço, o `apiBase`. Os textos e o menu ficam em `scripts/gerar_site.py`; depois de editar, rode
+`python scripts/gerar_site.py` (os testes avisam se as páginas ficarem desatualizadas) e o visual está em
+`site/style.css`.
+
+**Limites:** entrar com chave + e-mail é um acesso simples (quem souber os dois entra); o passo seguinte
+é um link de acesso enviado por e-mail, que precisa de um servidor de e-mail configurado. O site não
+tem cadastro de contas nem acompanha vários contratos de uma mesma empresa num só login.
+
 ## Cliente (o SupAux)
 
 No build comercial, o GitHub grava o servidor (variável `SUPAUX_LICENSE_SERVER`); ou, em cada
@@ -119,4 +147,3 @@ computador, no `.env`: `SUPAUX_SERVIDOR_LICENCAS=https://licencas.exemplo.com.br
 - O nome do analista vem do computador e não é autenticado: a contagem de vagas depende de cada
   pessoa usar o próprio usuário (ou `SUPAUX_USUARIO`).
 - O teste de 14 dias sem chave continua local (a emissão de teste pelo servidor fica para depois).
-- Não há painel web do cliente ainda (fase 4): por ora o pedido sai pelo `/licenca renovar` ou pela API.

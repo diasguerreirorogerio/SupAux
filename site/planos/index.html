@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planos — SupAux</title>
+<meta name="description" content="Planos do SupAux por analista, mensal ou anual, com pagamento por Pix, boleto ou cartão.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body data-page="planos">
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/recursos/">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/" aria-current="page">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="wrap">
+<h1>Planos</h1>
+<p class="lead">Você paga por analista que usa o SupAux, por mês ou por ano. Pix, boleto ou cartão, pelo Mercado Pago. A licença chega assim que o pagamento é confirmado.</p>
+<div id="plans" class="grid3" aria-live="polite"><p class="muted">Carregando os planos…</p></div>
+<form id="buy" class="card form" hidden>
+<h2>Contratar</h2>
+<label>Empresa <input name="cliente" required maxlength="120" autocomplete="organization"></label>
+<label>E-mail do responsável <input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+<label>Plano <select name="plano" required></select></label>
+<label>Número de analistas <input name="vagas" type="number" min="1" max="1000" value="3" required></label>
+<label>Período <select name="periodo" required><option value="anual">Anual</option><option value="mensal">Mensal</option></select></label>
+<p class="total" id="total" aria-live="polite"></p>
+<button class="btn" type="submit">Ir para o pagamento</button>
+<p class="error" id="buy-error" role="alert" hidden></p>
+</form>
+<p class="muted">Já é cliente? <a href="/conta/">Entre na sua conta</a> para renovar.</p>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

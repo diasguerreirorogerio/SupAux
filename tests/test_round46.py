@@ -87,7 +87,7 @@ class FakeMercadoPago:
 
 
 class Shop:
-    def __init__(self, tmp_path, keys):
+    def __init__(self, tmp_path, keys, site=False):
         self.keys = keys
         self.mp = FakeMercadoPago()
         self.store = Store(tmp_path / "licencas.db")
@@ -95,7 +95,8 @@ class Shop:
         self.billing = Billing(self.store, gateway, PRICES, "https://licencas.exemplo.com",
                                "https://site.exemplo.com/retorno")
         self.clock = [NOW]
-        app = create_app(self.store, keys[0], ADMIN, lambda: self.clock[0], self.billing)
+        extra = {"site_dir": ROOT / "site", "manual_dir": ROOT / "docs" / "manual"} if site else {}
+        app = create_app(self.store, keys[0], ADMIN, lambda: self.clock[0], self.billing, **extra)
         self.server, self.thread, self.url = serve(app)
 
     def stop(self):

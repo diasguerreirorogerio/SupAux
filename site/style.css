@@ -1,0 +1,60 @@
+:root{--bg:#f7f8fb;--surface:#fff;--text:#16202e;--muted:#5b6778;--line:#dde2ea;--brand:#2563eb;--brand-ink:#fff;--accent:#0f766e;--danger:#b42318;--ok:#067647;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131b;--surface:#161d28;--text:#e8edf4;--muted:#9aa7b8;--line:#2a3443;--brand:#5b8def;--brand-ink:#0b1220;--accent:#3dd6c3;--danger:#ff8a80;--ok:#6ee7a8}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+.narrow{max-width:640px;margin:0 auto;padding:0 16px}
+main{padding-bottom:48px}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.2;margin:32px 0 12px}
+h2{font-size:1.3rem;margin:28px 0 8px}
+em{font-style:normal;color:var(--brand)}
+a{color:var(--brand)}
+code{background:color-mix(in srgb,var(--text) 8%,transparent);padding:1px 6px;border-radius:6px;font-size:.92em}
+.muted{color:var(--muted)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:720px}
+.top{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line);z-index:5}
+.bar{display:flex;align-items:center;gap:16px;min-height:56px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:1.2rem;text-decoration:none;color:var(--text)}
+.top nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.top nav a{padding:6px 10px;border-radius:8px;text-decoration:none;color:var(--muted)}
+.top nav a:hover,.top nav a[aria-current]{color:var(--text);background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.btn{display:inline-block;background:var(--brand);color:var(--brand-ink);border:1px solid var(--brand);padding:10px 18px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--brand)}
+.btn.small{padding:6px 12px;font-size:.9rem}
+.btn[disabled]{opacity:.6;cursor:wait}
+.hero{padding:24px 0 8px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+.shot{margin:24px 0}
+.shot img{max-width:min(100%,480px);height:auto;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 30px rgb(0 0 0/.12)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.card h2{margin-top:0}
+.steps li{margin:8px 0}
+.prose{max-width:760px}
+.prose ul,.prose ol{padding-left:22px}
+.form{display:grid;gap:12px;max-width:520px;margin:16px 0}
+label{display:grid;gap:4px;font-weight:600;font-size:.95rem}
+input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);width:100%}
+.error{color:var(--danger);margin:0;font-weight:600}
+.total{font-size:1.2rem;font-weight:700;margin:0}
+.price{font-size:1.8rem;font-weight:800;margin:4px 0}
+.price small{font-size:.9rem;font-weight:500;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:700;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+.pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.bad{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.plain{list-style:none;margin:0;padding:0}
+.plain li{padding:6px 0;border-bottom:1px solid var(--line)}
+.plain li:last-child{border:0}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.table-wrap{overflow-x:auto}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:.92rem}
+footer p{margin:4px 0}
+[hidden]{display:none!important}
+@media (max-width:640px){.bar{padding:8px 16px}.top nav{order:3;flex-basis:100%}}

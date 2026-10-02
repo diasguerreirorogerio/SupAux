@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.47.0
+- Site do SupAux (pasta `site/`): apresentação, recursos, uso em equipe, segurança, planos com contratação online, instalação e o manual. Servido pelo mesmo servidor de licenças.
+- Painel do cliente (`/conta/`): entra com a chave da licença e o e-mail da compra; mostra a situação, a validade, os analistas usando e os pagamentos; permite renovar e pagar pelo Mercado Pago e baixar o arquivo da licença para ativar sem internet ou colocar na pasta da equipe.
+- Segurança do painel: sessão assinada de 2 horas, bloqueio de 15 minutos depois de 5 tentativas erradas, resposta igual para chave ou e-mail errados e textos do servidor sempre mostrados como texto puro.
+- `scripts/gerar_site.py` gera as páginas; os testes avisam se o site ficar desatualizado.
+
 ## 0.46.0
 - Pagamento da licença pelo Mercado Pago (Pix, boleto e cartão): o servidor de licenças cria o link de pagamento, recebe o aviso (webhook assinado), confere o pagamento direto na API do Mercado Pago (aprovado, em reais e com o valor do pedido) e só então cria ou renova a licença.
 - `/licenca renovar [mensal|anual]` mostra o valor e o link de pagamento; `/licenca atualizar` traz a licença nova assim que o pagamento é confirmado (ou o SupAux renova sozinho ao abrir).
