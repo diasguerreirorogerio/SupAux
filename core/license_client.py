@@ -135,3 +135,60 @@ def renew_if_due(public_key: str | None = None, url: str | None = None,
         _save(payload, data_dir)
         return f"🔑 Licença renovada automaticamente até {new_expires:%d/%m/%Y}."
     return ""
+
+
+def _local_key(public_key: str, data_dir: Path) -> str:
+    """Chave da licença gravada neste computador (só licenças ativadas por chave têm uma)."""
+    path = Path(data_dir) / licensing.LICENSE_FILE
+    try:
+        data = licensing.verify(json.loads(path.read_text(encoding="utf-8-sig")), public_key)
+        return str(data["chave"])
+    except (OSError, ValueError, KeyError, TypeError, licensing.LicenseError) as exc:
+        raise licensing.LicenseError("não há licença ativada por chave neste computador; use "
+                                     "`/licenca ativar SUPX-XXXX-XXXX-XXXX` primeiro") from exc
+
+
+def _require(public_key: str | None, url: str | None) -> tuple[str, str]:
+    if public_key is None:
+        from core.license_key import PUBLIC_KEY as public_key
+    if not public_key:
+        raise licensing.LicenseError("esta é a versão livre do SupAux: não precisa de licença")
+    url = url if url is not None else server_url()
+    if not url:
+        raise licensing.LicenseError("o endereço do servidor de licenças não está configurado "
+                                     f"(defina {ENV_SERVER} no .env)")
+    return public_key, url
+
+
+def refresh_now(public_key: str | None = None, url: str | None = None,
+                data_dir: Path = Path("data"), now: datetime | None = None,
+                identity: tuple[str, str] | None = None) -> licensing.Status:
+    """`/licenca atualizar`: pede a licença de novo ao servidor agora (depois de pagar)."""
+    public_key, url = _require(public_key, url)
+    key = _local_key(public_key, data_dir)
+    analyst, machine = identity or _identity()
+    from core.config import APP_VERSION
+
+    _save(request_license(key, public_key, url, analyst, machine, APP_VERSION), data_dir)
+    return licensing.evaluate(public_key, None, data_dir, now, env={})
+
+
+def renewal_link(period: str, public_key: str | None = None, url: str | None = None,
+                 data_dir: Path = Path("data"), timeout: float = 20.0) -> dict:
+    """`/licenca renovar`: pede ao servidor um pedido de renovação e devolve {'link', 'valor'}."""
+    public_key, url = _require(public_key, url)
+    key = _local_key(public_key, data_dir)
+    body = json.dumps({"chave": key, "periodo": period}).encode()
+    request = urllib.request.Request(f"{url}/v1/pedidos/renovar", data=body, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("detail", "")
+        except (ValueError, OSError):
+            detail = ""
+        raise licensing.LicenseError(str(detail) or f"o servidor recusou (HTTP {exc.code})") from exc
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise licensing.LicenseError(f"não consegui falar com o servidor de licenças ({url})") from exc

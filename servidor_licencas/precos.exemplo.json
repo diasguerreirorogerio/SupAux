@@ -1,0 +1,7 @@
+{
+  "_aviso": "EXEMPLO: copie para precos.json e coloque os SEUS valores. Preço em reais, POR ANALISTA, por período.",
+  "planos": {
+    "equipe":  {"mensal": 1.00, "anual": 10.00},
+    "empresa": {"mensal": 1.00, "anual": 10.00}
+  }
+}

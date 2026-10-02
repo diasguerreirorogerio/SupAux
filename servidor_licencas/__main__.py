@@ -20,8 +20,24 @@ def build_from_env(env=None):
         key = Path(key_file).read_text(encoding="utf-8").strip()
     if not key:
         raise SystemExit("Defina LICENCAS_CHAVE_PRIVADA (ou LICENCAS_ARQUIVO_CHAVE_PRIVADA).")
-    return create_app(Store(env.get("LICENCAS_BANCO", "licencas.db")), key,
-                      env.get("LICENCAS_TOKEN_ADMIN", "").strip())
+    billing = None
+    token = env.get("MERCADOPAGO_ACCESS_TOKEN", "").strip()
+    if token:
+        from servidor_licencas.billing import Billing, load_prices
+        from servidor_licencas.mercadopago import MercadoPago
+
+        prices_file = env.get("LICENCAS_ARQUIVO_PRECOS", "").strip()
+        public_url = env.get("LICENCAS_URL_PUBLICA", "").strip()
+        secret = env.get("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
+        if not (prices_file and public_url and secret):
+            raise SystemExit("Com MERCADOPAGO_ACCESS_TOKEN defina também LICENCAS_ARQUIVO_PRECOS, "
+                             "LICENCAS_URL_PUBLICA e MERCADOPAGO_WEBHOOK_SECRET.")
+        store = Store(env.get("LICENCAS_BANCO", "licencas.db"))
+        billing = Billing(store, MercadoPago(token, secret), load_prices(prices_file), public_url,
+                          env.get("LICENCAS_URL_SITE", "").strip())
+    else:
+        store = Store(env.get("LICENCAS_BANCO", "licencas.db"))
+    return create_app(store, key, env.get("LICENCAS_TOKEN_ADMIN", "").strip(), billing=billing)
 
 
 def main() -> int:

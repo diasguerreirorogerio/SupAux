@@ -301,6 +301,21 @@ def command(arg: str, status: Status, public_key: str | None = None,
         except LicenseError as exc:
             return f"⚠ Licença não ativada: {exc}."
         return "✅ Licença ativada.\n\n" + report(new)
+    if verb.lower() in ("renovar", "atualizar"):
+        from core import license_client
+
+        try:
+            if verb.lower() == "atualizar":
+                return "✅ Licença atualizada.\n\n" + report(
+                    license_client.refresh_now(public_key, data_dir=data_dir))
+            period = rest.strip().lower() or "anual"
+            order = license_client.renewal_link(period, public_key, data_dir=data_dir)
+        except LicenseError as exc:
+            return f"⚠ {exc}."
+        return (f"💳 Renovação **{period}**: R$ {order['valor']:.2f}.\n\n"
+                f"[Pagar agora (Mercado Pago)]({order['link']})\n\n"
+                "Depois de pagar, digite `/licenca atualizar` (ou espere: o SupAux renova sozinho "
+                "ao abrir).")
     return report(status)
 
 
