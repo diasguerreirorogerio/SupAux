@@ -8,10 +8,13 @@ licença que já está no computador. O endereço do servidor vem de `SUPAUX_SER
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import re
+import sys
+import uuid
 import urllib.error
 import urllib.request
 from datetime import date, datetime
@@ -46,16 +49,13 @@ def _identity() -> tuple[str, str]:
     return team.user_name(), team.machine_name()
 
 
-def request_license(key: str, public_key: str, url: str, analyst: str, machine: str,
-                    version: str = "", timeout: float = 8.0) -> dict:
-    """Pede ao servidor a licença assinada. Levanta LicenseError com a mensagem do servidor."""
-    body = json.dumps({"chave": key.strip().upper(), "analista": analyst, "computador": machine,
-                       "versao": version}).encode()
-    request = urllib.request.Request(f"{url}/v1/licenca", data=body, method="POST",
+def _post_json(url: str, path: str, payload: dict, timeout: float) -> dict:
+    """POST JSON ao servidor de licenças; erros viram LicenseError com a mensagem do servidor."""
+    request = urllib.request.Request(f"{url}{path}", data=json.dumps(payload).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
             detail = json.loads(exc.read().decode("utf-8")).get("detail", "")
@@ -64,6 +64,13 @@ def request_license(key: str, public_key: str, url: str, analyst: str, machine: 
         raise licensing.LicenseError(str(detail) or f"o servidor recusou (HTTP {exc.code})") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise licensing.LicenseError(f"não consegui falar com o servidor de licenças ({url})") from exc
+
+
+def request_license(key: str, public_key: str, url: str, analyst: str, machine: str,
+                    version: str = "", timeout: float = 8.0) -> dict:
+    """Pede ao servidor a licença assinada. Levanta LicenseError com a mensagem do servidor."""
+    payload = _post_json(url, "/v1/licenca", {"chave": key.strip().upper(), "analista": analyst,
+                                              "computador": machine, "versao": version}, timeout)
     licensing.verify(payload, public_key)  # nunca confia no que veio: confere a assinatura
     return payload
 
@@ -178,17 +185,45 @@ def renewal_link(period: str, public_key: str | None = None, url: str | None = N
     """`/licenca renovar`: pede ao servidor um pedido de renovação e devolve {'link', 'valor'}."""
     public_key, url = _require(public_key, url)
     key = _local_key(public_key, data_dir)
-    body = json.dumps({"chave": key, "periodo": period}).encode()
-    request = urllib.request.Request(f"{url}/v1/pedidos/renovar", data=body, method="POST",
-                                     headers={"Content-Type": "application/json"})
+    return _post_json(url, "/v1/pedidos/renovar", {"chave": key, "periodo": period}, timeout)
+
+
+def _raw_machine_guid() -> str:
+    """Identificador do sistema operacional (Windows: MachineGuid; Linux: machine-id)."""
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        try:
-            detail = json.loads(exc.read().decode("utf-8")).get("detail", "")
-        except (ValueError, OSError):
-            detail = ""
-        raise licensing.LicenseError(str(detail) or f"o servidor recusou (HTTP {exc.code})") from exc
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise licensing.LicenseError(f"não consegui falar com o servidor de licenças ({url})") from exc
+        if sys.platform == "win32":
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
+                return str(winreg.QueryValueEx(key, "MachineGuid")[0])
+        for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+            try:
+                return Path(path).read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return ""
+
+
+def machine_id() -> str:
+    """Identificador estável deste computador (hash: o servidor não vê o identificador de verdade)."""
+    raw = _raw_machine_guid() or f"{uuid.getnode():012x}"
+    return hashlib.sha256(("supaux:" + raw).encode()).hexdigest()
+
+
+def start_trial(public_key: str | None = None, url: str | None = None,
+                data_dir: Path = Path("data"), now: datetime | None = None,
+                identity: tuple[str, str] | None = None, email: str = "",
+                machine: str | None = None) -> licensing.Status:
+    """`/licenca teste`: pede ao servidor o teste grátis (uma vez por computador)."""
+    public_key, url = _require(public_key, url)
+    analyst, computer = identity or _identity()
+    from core.config import APP_VERSION
+
+    payload = _post_json(url, "/v1/teste", {"maquina": machine or machine_id(), "analista": analyst,
+                                            "computador": computer, "email": email.strip(),
+                                            "versao": APP_VERSION}, 15.0)
+    licensing.verify(payload, public_key)
+    _save(payload, data_dir)
+    return licensing.evaluate(public_key, None, data_dir, now, env={})

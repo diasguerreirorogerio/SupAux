@@ -95,6 +95,19 @@ renova pagando de novo). A nota fiscal e os termos de uso são com você. O Merc
 aqui contra a API real, só contra uma simulação das chamadas usadas; faça um pagamento de teste no
 ambiente de testes do Mercado Pago antes de vender.
 
+## Teste grátis (emitido pelo servidor)
+
+`POST /v1/teste` `{maquina, analista, computador, email?, versao?}` devolve uma licença **assinada** do plano
+`teste` (1 vaga, 14 dias) e grava o computador: pedir de novo devolve o mesmo teste, **sem prorrogar**; depois
+do prazo responde 402. Cada endereço pode abrir até 10 testes novos por dia (429 depois disso). O e-mail é
+opcional e fica em `GET /admin/testes` (token de administrador), útil para falar com quem experimentou: informe
+isso na sua política de privacidade.
+
+No SupAux, quando há servidor de licenças configurado, **não existe mais teste local**: sem licença o app fica
+bloqueado e mostra como pedir o teste, com `/licenca teste [e-mail]` (precisa de internet uma vez). O teste não tem
+tolerância depois do prazo e avisa 3 dias antes. Para continuar, o cliente contrata e usa `/licenca ativar SUPX-…`,
+que troca o teste pela licença. Sem servidor configurado (licença só por arquivo), o teste local de 14 dias continua.
+
 ## Site e painel do cliente
 
 O mesmo servidor serve o **site** (pasta `site/` na raiz do projeto; outra pasta com `LICENCAS_PASTA_SITE`)
@@ -148,4 +161,4 @@ computador, no `.env`: `SUPAUX_SERVIDOR_LICENCAS=https://licencas.exemplo.com.br
 
 - O nome do analista vem do computador e não é autenticado: a contagem de vagas depende de cada
   pessoa usar o próprio usuário (ou `SUPAUX_USUARIO`).
-- O teste de 14 dias sem chave continua local (a emissão de teste pelo servidor fica para depois).
+- O teste grátis é por computador (identificador do sistema, em hash): quem reinstala o Windows ou clona a máquina ganha outro teste. É um freio, não uma trava absoluta.

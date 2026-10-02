@@ -12,7 +12,7 @@ computadores for. A mesma pessoa pode renovar sem ocupar outra vaga.
 from __future__ import annotations
 
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -26,10 +26,21 @@ from servidor_licencas.mercadopago import GatewayError
 from servidor_licencas.store import SEAT_WINDOW_DAYS, Store, normalize_key
 
 
+MAX_TRIALS_PER_ADDRESS_PER_DAY = 10
+
+
 class LicenseRequest(BaseModel):
     chave: str = Field(min_length=4, max_length=64)
     analista: str = Field(min_length=1, max_length=80)
     computador: str = Field(min_length=1, max_length=80)
+    versao: str = Field(default="", max_length=20)
+
+
+class TrialRequest(BaseModel):
+    maquina: str = Field(min_length=16, max_length=128)
+    analista: str = Field(min_length=1, max_length=80)
+    computador: str = Field(min_length=1, max_length=80)
+    email: str = Field(default="", max_length=200)
     versao: str = Field(default="", max_length=20)
 
 
@@ -114,6 +125,36 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
                                 req.versao, moment)
         return licensing.issue(private_key, row["cliente"], row["plano"], row["vagas"], expires,
                                today=moment.date(), license_id=row["chave"], extra={"chave": row["chave"]})
+
+    new_trials: dict[str, list[datetime]] = {}  # testes novos por endereço (limite diário)
+
+    @app.post("/v1/teste")
+    def trial(req: TrialRequest, request: Request) -> dict:
+        """Teste grátis: uma licença assinada de 14 dias por computador (pedir de novo não prorroga)."""
+        moment = now()
+        machine = req.maquina.strip().lower()
+        row = store.trial_for(machine)
+        if row is None:
+            who = request.client.host if request.client else ""
+            recent = [t for t in new_trials.get(who, []) if moment - t < timedelta(days=1)]
+            if len(recent) >= MAX_TRIALS_PER_ADDRESS_PER_DAY:
+                raise HTTPException(429, "muitos testes pedidos deste endereço hoje; tente amanhã "
+                                    "ou contrate um plano")
+            new_trials[who] = recent + [moment]
+            row = store.create_trial(machine, req.analista.strip().lower(), req.computador.strip().lower(),
+                                     req.email.strip(), moment.date(),
+                                     moment.date() + timedelta(days=licensing.TRIAL_DAYS - 1))
+        expires = date.fromisoformat(row["validade"])
+        if expires < moment.date():
+            raise HTTPException(402, f"o teste grátis deste computador terminou em {expires:%d/%m/%Y}; "
+                                "contrate um plano para continuar")
+        return licensing.issue(private_key, f"Teste ({row['analista']})", "teste", 1, expires,
+                               today=moment.date(), license_id="TESTE-" + machine[:8],
+                               extra={"teste": True})
+
+    @app.get("/admin/testes", dependencies=[Depends(admin)])
+    def trials() -> list[dict]:
+        return store.list_trials()
 
     @app.post("/admin/licencas", dependencies=[Depends(admin)])
     def create(body: NewLicense) -> dict:

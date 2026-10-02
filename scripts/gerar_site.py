@@ -177,7 +177,7 @@ page("/baixar/", "Baixar — SupAux", "Baixe o SupAux para Windows e veja como i
 <ol><li>Extraia o <code>.zip</code> numa pasta (por exemplo <code>C:\\SupAux</code>).</li>
 <li>Crie o arquivo <code>.env</code> ao lado do <code>SupAux.exe</code> a partir do <code>.env.example</code> (senha do banco e, se quiser IA, a chave).</li>
 <li>Abra o <code>SupAux.exe</code>. O ícone aparece na bandeja do sistema.</li>
-<li>Ative a licença com <code>/licenca ativar SUPX-XXXX-XXXX-XXXX</code>.</li></ol>
+<li>Para experimentar sem compromisso, digite <code>/licenca teste</code>: libera <b>14 dias grátis</b>, uma vez por computador. Já tem uma chave? Use <code>/licenca ativar SUPX-XXXX-XXXX-XXXX</code>.</li></ol>
 <p>Para toda a equipe, a TI pode instalar com a pasta compartilhada já configurada. O passo a passo está no manual, no capítulo de implantação.</p>
 <p><a class="btn ghost" href="/manual/">Abrir o manual</a></p>
 </section>""", ' data-page="baixar"')

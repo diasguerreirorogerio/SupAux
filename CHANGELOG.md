@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.49.0
+- Teste grátis emitido pelo servidor de licenças: `/licenca teste [e-mail]` libera 14 dias, com licença assinada, uma vez por computador; pedir de novo não prorroga. O teste não tem tolerância depois do prazo e avisa 3 dias antes.
+- Com servidor de licenças configurado, o teste local (que dava para reiniciar apagando um arquivo) deixa de existir: sem licença o SupAux mostra como pedir o teste ou ativar a chave.
+- O servidor limita 10 testes novos por endereço por dia e lista os testes em `GET /admin/testes`.
+
 ## 0.48.1
 - A imagem Docker do servidor de licenças agora é construída e testada a cada mudança: o CI sobe o container, confere a saúde, o site, a administração, a emissão da licença assinada, que o container não roda como root e que o banco sobrevive a um reinício.
 

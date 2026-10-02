@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS pedidos (
     status TEXT NOT NULL DEFAULT 'pendente', preferencia TEXT NOT NULL DEFAULT '',
     pagamento TEXT NOT NULL DEFAULT '', criado TEXT NOT NULL, pago_em TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS testes (
+    maquina TEXT PRIMARY KEY, analista TEXT NOT NULL, computador TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '', inicio TEXT NOT NULL, validade TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ativacoes (
     chave TEXT NOT NULL, analista TEXT NOT NULL, computador TEXT NOT NULL,
     versao TEXT NOT NULL DEFAULT '', primeira TEXT NOT NULL, ultima TEXT NOT NULL,
@@ -148,3 +152,18 @@ class Store:
                              "pago_em = ? WHERE id = ?", (key, payment_id, stamp, order_id))
             self._db.commit()
         return self.get(key)
+
+    # ------------------------------ teste grátis (um por computador) ------------------------------ #
+    def trial_for(self, machine: str) -> dict | None:
+        rows = self._run("SELECT * FROM testes WHERE maquina = ?", (machine,))
+        return dict(rows[0]) if rows else None
+
+    def create_trial(self, machine: str, analyst: str, computer: str, email: str,
+                     start: date, expires: date) -> dict:
+        """Cria o teste do computador; se já existir (corrida entre dois pedidos), devolve o existente."""
+        self._run("INSERT OR IGNORE INTO testes VALUES (?,?,?,?,?,?)",
+                  (machine, analyst, computer, email, start.isoformat(), expires.isoformat()))
+        return self.trial_for(machine)  # type: ignore[return-value]
+
+    def list_trials(self) -> list[dict]:
+        return [dict(r) for r in self._run("SELECT * FROM testes ORDER BY inicio, maquina")]

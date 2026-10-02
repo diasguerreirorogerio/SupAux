@@ -70,7 +70,7 @@ Mostra `ok`, `AVISO` ou `FALHA` por item (chave privada × pública, token, Merc
 
 ## 8. Gerar o instalador
 
-*Actions → Gerar executável (Windows) → Run workflow* (ou crie uma Release com a tag da versão). No computador de teste: extraia, crie o `.env`, abra o SupAux, `/licenca ativar SUPX-…`, `/licenca` e `/licenca renovar`.
+*Actions → Gerar executável (Windows) → Run workflow* (ou crie uma Release com a tag da versão). No computador de teste: extraia, crie o `.env`, abra o SupAux e experimente `/licenca teste` (14 dias grátis, uma vez por computador); depois `/licenca ativar SUPX-…`, `/licenca` e `/licenca renovar`.
 
 ## 9. Antes do primeiro cliente
 

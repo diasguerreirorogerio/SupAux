@@ -236,7 +236,7 @@ class HybridAgent:
         if status.state != "livre":
             licensing.register_seat(self._team_dir(""), team.user_name(), team.machine_name())
         if status.state in ("vencendo", "tolerancia", "teste", "expirada", "invalida",
-                            "teste_expirado") or "⚠" in status.message:
+                            "teste_expirado", "sem_licenca") or "⚠" in status.message:
             notices.append(f"🔑 **Licença:** {status.message}")
         news = whatsnew.check_update(APP_VERSION)
         if news:
@@ -518,7 +518,8 @@ class HybridAgent:
             stamp = (str(path), 0, datetime.now().date())
         cached = getattr(self, "_license_cache", None)
         if cached is None or cached[0] != stamp:
-            cached = (stamp, licensing.evaluate(team_dir=team_dir))
+            cached = (stamp, licensing.evaluate(team_dir=team_dir,
+                                              server_trial=bool(license_client.server_url())))
             self._license_cache = cached
         return cached[1]
 
