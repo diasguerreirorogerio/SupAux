@@ -91,6 +91,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
 - [x] Instalação padronizada (`instalar.bat /equipe`), configuração padrão da equipe, `/equipe` e guia de implantação
 - [x] `/painel-equipe`: painel do gestor (consultas e notas por analista, exportável para Excel)
+- [x] `/passar`, `/lembrar-para` e `/recebidos`: passar atendimento e lembrar colegas pela pasta da equipe
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -129,6 +130,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
 | `/consultas-executadas [ia\|equipe\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
 | `/manual` | Abre o manual do usuário (com as telas) no navegador |
+| `/passar <analista> [recado]` | Passa o atendimento (resumo + recado) para um colega |
+| `/lembrar-para <analista> <quando> <texto>` | Lembrete que toca no computador de um colega |
+| `/recebidos [nº\|limpar]` | O que colegas enviaram para você |
 | `/painel-equipe [hoje\|semana\|mes\|N]` | Painel do gestor: consultas ao banco e notas por analista, na pasta da equipe |
 | `/equipe` | Mostra como este computador está ligado à pasta da equipe |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
@@ -695,6 +699,7 @@ core/query_log.py       Registro das consultas executadas (/consultas-executadas
 core/manual.py          Manual do usuário (/manual e menu da bandeja)
 core/team.py            Uso em equipe: analista, auditoria central, aviso de versão
 core/team_panel.py      Painel do gestor (/painel-equipe)
+core/handoff.py         Caixa de entrada da equipe (/passar, /lembrar-para, /recebidos)
 docs/manual/            Manual do usuário (index.html + telas em img/)
 scripts/gerar_manual.py Gera as telas do manual a partir das janelas reais
 scripts/configurar_equipe.py  Liga o computador à pasta da equipe / cria a estrutura da pasta

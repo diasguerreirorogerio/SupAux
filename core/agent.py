@@ -25,8 +25,8 @@ from typing import Callable, Protocol
 from core import help as command_help
 from core import whatsnew
 from core import llm_config
-from core import (aliases, conversation_export, db_compare, db_health, manual, query_log,
-                  sql_explain, team, team_panel, tickets, value_search)
+from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
+                  query_log, sql_explain, team, team_panel, tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -232,6 +232,9 @@ class HybridAgent:
         newer = team.newer_version(self._team_dir(""), APP_VERSION)
         if newer:
             notices.append(newer)
+        inbox = handoff.notice(handoff.pending(self._team_dir(""), team.user_name()))
+        if inbox:
+            notices.append(inbox)
         removed = purge_old(HISTORY_DIR, self.settings.history_retention_days)
         if removed:
             notices.append(f"🧹 {removed} conversa(s) com mais de "
@@ -454,6 +457,10 @@ class HybridAgent:
             "/novidades": (None, whatsnew.command),
             "/manual": (None, manual.command),
             "/painel-equipe": (None, self._team_panel),
+            "/passar": ("Resumindo o atendimento", self._pass_attendance),
+            "/lembrar-para": (None, self._remind_colleague),
+            "/recebidos": (None, lambda arg: handoff.inbox_report(
+                self._team_dir(""), team.user_name(), arg)),
             "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
@@ -871,6 +878,75 @@ class HybridAgent:
         folder = self.settings.team_folder.strip()
         return Path(folder) / sub if folder else None
 
+    def _colleague(self, name: str) -> tuple[Path, str] | str:
+        """(pasta da equipe, analista) ou a mensagem de erro para o chat."""
+        folder = self._team_dir("")
+        if folder is None:
+            return ("Isto usa a pasta da equipe, que não está configurada "
+                    "(Configurações → IA / RAG → Pasta da equipe).")
+        who = team._slug(name)
+        if who == team.user_name():
+            return "Escolha um colega: isto enviaria para você mesmo."
+        return folder, who
+
+    def _unknown_note(self, folder: Path, who: str) -> str:
+        if who in handoff.known_analysts(folder):
+            return ""
+        return (f"\n\n*⚠ Não encontrei `{who}` entre quem já usou o SupAux nesta pasta. "
+                "Confira o nome do usuário do Windows do colega.*")
+
+    def _pass_attendance(self, arg: str) -> str:
+        """/passar <analista> [recado]: envia o resumo do atendimento para um colega."""
+        name, _, message = arg.strip().partition(" ")
+        if not name:
+            return ("Uso: `/passar <analista> [recado]` — ex.: `/passar maria cliente aguarda "
+                    "retorno até 17h`. Envia o resumo deste atendimento para a caixa dela.")
+        target = self._colleague(name)
+        if isinstance(target, str):
+            return target
+        folder, who = target
+        has_conversation = any(w == "Usuário" and not t.strip().startswith("/")
+                               for _, w, t in self.transcript)
+        if not has_conversation and not message.strip():
+            return "Ainda não há atendimento para passar. Escreva um recado: `/passar maria <recado>`."
+        unknown = self._unknown_note(folder, who)  # antes: o envio cria a pasta da pessoa
+        parts = [f"**Atendimento passado por {team.user_name()}**"]
+        if message.strip():
+            parts += ["", f"**Recado:** {message.strip()}"]
+        if has_conversation:
+            parts += ["", self._summarize()]
+        try:
+            handoff.send(folder, team.user_name(), who, handoff.KIND_ATTENDANCE, "\n".join(parts))
+        except OSError as exc:
+            return f"⚠ Não foi possível enviar: a pasta da equipe não respondeu ({exc})."
+        return (f"📨 Atendimento enviado para **{who}** (resumo{' e recado' if message.strip() else ''}). "
+                "A pessoa vê ao abrir o SupAux ou com `/recebidos`." + unknown)
+
+    def _remind_colleague(self, arg: str) -> str:
+        """/lembrar-para <analista> <quando> <texto>: lembrete que toca no computador do colega."""
+        name, _, rest = arg.strip().partition(" ")
+        spec, _, text = rest.strip().partition(" ")
+        usage = ("Uso: `/lembrar-para <analista> <quando> <texto>` — ex.: "
+                 "`/lembrar-para maria 15h retornar ao cliente Silva`.")
+        if not name or not spec or not text.strip():
+            return usage
+        target = self._colleague(name)
+        if isinstance(target, str):
+            return target
+        folder, who = target
+        try:
+            when = reminders.parse_when(spec)
+        except ValueError as exc:
+            return f"⚠ {exc}. {usage}"
+        unknown = self._unknown_note(folder, who)
+        try:
+            handoff.send(folder, team.user_name(), who, handoff.KIND_REMINDER,
+                         f"{text.strip()} (de {team.user_name()})", due=when)
+        except OSError as exc:
+            return f"⚠ Não foi possível enviar: a pasta da equipe não respondeu ({exc})."
+        return (f"⏰ Lembrete enviado para **{who}** para **{when:%d/%m %H:%M}**: "
+                f"{text.strip()}" + unknown)
+
     def _team_panel(self, arg: str) -> str:
         """/painel-equipe [hoje|semana|mes|N]: visão do gestor (pasta da equipe)."""
         folder = self._team_dir("")
@@ -1065,6 +1141,7 @@ class HybridAgent:
                 "/nota": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
+                "/recebidos": [("limpar", "marca tudo como lido")],
                 "/painel-equipe": [("hoje", "só hoje"), ("semana", "7 dias"), ("mes", "30 dias")],
                 "/explicar-sql": queries,
                 "/saude-banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],

@@ -36,7 +36,7 @@ compartilhada** na rede.
    | Pasta | Analistas | TI / coordenação |
    |---|---|---|
    | `base\`, `consultas\`, `modelos\`, `roteiros\`, `glossario.txt`, `atalhos.txt` | leitura | leitura e escrita |
-   | `notas\`, `auditoria\` | leitura e escrita | leitura e escrita |
+   | `notas\`, `auditoria\`, `caixa\` | leitura e escrita | leitura e escrita |
    | `versao.txt`, `configuracao_padrao.json` | leitura | leitura e escrita |
 
    Cada analista só grava nos próprios arquivos (`notas\<cliente>\<analista>.md`,
