@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, llm_config, manual, team
+from core import autostart, handoff, llm_config, manual, team
 from core.export import EXPORT_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
@@ -33,6 +33,7 @@ ONBOARDING_KEY = "onboarding/api_key_offered"
 KB_POLL_INTERVAL_MS = 15_000
 REMINDER_POLL_INTERVAL_MS = 20_000
 MONITOR_POLL_INTERVAL_MS = 60_000
+INBOX_POLL_INTERVAL_MS = 60_000  # caixa de entrada da equipe (/passar, /lembrar-para)
 VERSION_POLL_INTERVAL_MS = 4 * 60 * 60 * 1000  # versao.txt da pasta da equipe
 INPUT_HISTORY_FILE = Path("data/historico_campo.json")
 MAX_CLIPBOARD_CHARS = 4000
@@ -106,6 +107,12 @@ class TrayApp(QObject):
         self._monitor_timer = QTimer(self, interval=MONITOR_POLL_INTERVAL_MS)
         self._monitor_timer.timeout.connect(self.chat.check_monitors)
         self._monitor_timer.start()
+
+        # Caixa de entrada da equipe: lembretes de colegas viram lembretes locais
+        self._inbox_notified: set[str] = set()
+        self._inbox_timer = QTimer(self, interval=INBOX_POLL_INTERVAL_MS)
+        self._inbox_timer.timeout.connect(self.check_team_inbox)
+        self._inbox_timer.start()
 
         # Versão nova publicada pela TI na pasta da equipe (versao.txt): avisa uma vez
         folder = self.settings.team_folder.strip()  # o aviso de abertura já sai pelo agente
@@ -598,6 +605,29 @@ class TrayApp(QObject):
         elif self.tray.isVisible():
             self.tray.showMessage("🔔 Monitor - SupAux", first,
                                   QSystemTrayIcon.MessageIcon.Warning, 15000)
+
+    def check_team_inbox(self) -> None:
+        """Lembretes enviados por colegas entram na lista local; atendimentos são avisados."""
+        folder = self.settings.team_folder.strip()
+        if not folder:
+            return
+        arrived = []
+        for item in handoff.pending(Path(folder), team.user_name()):
+            if item.kind == handoff.KIND_REMINDER and item.due_dt is not None:
+                self.reminders.add(item.due_dt, item.text)  # toca no horário, como os locais
+                handoff.mark_read(item)
+                self.chat.add_message(f"⏰ **{item.sender}** criou um lembrete para você "
+                                      f"({item.due}): {item.text}", "bot")
+                arrived.append(item)
+            elif str(item.path) not in self._inbox_notified:
+                self._inbox_notified.add(str(item.path))
+                arrived.append(item)
+        fresh = [i for i in arrived if i.kind != handoff.KIND_REMINDER]
+        if fresh:
+            self.chat.add_message(handoff.notice(handoff.pending(Path(folder), team.user_name())),
+                                  "bot")
+        if arrived:
+            self.notify(f"{len(arrived)} novo(s) de colegas. Veja no chat.")
 
     def check_team_version(self) -> None:
         """O SupAux fica aberto por dias: confere de tempos em tempos se há versão nova."""

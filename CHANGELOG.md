@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.40.0
+- `/passar <analista> [recado]`: passa o atendimento para um colega, com o resumo da conversa e o seu recado. A pessoa é avisada ao abrir o SupAux (e com o SupAux aberto, em até 1 minuto).
+- `/lembrar-para <analista> <quando> <texto>`: cria um lembrete que toca no computador do colega, no horário combinado (ex.: `/lembrar-para maria 15h retornar ao cliente Silva`).
+- `/recebidos [nº|limpar]`: lista o que os colegas enviaram; abrir um item o marca como lido.
+- Tudo pela pasta da equipe (`caixa\<analista>\`), cada envio num arquivo novo, sem conflito na rede.
+
 ## 0.39.0
 - `/painel-equipe [hoje|semana|mes|N dias]`: painel do gestor com o que a equipe fez no período: consultas ao banco por analista (inclusive as da IA, erros e tempo médio), consultas por banco, as mais lentas, erros recentes, notas de clientes por analista e os clientes com mais notas. Usa só a pasta da equipe; `/exportar` leva a tabela por analista ao Excel.
 

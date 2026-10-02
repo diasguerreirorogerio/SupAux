@@ -6,6 +6,7 @@ Estrutura da pasta (ex.: `\\\\servidor\\SupAux`), tudo opcional:
     consultas\\  modelos\\  roteiros\\   glossario.txt  atalhos.txt
     notas\\<cliente>\\<analista>.md    notas de clientes (um arquivo por analista)
     auditoria\\<analista>_<computador>.jsonl   consultas executadas no banco
+    caixa\\<analista>\\               atendimentos/lembretes enviados por colegas
     versao.txt            versão publicada pela TI (aviso de atualização)
     configuracao_padrao.json  configurações da empresa (Configurações → Exportar…)
 

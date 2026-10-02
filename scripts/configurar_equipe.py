@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from core.envfile import set_env_value  # noqa: E402
 from core.team import DEFAULTS_FILE, ENV_TEAM_FOLDER, VERSION_FILE  # noqa: E402
 
-SUBFOLDERS = ("base", "consultas", "modelos", "roteiros", "notas", "auditoria")
+SUBFOLDERS = ("base", "consultas", "modelos", "roteiros", "notas", "auditoria", "caixa")
 README = """Pasta da equipe do SupAux
 =========================
 
@@ -32,6 +32,7 @@ modelos\\         respostas prontas para o cliente (.md), usadas com /modelo
 roteiros\\        roteiros de diagnostico (.md), usados com /roteiro
 notas\\           notas de clientes (/nota). O SupAux grava aqui sozinho.
 auditoria\\       consultas executadas no banco por cada analista (somente o SQL).
+caixa\\          atendimentos e lembretes enviados entre colegas (/passar, /lembrar-para).
 glossario.txt    sinonimos da busca (opcional)
 atalhos.txt      atalhos de comando da equipe (opcional)
 {versao}       1a linha: versao publicada (ex.: 0.38.0); demais linhas: mensagem
