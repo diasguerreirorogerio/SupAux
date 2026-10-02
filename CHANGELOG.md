@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.39.0
+- `/painel-equipe [hoje|semana|mes|N dias]`: painel do gestor com o que a equipe fez no período: consultas ao banco por analista (inclusive as da IA, erros e tempo médio), consultas por banco, as mais lentas, erros recentes, notas de clientes por analista e os clientes com mais notas. Usa só a pasta da equipe; `/exportar` leva a tabela por analista ao Excel.
+
 ## 0.38.0
 - Instalação padronizada: `instalar.bat /equipe \\servidor\SupAux` já deixa o computador ligado à pasta da equipe.
 - Configuração padrão da empresa: a TI exporta as configurações para a pasta da equipe e todos os SupAux aplicam ao abrir, inclusive quando ela muda. Tema, atalhos e fonte de cada um não são alterados.

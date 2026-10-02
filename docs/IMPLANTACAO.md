@@ -140,6 +140,9 @@ atualização.
 - **Senhas e chaves:** ficam só no `.env` de cada computador. Não vão para backups,
   exportações nem para a pasta da equipe.
 
+- **Painel do gestor:** `/painel-equipe [hoje|semana|mes|N]` resume a auditoria e as notas
+  da pasta da equipe por analista (consultas, erros, tempo, notas). `/exportar` leva ao Excel.
+
 ## Checklist rápido
 
 - [ ] Pasta `\\servidor\SupAux` criada com `configurar_equipe.py --criar` e permissões

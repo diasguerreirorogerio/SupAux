@@ -26,7 +26,7 @@ from core import help as command_help
 from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, manual, query_log,
-                  sql_explain, team, tickets, value_search)
+                  sql_explain, team, team_panel, tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
@@ -453,6 +453,7 @@ class HybridAgent:
             "/online": (None, self._cmd_online),
             "/novidades": (None, whatsnew.command),
             "/manual": (None, manual.command),
+            "/painel-equipe": (None, self._team_panel),
             "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
@@ -870,6 +871,21 @@ class HybridAgent:
         folder = self.settings.team_folder.strip()
         return Path(folder) / sub if folder else None
 
+    def _team_panel(self, arg: str) -> str:
+        """/painel-equipe [hoje|semana|mes|N]: visão do gestor (pasta da equipe)."""
+        folder = self._team_dir("")
+        if folder is None:
+            return ("O painel usa a pasta da equipe, que não está configurada "
+                    "(Configurações → IA / RAG → Pasta da equipe).")
+        period = team_panel.parse_period(arg)
+        if isinstance(period, str):
+            return period
+        days, label = period
+        text, table = team_panel.build(self.query_log, folder, days, label)
+        if table.rows:
+            self._last_result = (table, "painel_equipe")  # /exportar leva ao Excel
+        return text
+
     def _notebook(self) -> notes.NoteBook:
         """Notas locais + da equipe (pasta compartilhada, se configurada)."""
         return notes.NoteBook(notes.NOTES_DIR, self._team_dir("notas"))
@@ -1049,6 +1065,7 @@ class HybridAgent:
                 "/nota": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
+                "/painel-equipe": [("hoje", "só hoje"), ("semana", "7 dias"), ("mes", "30 dias")],
                 "/explicar-sql": queries,
                 "/saude-banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
                 "/comparar": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
