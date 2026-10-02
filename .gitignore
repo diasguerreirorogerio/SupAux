@@ -30,3 +30,9 @@ dist/
 data/licenca.json
 data/teste.json
 data/.licenca_visto
+
+# Servidor de licencas: segredos e dados de producao
+servidor_licencas/.env
+servidor_licencas/precos.json
+servidor_licencas/*.db
+licencas.db

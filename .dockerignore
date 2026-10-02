@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+data
+build
+dist
+tests
+docs/IMPLANTACAO.md
+servidor_licencas/.env
+servidor_licencas/precos.json
+servidor_licencas/*.db
+*.privada.txt
