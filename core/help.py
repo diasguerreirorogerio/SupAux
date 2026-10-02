@@ -70,6 +70,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("sistema", "⚙ Sistema", [
         ("/manual", "Abre o manual do usuário, com as telas e o passo a passo"),
         ("/equipe", "Mostra como este computador está ligado à pasta da equipe"),
+        ("/licenca [ativar <arquivo>]", "Mostra a licença (validade e vagas) ou ativa um arquivo de licença"),
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/online", "Tenta reconectar à OpenAI agora"),

@@ -136,6 +136,23 @@ def install_translations(app: QApplication) -> None:
 
 
 # --------------------------------------------------------------------------- #
+def _license_roundtrip() -> bool:
+    """Assina e confere uma licença com chaves descartáveis (prova que a criptografia está no pacote)."""
+    from datetime import date
+
+    from core import license as licensing
+
+    private, public = licensing.generate_keys()
+    payload = licensing.issue(private, "Autoteste", "equipe", 1, date(2099, 1, 1))
+    ok = licensing.verify(payload, public)["cliente"] == "Autoteste"
+    payload["dados"]["vagas"] = 99  # adulterada: precisa ser recusada
+    try:
+        licensing.verify(payload, public)
+        return False
+    except licensing.LicenseError:
+        return ok
+
+
 def run_selftest(result_file: Path) -> int:
     """Autoteste do pacote (CI do .exe): sobe o agente e a janela sem bandeja nem IA e
     confere o essencial. Grava o resultado em `result_file`; sai com 0 se tudo certo."""
@@ -164,6 +181,8 @@ def run_selftest(result_file: Path) -> int:
         check("banco só leitura (sqlglot)", "bloqueada" in agent.invoke("/sql DELETE FROM x"))
         check("/explicar-sql", "O que a consulta faz" in agent.invoke(
             "/explicar-sql SELECT id FROM t WHERE a = 1"))
+        check("/licenca", "Licença" in agent.invoke("/licenca"))
+        check("assinatura de licença (cryptography)", _license_roundtrip())
         from gui.chat_window import ChatWindow
 
         window = ChatWindow(agent)

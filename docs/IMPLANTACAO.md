@@ -36,7 +36,7 @@ compartilhada** na rede.
    | Pasta | Analistas | TI / coordenação |
    |---|---|---|
    | `base\`, `consultas\`, `modelos\`, `roteiros\`, `glossario.txt`, `atalhos.txt` | leitura | leitura e escrita |
-   | `notas\`, `auditoria\`, `caixa\` | leitura e escrita | leitura e escrita |
+   | `notas\`, `auditoria\`, `caixa\`, `licencas\` | leitura e escrita | leitura e escrita |
    | `versao.txt`, `configuracao_padrao.json` | leitura | leitura e escrita |
 
    Cada analista só grava nos próprios arquivos (`notas\<cliente>\<analista>.md`,
@@ -143,7 +143,18 @@ Quem estiver com versão anterior vê o aviso ao abrir e também com o SupAux ab
 (conferido a cada 4 horas). Configurações, notas e histórico são mantidos na
 atualização.
 
-## 7. Auditoria e LGPD
+## 7. Licença (versão comercial)
+
+- A licença é um arquivo `licenca.json` assinado pelo fornecedor. Coloque-o em
+  `\\servidor\SupAux\licenca.json` e todos os analistas ficam cobertos (ou ative em cada computador
+  com `/licenca ativar <arquivo>`).
+- `/licenca` mostra validade e analistas em uso × contratados. Cada analista registra o uso em
+  `licencas\` (leitura e escrita para os analistas).
+- Sem licença: 14 dias de teste. Aviso 15 dias antes de vencer e 15 dias de tolerância depois; em
+  seguida banco, IA e equipe são bloqueados. Manual, busca, notas e histórico continuam liberados.
+- Passar do número de vagas apenas avisa. O relógio do computador voltado para trás não prorroga a licença.
+
+## 8. Auditoria e LGPD
 
 - **O que fica registrado:** em `auditoria\` fica cada consulta ao banco (via `/sql`,
   `/rodar` ou IA), com analista, computador, banco, linhas, tempo e erro. Os resultados
@@ -168,3 +179,4 @@ atualização.
 - [ ] SupAux instalado com `/equipe` (ou `.env` com `SUPAUX_EQUIPE`)
 - [ ] `/equipe` e `/diagnostico` conferidos num computador
 - [ ] `versao.txt` publicado
+- [ ] Licença do SupAux (`licenca.json` na pasta da equipe), se o build for comercial

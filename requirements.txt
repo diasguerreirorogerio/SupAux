@@ -32,5 +32,8 @@ openpyxl>=3.1              # Leitura de planilhas .xlsx
 psycopg[binary]>=3.1
 sqlglot>=25.0              # Parser SQL para validar consultas read-only
 
+# --- Licenca (assinatura Ed25519, verificada offline) ---------
+cryptography>=42
+
 # --- Build do executavel (opcional) --------------------------
 # pyinstaller>=6.0

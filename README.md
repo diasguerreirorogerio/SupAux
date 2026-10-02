@@ -88,6 +88,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/onde-esta`: em que tabelas e colunas um valor aparece
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
+- [x] Controle de licença offline (arquivo assinado Ed25519, `/licenca`, teste de 14 dias, vagas por analista); servidor de licenças e pagamento ficam para as próximas fases
 - [x] Executável pelo GitHub (`.github/workflows/build-exe.yml`): monta o `SupAux.exe` num Windows, testa por dentro (`--selftest`) e publica o `.zip`
 - [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
 - [x] Instalação padronizada (`instalar.bat /equipe`), configuração padrão da equipe, `/equipe` e guia de implantação
@@ -520,6 +521,21 @@ Cada analista instala o SupAux no próprio computador e todos apontam para a mes
   [`docs/IMPLANTACAO.md`](docs/IMPLANTACAO.md).
 - Para a IA central sem chave em cada máquina, use um gateway da empresa (Azure
   OpenAI, LiteLLM, Ollama…) em Configurações → IA / RAG → *Provedor compatível*.
+
+## Licença (versão comercial)
+
+A versão do repositório é **livre**: nenhuma licença é exigida. O build comercial embute a chave
+pública do fornecedor (variável do GitHub `SUPAUX_LICENSE_PUBLIC_KEY`) e passa a exigir licença.
+
+```
+python scripts/emitir_licenca.py chaves --saida chaves                # uma vez; guarde a .privada.txt em segredo
+python scripts/emitir_licenca.py emitir --chave chaves.privada.txt --cliente "Empresa X" \
+        --plano equipe --vagas 10 --validade 2027-06-30 --saida licenca.json
+```
+
+O cliente ativa com `/licenca ativar licenca.json` ou a TI coloca `licenca.json` na pasta da equipe.
+Sem licença: 14 dias de teste; 15 dias de aviso antes e 15 de tolerância depois do vencimento;
+depois, banco, IA e equipe são bloqueados (manual, busca e notas locais continuam).
 
 ## Manual do usuário
 
