@@ -37,7 +37,9 @@ def build_from_env(env=None):
                           env.get("LICENCAS_URL_SITE", "").strip())
     else:
         store = Store(env.get("LICENCAS_BANCO", "licencas.db"))
-    return create_app(store, key, env.get("LICENCAS_TOKEN_ADMIN", "").strip(), billing=billing)
+    site = env.get("LICENCAS_PASTA_SITE", "").strip() or str(ROOT / "site")
+    return create_app(store, key, env.get("LICENCAS_TOKEN_ADMIN", "").strip(), billing=billing,
+                      site_dir=site, manual_dir=ROOT / "docs" / "manual")
 
 
 def main() -> int:

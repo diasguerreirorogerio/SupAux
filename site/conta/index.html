@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minha conta — SupAux</title>
+<meta name="description" content="Veja sua licença, renove e pague.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body data-page="conta">
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/recursos/">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="wrap narrow" id="account">
+<h1>Minha conta</h1>
+<form id="login" class="card form">
+<p>Entre com a chave da licença e o e-mail cadastrado na compra.</p>
+<label>Chave da licença <input name="chave" required placeholder="SUPX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
+<label>E-mail <input name="email" type="email" required autocomplete="email"></label>
+<button class="btn" type="submit">Entrar</button>
+<p class="error" id="login-error" role="alert" hidden></p>
+</form>
+<div id="dashboard" hidden>
+<div class="row"><h2 id="who"></h2><button class="btn ghost small" id="logout" type="button">Sair</button></div>
+<div class="card" id="summary"></div>
+<h2>Renovar</h2>
+<form id="renew" class="card form">
+<label>Período <select name="periodo"><option value="anual">Anual</option><option value="mensal">Mensal</option></select></label>
+<label>Número de analistas <input name="vagas" type="number" min="1" max="1000"></label>
+<button class="btn" type="submit">Renovar e pagar</button>
+<p class="muted" id="renew-note"></p>
+<p class="error" id="renew-error" role="alert" hidden></p>
+</form>
+<h2>Analistas usando</h2>
+<div class="card"><ul id="analysts" class="plain"></ul></div>
+<h2>Pagamentos</h2>
+<div class="card"><table id="orders"><thead><tr><th>Data</th><th>Tipo</th><th>Período</th><th>Valor</th><th>Situação</th></tr></thead><tbody></tbody></table></div>
+<p><button class="btn ghost" id="file" type="button">Baixar arquivo da licença</button></p>
+<p class="muted">O arquivo serve para ativar sem internet (<code>/licenca ativar arquivo</code>) ou para a TI colocar na pasta da equipe e cobrir todos de uma vez.</p>
+</div>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -89,7 +89,8 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 - [x] Controle de licença offline (arquivo assinado Ed25519, `/licenca`, teste de 14 dias, vagas por analista)
-- [x] Pagamento da licença pelo Mercado Pago (`/licenca renovar`, webhook assinado, renovação e estorno); painel web do cliente fica para a próxima fase
+- [x] Site e painel do cliente (`site/`, `scripts/gerar_site.py`): planos, contratação, renovação e pagamento, arquivo da licença
+- [x] Pagamento da licença pelo Mercado Pago (`/licenca renovar`, webhook assinado, renovação e estorno)
 - [x] Servidor de licenças (`servidor_licencas/`): ativação por chave `SUPX-…`, renovação automática, vagas por analista e administração; o pagamento é a fase seguinte
 - [x] Executável pelo GitHub (`.github/workflows/build-exe.yml`): monta o `SupAux.exe` num Windows, testa por dentro (`--selftest`) e publica o `.zip`
 - [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
@@ -536,7 +537,7 @@ python scripts/emitir_licenca.py emitir --chave chaves.privada.txt --cliente "Em
 ```
 
 O cliente ativa com `/licenca ativar licenca.json`, ou com a chave (`/licenca ativar SUPX-XXXX-XXXX-XXXX`) quando há servidor de licenças (`servidor_licencas/README.md`), ou a TI coloca `licenca.json` na pasta da equipe.
-Renovar: `/licenca renovar` (link do Mercado Pago) e depois `/licenca atualizar`.
+Renovar: `/licenca renovar` (link do Mercado Pago) e depois `/licenca atualizar`, ou pelo site (`/conta/`). O site é gerado por `python scripts/gerar_site.py` e servido pelo servidor de licenças.
 Sem licença: 14 dias de teste; 15 dias de aviso antes e 15 de tolerância depois do vencimento;
 depois, banco, IA e equipe são bloqueados (manual, busca e notas locais continuam).
 

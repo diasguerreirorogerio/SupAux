@@ -106,6 +106,12 @@ class Store:
                    order["valor_centavos"], now.isoformat(timespec="seconds")))
         return self.get_order(order["id"])  # type: ignore[return-value]
 
+    def orders_for_key(self, key: str) -> list[dict]:
+        return [dict(r) for r in self._run(
+            "SELECT id, tipo, plano, vagas, periodo, valor_centavos, status, criado, pago_em "
+            "FROM pedidos WHERE chave = ? AND status != 'falhou' ORDER BY criado DESC",
+            (normalize_key(key),))]
+
     def get_order(self, order_id: str) -> dict | None:
         rows = self._run("SELECT * FROM pedidos WHERE id = ?", (order_id,))
         return dict(rows[0]) if rows else None

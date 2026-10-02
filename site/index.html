@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SupAux — suporte técnico com consulta segura ao banco</title>
+<meta name="description" content="O assistente de suporte técnico que fica na bandeja do Windows: responde pela sua base de conhecimento e consulta o banco só em leitura.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/" aria-current="page">Início</a><a href="/recursos/">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="hero"><div class="wrap">
+<h1>O suporte técnico que consulta o banco <em>sem poder alterar nada</em></h1>
+<p class="lead">O SupAux fica na bandeja do Windows. Pergunte em português, e ele responde pela sua base de conhecimento, executa consultas de diagnóstico no PostgreSQL <b>somente leitura</b> e ajuda a registrar o atendimento. Funciona até sem internet e sem chave de IA.</p>
+<p class="cta"><a class="btn" href="/planos/">Ver planos</a> <a class="btn ghost" href="/baixar/">Baixar</a></p>
+<figure class="shot"><img src="/manual/img/03_pergunta.png" alt="Conversa no SupAux: o analista descreve o problema e recebe o passo a passo com as fontes" width="480"></figure>
+</div></section>
+<section class="wrap grid3">
+<article class="card"><h2>Banco só em leitura</h2><p>Todo comando SQL é analisado antes de rodar e qualquer escrita é bloqueada. O usuário do banco também é só de leitura: duas camadas de proteção.</p></article>
+<article class="card"><h2>Responde pela sua base</h2><p>Manuais, notas de versão e scripts ficam numa pasta sua. A busca funciona offline; com IA, as respostas citam as fontes.</p></article>
+<article class="card"><h2>Feito para equipes</h2><p>Pasta compartilhada na rede, configuração central, atendimentos passados entre colegas e painel do gestor, sem servidor próprio.</p></article>
+</section>
+<section class="wrap">
+<h2>Como funciona</h2>
+<ol class="steps">
+<li><b>Instale</b> em cada computador (com ou sem Python) e aponte para a pasta da equipe.</li>
+<li><b>Pergunte</b> pelo atalho do teclado. O chat entende perguntas livres e comandos como <code>/sql</code>, <code>/buscar</code> e <code>/nota</code>.</li>
+<li><b>Resolva</b> com a resposta, a consulta e o resumo do atendimento, e registre tudo para o próximo colega.</li>
+</ol>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

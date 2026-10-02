@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import date, datetime
+from pathlib import Path
 from typing import Callable
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from core import license as licensing
 from servidor_licencas.billing import Billing, BillingError
+from servidor_licencas.portal import Limiter, Sessions, same_email
 from servidor_licencas.mercadopago import GatewayError
 from servidor_licencas.store import SEAT_WINDOW_DAYS, Store, normalize_key
 
@@ -57,13 +59,24 @@ class RenewalIn(BaseModel):
     vagas: int | None = Field(default=None, ge=1, le=100000)
 
 
+class PortalLogin(BaseModel):
+    chave: str = Field(min_length=4, max_length=64)
+    email: str = Field(min_length=3, max_length=200)
+
+
+class PortalRenewal(BaseModel):
+    periodo: str
+    vagas: int | None = Field(default=None, ge=1, le=100000)
+
+
 class Seats(BaseModel):
     vagas: int = Field(ge=1, le=100000)
 
 
 def create_app(store: Store, private_key: str, admin_token: str = "",
                now: Callable[[], datetime] = datetime.now,
-               billing: Billing | None = None) -> FastAPI:
+               billing: Billing | None = None, site_dir: str | Path | None = None,
+               manual_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(title="Servidor de licenças do SupAux", docs_url=None, redoc_url=None)
 
     def admin(authorization: str = Header(default="")) -> None:
@@ -198,5 +211,69 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
     def orders() -> list[dict]:
         return store.list_orders()
 
+    # ------------------------------ painel do cliente ------------------------------ #
+    sessions, limiter = Sessions(private_key), Limiter()
+
+    def customer(authorization: str = Header(default="")) -> dict:
+        key = sessions.read(authorization.removeprefix("Bearer ").strip(), now())
+        row = store.get(key) if key else None
+        if row is None:
+            raise HTTPException(401, "sessão inválida ou vencida; entre de novo")
+        return row
+
+    @app.post("/portal/entrar")
+    def portal_login(body: PortalLogin, request: Request) -> dict:
+        moment = now()
+        who = f"{normalize_key(body.chave)}|{request.client.host if request.client else ''}"
+        if limiter.blocked(who, moment):
+            raise HTTPException(429, "muitas tentativas; espere 15 minutos e tente de novo")
+        row = store.get(body.chave)
+        if row is None or not same_email(row["email"], body.email):
+            limiter.fail(who, moment)  # mesma resposta para chave errada e e-mail errado
+            raise HTTPException(401, "chave ou e-mail incorretos")
+        limiter.reset(who)
+        return {"token": sessions.issue(row["chave"], moment), "horas": 2}
+
+    @app.get("/portal/minha-licenca")
+    def portal_license(row: dict = Depends(customer)) -> dict:
+        moment = now()
+        expires = date.fromisoformat(row["validade"])
+        return {
+            "chave": row["chave"], "cliente": row["cliente"], "plano": row["plano"],
+            "vagas": row["vagas"], "validade": row["validade"], "situacao": row["situacao"],
+            "dias_restantes": (expires - moment.date()).days,
+            "analistas_ativos": sorted(store.active_analysts(row["chave"], moment)),
+            "ativacoes": store.activations(row["chave"]),
+            "pedidos": [{**{k: v for k, v in o.items() if k != "valor_centavos"},
+                         "valor": o["valor_centavos"] / 100}
+                        for o in store.orders_for_key(row["chave"])],
+            "pagamento_disponivel": billing is not None and row["plano"] in billing.prices,
+        }
+
+    @app.post("/portal/renovar")
+    def portal_renew(body: PortalRenewal, row: dict = Depends(customer)) -> dict:
+        try:
+            return sales().renewal_order(row["chave"], body.periodo, body.vagas, now())
+        except BillingError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except GatewayError as exc:
+            raise HTTPException(502, "não foi possível criar o pagamento agora; tente de novo") from exc
+
+    @app.get("/portal/licenca.json")
+    def portal_license_file(row: dict = Depends(customer)) -> dict:
+        """Arquivo de licença assinado, para ativar offline ou pôr na pasta da equipe (não ocupa vaga)."""
+        if row["situacao"] != "ativa":
+            raise HTTPException(403, "esta licença está suspensa; fale com o fornecedor")
+        expires = date.fromisoformat(row["validade"])
+        return licensing.issue(private_key, row["cliente"], row["plano"], row["vagas"], expires,
+                               today=now().date(), license_id=row["chave"],
+                               extra={"chave": row["chave"]})
+
     app.state.normalize_key = normalize_key
+    if site_dir and Path(site_dir).is_dir():  # o site e o painel saem do mesmo servidor
+        from fastapi.staticfiles import StaticFiles
+
+        if manual_dir and Path(manual_dir).is_dir():
+            app.mount("/manual", StaticFiles(directory=str(manual_dir), html=True), name="manual")
+        app.mount("/", StaticFiles(directory=str(site_dir), html=True), name="site")
     return app

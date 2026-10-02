@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursos — SupAux</title>
+<meta name="description" content="Tudo o que o SupAux faz: base de conhecimento, banco de dados, atendimento, e-mail e chamados, relatórios.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/recursos/" aria-current="page">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="wrap prose">
+<h1>Recursos</h1>
+<h2>Base de conhecimento e busca</h2>
+<p>Busca em PDFs, Word, planilhas e textos da sua pasta, com glossário de sinônimos (NF = nota fiscal). <code>/procurar</code> varre base, conversas, notas, consultas, modelos e roteiros de uma vez.</p>
+<h2>Banco de dados (PostgreSQL)</h2>
+<ul><li><code>/sql</code> executa consultas de leitura, com limite de linhas e de tempo.</li>
+<li><code>/explicar-sql</code> explica o que a consulta faz e avisa sobre lentidão.</li>
+<li><code>/saude-banco</code> mostra o que está lento ou travado; <code>/onde-esta</code> acha um valor no banco.</li>
+<li>Vários bancos (produção, homologação) com troca rápida por <code>/banco</code>.</li></ul>
+<h2>Atendimento</h2>
+<ul><li>Notas por cliente, modelos de resposta, roteiros de diagnóstico e lembretes.</li>
+<li><code>/resumo</code> e <code>/para-cliente</code> montam o resumo e reescrevem a resposta em linguagem clara.</li>
+<li>E-mail e abertura de chamado no seu sistema, sempre com confirmação antes de enviar.</li></ul>
+<h2>Funciona sem IA</h2>
+<p>Sem chave da OpenAI ou sem crédito, o SupAux segue buscando na base e executando comandos. Também aceita servidores de IA da sua empresa (Azure, Ollama, LM Studio).</p>
+<h2>Relatórios</h2>
+<p>Painel do dia, perguntas frequentes e relatório do mês, com exportação para o Excel.</p>
+<p><a class="btn" href="/manual/">Ver o manual completo</a></p>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
