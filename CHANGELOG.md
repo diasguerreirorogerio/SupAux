@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.48.1
+- A imagem Docker do servidor de licenças agora é construída e testada a cada mudança: o CI sobe o container, confere a saúde, o site, a administração, a emissão da licença assinada, que o container não roda como root e que o banco sobrevive a um reinício.
+
 ## 0.48.0
 - Kit para colocar o servidor no ar: `Dockerfile` enxuto (sem Qt nem LangChain), `docker-compose.yml` com HTTPS automático (Caddy), `Caddyfile` e `.env.exemplo`.
 - `scripts/verificar_venda.py`: confere se está tudo pronto para vender (chave privada × pública do build, token de administrador, Mercado Pago, endereço público, preços de exemplo, site) e, com `--servidor`, testa o servidor no ar. Reprova com código 1 se houver falha.

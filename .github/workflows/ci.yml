@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:  # rodar a mão num branch (Actions > CI > Run workflow)
 
 permissions:
   contents: read
@@ -91,3 +92,52 @@ jobs:
         run: .venv\Scripts\python -m pip install pytest pyflakes
       - name: Testes (integração com PostgreSQL é pulada)
         run: .venv\Scripts\python -m pytest -q
+
+  imagem-servidor:
+    name: Imagem do servidor de licenças (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir a imagem
+        run: docker build -f servidor_licencas/Dockerfile -t supaux-licencas .
+      - name: Compose válido (com .env e preços de exemplo)
+        working-directory: servidor_licencas
+        run: |
+          cp .env.exemplo .env && echo "DOMINIO=licencas.exemplo.com.br" >> .env
+          cp precos.exemplo.json precos.json
+          docker compose config --quiet
+      - name: Subir o container e conferir
+        run: |
+          set -euo pipefail
+          KEY=$(docker run --rm supaux-licencas python -c "from core.license import generate_keys; print(generate_keys()[0])")
+          docker volume create supaux_dados
+          docker run -d --name lic -p 8080:8080 -v supaux_dados:/dados \
+            -e LICENCAS_CHAVE_PRIVADA="$KEY" -e LICENCAS_TOKEN_ADMIN=token-de-ci-com-mais-de-24-caracteres \
+            supaux-licencas
+          wait_healthy() {
+            for i in $(seq 1 40); do
+              s=$(docker inspect --format '{{.State.Health.Status}}' lic)
+              [ "$s" = "healthy" ] && return 0
+              sleep 2
+            done
+            docker logs lic; echo "container não ficou saudável"; return 1
+          }
+          wait_healthy
+          test "$(docker exec lic id -u)" = "10001"   # não roda como root
+          curl -fsS http://127.0.0.1:8080/saude | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:8080/ | grep -q "SupAux"
+          curl -fsS http://127.0.0.1:8080/planos/ | grep -q "Planos"
+          curl -fsS http://127.0.0.1:8080/manual/ | grep -q "<html"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/planos)" = "503"  # sem pagamento configurado
+          AUTH="Authorization: Bearer token-de-ci-com-mais-de-24-caracteres"
+          CHAVE=$(curl -fsS -X POST http://127.0.0.1:8080/admin/licencas -H "$AUTH" -H "Content-Type: application/json" \
+            -d '{"cliente":"CI","plano":"equipe","vagas":2,"validade":"2099-01-01"}' | python3 -c "import sys, json; print(json.load(sys.stdin)['chave'])")
+          curl -fsS -X POST http://127.0.0.1:8080/v1/licenca -H "Content-Type: application/json" \
+            -d "{\"chave\":\"$CHAVE\",\"analista\":\"ci\",\"computador\":\"runner\"}" | grep -q assinatura
+          docker restart lic
+          wait_healthy
+          curl -fsS http://127.0.0.1:8080/admin/licencas -H "$AUTH" | grep -q "$CHAVE"   # o banco sobreviveu ao reinício
+      - name: Logs do container (se algo falhou)
+        if: failure()
+        run: docker logs lic || true
