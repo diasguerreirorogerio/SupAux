@@ -5,6 +5,8 @@ Guarda as licenças vendidas, conta as vagas por **analista** e entrega a cada S
 
 ## Subir
 
+**Em produção:** use o kit com Docker e HTTPS automático (`docker-compose.yml`, `Caddyfile`, `.env.exemplo`) e siga `docs/COLOCAR_A_VENDA.md`; `python scripts/verificar_venda.py --servidor https://…` confere tudo. O que segue é o jeito manual (testes locais):
+
 ```
 pip install -r servidor_licencas/requirements.txt
 python scripts/emitir_licenca.py chaves --saida chaves        # uma vez

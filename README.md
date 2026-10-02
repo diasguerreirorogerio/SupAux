@@ -89,6 +89,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 - [x] Controle de licença offline (arquivo assinado Ed25519, `/licenca`, teste de 14 dias, vagas por analista)
+- [x] Kit de implantação do servidor (Docker + HTTPS), `scripts/verificar_venda.py` e guia `docs/COLOCAR_A_VENDA.md`
 - [x] Site e painel do cliente (`site/`, `scripts/gerar_site.py`): planos, contratação, renovação e pagamento, arquivo da licença
 - [x] Pagamento da licença pelo Mercado Pago (`/licenca renovar`, webhook assinado, renovação e estorno)
 - [x] Servidor de licenças (`servidor_licencas/`): ativação por chave `SUPX-…`, renovação automática, vagas por analista e administração; o pagamento é a fase seguinte

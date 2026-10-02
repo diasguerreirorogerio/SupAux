@@ -1,0 +1,39 @@
+# Servidor de licenças + HTTPS automático (Caddy). Veja docs/COLOCAR_A_VENDA.md.
+#   cd servidor_licencas && cp .env.exemplo .env && cp precos.exemplo.json precos.json  (edite os dois)
+#   docker compose up -d --build
+services:
+  servidor:
+    build:
+      context: ..
+      dockerfile: servidor_licencas/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LICENCAS_ARQUIVO_PRECOS: /app/precos.json
+      LICENCAS_URL_PUBLICA: https://${DOMINIO}
+    volumes:
+      - dados:/dados                              # banco de licenças (faça backup!)
+      - ./precos.json:/app/precos.json:ro
+      - ../site/config.js:/app/site/config.js:ro  # download e contato, sem refazer a imagem
+    expose:
+      - "8080"                                    # só o Caddy enxerga; não publique esta porta
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+    depends_on:
+      - servidor
+
+volumes:
+  dados:
+  caddy_dados:
+  caddy_config:

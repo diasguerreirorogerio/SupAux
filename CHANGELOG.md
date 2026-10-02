@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.48.0
+- Kit para colocar o servidor no ar: `Dockerfile` enxuto (sem Qt nem LangChain), `docker-compose.yml` com HTTPS automático (Caddy), `Caddyfile` e `.env.exemplo`.
+- `scripts/verificar_venda.py`: confere se está tudo pronto para vender (chave privada × pública do build, token de administrador, Mercado Pago, endereço público, preços de exemplo, site) e, com `--servidor`, testa o servidor no ar. Reprova com código 1 se houver falha.
+- Guia `docs/COLOCAR_A_VENDA.md`: a ordem completa, do par de chaves ao ensaio com pagamento de teste.
+
 ## 0.47.0
 - Site do SupAux (pasta `site/`): apresentação, recursos, uso em equipe, segurança, planos com contratação online, instalação e o manual. Servido pelo mesmo servidor de licenças.
 - Painel do cliente (`/conta/`): entra com a chave da licença e o e-mail da compra; mostra a situação, a validade, os analistas usando e os pagamentos; permite renovar e pagar pelo Mercado Pago e baixar o arquivo da licença para ativar sem internet ou colocar na pasta da equipe.

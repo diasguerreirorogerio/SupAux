@@ -86,6 +86,19 @@ def generate_keys() -> tuple[str, str]:
     return base64.b64encode(raw_private).decode(), base64.b64encode(raw_public).decode()
 
 
+def public_from_private(private_key: str) -> str:
+    """Chave pública (base64) que corresponde a uma chave privada; ValueError se a privada for inválida."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    try:
+        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(private_key.strip(), validate=True))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("chave privada inválida (esperado o texto gerado por `emitir_licenca.py chaves`)") from exc
+    return base64.b64encode(key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+
+
 def sign(data: dict, private_key: str) -> dict:
     """Licença pronta para gravar: {"dados": {...}, "assinatura": "<base64>"}."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
