@@ -1,5 +1,13 @@
 # Novidades do SupAux
 
+## 0.44.0
+- Controle de licença: o SupAux passa a conferir um arquivo de licença assinado (cliente, plano, vagas e validade), sem precisar de internet. A versão livre continua sem exigir nada; o build comercial embute a chave pública do fornecedor.
+- `/licenca` mostra a situação (validade, analistas em uso × contratados) e `/licenca ativar <arquivo>` ativa uma licença. A TI pode deixar `licenca.json` na pasta da equipe para cobrir todos.
+- Sem licença há 14 dias de teste. Aviso 15 dias antes de vencer e 15 dias de tolerância depois; então banco, IA e equipe são bloqueados, mas manual, busca, notas e histórico seguem liberados.
+- Vagas: cada analista registra o uso em `licencas\` na pasta da equipe; passar do contratado só avisa.
+- Ferramenta do fornecedor `scripts/emitir_licenca.py` (gera as chaves e emite licenças). A chave privada nunca entra no repositório.
+- O autoteste do `.exe` confere também a assinatura de licenças.
+
 ## 0.43.0
 - Executável pelo GitHub: a rotina "Gerar executável (Windows)" monta o `SupAux.exe` num Windows do GitHub, abre o programa por dentro para conferir que tudo funciona e deixa o `.zip` para baixar (ou anexa à Release quando você cria uma versão).
 - Correção no pacote do `.exe`: o `/sql` e o `/explicar-sql` precisam dos módulos do `sqlglot` e do driver do PostgreSQL, que agora entram no pacote.

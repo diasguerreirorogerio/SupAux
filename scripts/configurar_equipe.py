@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from core.envfile import set_env_value  # noqa: E402
 from core.team import DEFAULTS_FILE, ENV_TEAM_FOLDER, VERSION_FILE  # noqa: E402
 
-SUBFOLDERS = ("base", "consultas", "modelos", "roteiros", "notas", "auditoria", "caixa")
+SUBFOLDERS = ("base", "consultas", "modelos", "roteiros", "notas", "auditoria", "caixa", "licencas")
 README = """Pasta da equipe do SupAux
 =========================
 
@@ -33,12 +33,14 @@ roteiros\\        roteiros de diagnostico (.md), usados com /roteiro
 notas\\           notas de clientes (/nota). O SupAux grava aqui sozinho.
 auditoria\\       consultas executadas no banco por cada analista (somente o SQL).
 caixa\\          atendimentos e lembretes enviados entre colegas (/passar, /lembrar-para).
+licencas\\       vagas em uso: cada analista grava o proprio arquivo (licenca da empresa).
+licenca.json     licenca do SupAux da empresa (se houver): vale para todos os analistas.
 glossario.txt    sinonimos da busca (opcional)
 atalhos.txt      atalhos de comando da equipe (opcional)
 {versao}       1a linha: versao publicada (ex.: 0.38.0); demais linhas: mensagem
 {padrao}  configuracoes da empresa: no SupAux, Configuracoes -> Exportar...
 
-Permissoes sugeridas: analistas com leitura em tudo e escrita em notas\\, auditoria\\ e caixa\\;
+Permissoes sugeridas: analistas com leitura em tudo e escrita em notas\\, auditoria\\, caixa\\ e licencas\\;
 somente a TI/coordenacao escreve no restante. Senhas NUNCA ficam aqui (ficam no .env
 de cada computador).
 """.format(versao=VERSION_FILE.ljust(15), padrao=DEFAULTS_FILE)

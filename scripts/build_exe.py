@@ -41,7 +41,32 @@ def make_icon() -> Path:
     return ICON
 
 
+LICENSE_KEY_FILE = ROOT / "core" / "license_key.py"
+
+
+def embed_public_key(public_key: str) -> str:
+    """Grava a chave pública de licenças no código a empacotar; devolve o texto original.
+
+    Sem chave (SUPAUX_PUBLIC_KEY vazia) o build é livre: nenhuma licença é exigida."""
+    original = LICENSE_KEY_FILE.read_text(encoding="utf-8")
+    if public_key:
+        LICENSE_KEY_FILE.write_text(
+            f'"""Chave pública de licenças (gravada pelo build comercial)."""\n'
+            f'PUBLIC_KEY = "{public_key}"\n', encoding="utf-8")
+    return original
+
+
 def main() -> None:
+    original_key = embed_public_key(os.environ.get("SUPAUX_PUBLIC_KEY", "").strip())
+    print("Build COMERCIAL: licença exigida." if os.environ.get("SUPAUX_PUBLIC_KEY", "").strip()
+          else "Build livre: nenhuma licença exigida.")
+    try:
+        build()
+    finally:
+        LICENSE_KEY_FILE.write_text(original_key, encoding="utf-8")  # não suja o repositório
+
+
+def build() -> None:
     icon = make_icon()
     hidden = [
         "tiktoken_ext", "tiktoken_ext.openai_public",  # tokenizer usado pelos embeddings
@@ -63,7 +88,7 @@ def main() -> None:
         cmd += ["--hidden-import", module]
     # Módulos carregados por nome em tempo de execução (o PyInstaller não os enxerga):
     # os dialetos do sqlglot (validação do SQL somente leitura) e o driver do PostgreSQL
-    for package in ("sqlglot", "psycopg", "psycopg_binary"):
+    for package in ("sqlglot", "psycopg", "psycopg_binary", "cryptography"):
         cmd += ["--collect-submodules", package]
     cmd.append(str(ROOT / "main.py"))
     print(" ".join(cmd))

@@ -24,3 +24,9 @@ data/knowledge_base/*
 build/
 dist/
 *.spec
+
+# Licenca: chaves privadas e licencas emitidas NUNCA vao para o repositorio
+*.privada.txt
+data/licenca.json
+data/teste.json
+data/.licenca_visto

@@ -45,8 +45,12 @@ jobs:
             throw "A tag $($env:GITHUB_REF_NAME) não bate com a versão do código (v$v). Crie a Release com a tag v$v."
           }
 
+      # Com a variável do repositório SUPAUX_LICENSE_PUBLIC_KEY (chave PÚBLICA de
+      # scripts/emitir_licenca.py chaves) o build exige licença; sem ela, é livre.
       - name: Gerar o executável
         shell: pwsh
+        env:
+          SUPAUX_PUBLIC_KEY: ${{ vars.SUPAUX_LICENSE_PUBLIC_KEY }}
         run: python scripts/build_exe.py
 
       - name: Autoteste do executável (abre o programa por dentro, sem IA nem bandeja)
@@ -64,6 +68,8 @@ jobs:
         id: zip
         shell: pwsh
         run: |
+          # o autoteste não pode deixar o período de teste da licença começado no pacote
+          Remove-Item "dist\SupAux\data\teste.json", "dist\SupAux\data\.licenca_visto" -Force -ErrorAction SilentlyContinue
           $nome = "SupAux-${{ steps.versao.outputs.versao }}-windows.zip"
           Compress-Archive -Path "dist\SupAux" -DestinationPath $nome
           $hash = (Get-FileHash $nome -Algorithm SHA256).Hash.ToLower()

@@ -29,6 +29,7 @@ from core import (aliases, conversation_export, db_compare, db_health, handoff, 
                   query_log, sql_explain, team, team_panel, tickets, value_search)
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
+from core import license as licensing
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -226,6 +227,12 @@ class HybridAgent:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""
         report = self.kb.reindex()
         notices = []
+        status = self._license()
+        if status.state != "livre":
+            licensing.register_seat(self._team_dir(""), team.user_name(), team.machine_name())
+        if status.state in ("vencendo", "tolerancia", "teste", "expirada", "invalida",
+                            "teste_expirado") or "⚠" in status.message:
+            notices.append(f"🔑 **Licença:** {status.message}")
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
@@ -289,7 +296,7 @@ class HybridAgent:
             reply = self._handle_command(text)
             if images:
                 reply += "\n\n*As imagens anexadas foram ignoradas: comandos não usam imagens.*"
-        elif self.llm_available:
+        elif self.llm_available and self._license().allowed:
             self._progress("Analisando a imagem" if images else "Pensando")
             reply = self._invoke_llm(text, images)
         else:
@@ -468,6 +475,7 @@ class HybridAgent:
             "/recebidos": (None, lambda arg: handoff.inbox_report(
                 self._team_dir(""), team.user_name(), arg)),
             "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
+            "/licenca": (None, self._cmd_license),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
         }
@@ -487,10 +495,32 @@ class HybridAgent:
             if alias is not None and depth == 0:  # atalho não chama outro atalho (sem laços)
                 return self._handle_command(aliases.expand(alias[0], arg), depth + 1)
             return self._unknown_command(cmd)
+        status = self._license()
+        if not status.allowed and cmd not in licensing.FREE_COMMANDS:
+            return licensing.blocked_reply(status, cmd)
         progress, handler = entry
         if progress:
             self._progress(progress)
         return handler(arg)
+
+    def _license(self) -> licensing.Status:
+        """Situação da licença (recalculada a cada dia ou quando o arquivo muda)."""
+        team_dir = self._team_dir("")
+        path = licensing.find_license_file(team_dir)
+        try:
+            stamp = (str(path), path.stat().st_mtime if path else 0, datetime.now().date())
+        except OSError:
+            stamp = (str(path), 0, datetime.now().date())
+        cached = getattr(self, "_license_cache", None)
+        if cached is None or cached[0] != stamp:
+            cached = (stamp, licensing.evaluate(team_dir=team_dir))
+            self._license_cache = cached
+        return cached[1]
+
+    def _cmd_license(self, arg: str) -> str:
+        reply = licensing.command(arg, self._license(), data_dir=Path("data"))
+        self._license_cache = None  # uma ativação muda a situação na hora
+        return reply
 
     def _unknown_command(self, cmd: str) -> str:
         import difflib
