@@ -183,6 +183,7 @@ def test_dockerfile_copies_exist_and_are_not_ignored():
 
 def test_image_contents_are_enough_to_run_the_server(tmp_path):
     """Monta só o que o Dockerfile copia e sobe o servidor sem Qt nem LangChain."""
+    pytest.importorskip("fastapi")  # o servidor roda em Linux; o job do Windows não instala o FastAPI
     for src, dest in copy_sources():  # mesma regra do COPY do Docker
         source, target = ROOT / src, tmp_path / dest
         if source.is_dir():
