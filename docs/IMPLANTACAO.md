@@ -106,10 +106,15 @@ banco (e a chave da IA, se não houver gateway) no `.env`.
 `dist\SupAux`), copie para os computadores (GPO, SCCM/Intune ou pasta de rede) e
 crie ao lado do `SupAux.exe` um `.env` com:
 
+```
+SUPAUX_EQUIPE=\\servidor\SupAux
+PG_PASSWORD=...
+```
+
 **Gerando o `.exe` pelo GitHub (sem instalar nada):**
 
 1. No GitHub: aba **Actions** → **Gerar executável (Windows)** → **Run workflow**.
-2. Em cerca de 6 a 10 minutos, o resultado aparece na própria execução, em **Artifacts**:
+2. Em cerca de 5 a 10 minutos, o resultado aparece na própria execução, em **Artifacts**:
    `SupAux-<versão>-windows.zip` (mais o arquivo `.sha256`).
 3. Para uma versão publicada: **Releases** → **Draft a new release** → crie a tag igual à
    versão do código, com `v` na frente (ex.: `v0.43.0`) → **Publish**. O `.zip` é anexado à
@@ -120,11 +125,6 @@ programa por dentro** (`SupAux.exe --selftest`, sem IA nem bandeja) antes de lib
 confere o agente, os comandos, o bloqueio de escrita no banco, o manual, as novidades e a janela
 do chat. Se qualquer item falhar, a execução fica vermelha e nada é publicado. Para o
 `.exe` de um computador, extraia o `.zip`, crie o `.env` ao lado do `SupAux.exe` e abra.
-
-```
-SUPAUX_EQUIPE=\\servidor\SupAux
-PG_PASSWORD=...
-```
 
 Para conferir em cada computador: digite `/equipe` no chat (mostra analista, pasta,
 configuração padrão e versão) e `/diagnostico` (testa IA, banco, e-mail e pastas).
