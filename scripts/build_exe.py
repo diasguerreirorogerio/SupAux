@@ -44,20 +44,21 @@ def make_icon() -> Path:
 LICENSE_KEY_FILE = ROOT / "core" / "license_key.py"
 
 
-def embed_public_key(public_key: str) -> str:
-    """Grava a chave pública de licenças no código a empacotar; devolve o texto original.
+def embed_public_key(public_key: str, server_url: str = "") -> str:
+    """Grava a chave pública (e o servidor) de licenças no código a empacotar; devolve o original.
 
     Sem chave (SUPAUX_PUBLIC_KEY vazia) o build é livre: nenhuma licença é exigida."""
     original = LICENSE_KEY_FILE.read_text(encoding="utf-8")
     if public_key:
         LICENSE_KEY_FILE.write_text(
-            f'"""Chave pública de licenças (gravada pelo build comercial)."""\n'
-            f'PUBLIC_KEY = "{public_key}"\n', encoding="utf-8")
+            '"""Chave pública de licenças (gravada pelo build comercial)."""\n'
+            f'PUBLIC_KEY = "{public_key}"\nSERVER_URL = "{server_url}"\n', encoding="utf-8")
     return original
 
 
 def main() -> None:
-    original_key = embed_public_key(os.environ.get("SUPAUX_PUBLIC_KEY", "").strip())
+    original_key = embed_public_key(os.environ.get("SUPAUX_PUBLIC_KEY", "").strip(),
+                                    os.environ.get("SUPAUX_LICENSE_SERVER", "").strip())
     print("Build COMERCIAL: licença exigida." if os.environ.get("SUPAUX_PUBLIC_KEY", "").strip()
           else "Build livre: nenhuma licença exigida.")
     try:

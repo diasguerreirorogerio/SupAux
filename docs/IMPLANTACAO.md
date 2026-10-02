@@ -152,7 +152,8 @@ atualização.
   `licencas\` (leitura e escrita para os analistas).
 - Sem licença: 14 dias de teste. Aviso 15 dias antes de vencer e 15 dias de tolerância depois; em
   seguida banco, IA e equipe são bloqueados. Manual, busca, notas e histórico continuam liberados.
-- Passar do número de vagas apenas avisa. O relógio do computador voltado para trás não prorroga a licença.
+- Com servidor de licenças, a TI ativa com a chave: `/licenca ativar SUPX-XXXX-XXXX-XXXX` (o SupAux precisa alcançar o endereço do servidor, configurado no build ou em `SUPAUX_SERVIDOR_LICENCAS` no `.env`). A renovação é automática. Libere a saída HTTPS desse endereço no firewall.
+- Passar do número de vagas apenas avisa (com servidor, ele recusa o analista excedente). O relógio do computador voltado para trás não prorroga a licença.
 
 ## 8. Auditoria e LGPD
 

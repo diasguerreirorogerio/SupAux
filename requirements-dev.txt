@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest>=8.0
 pyflakes>=3.2
+-r servidor_licencas/requirements.txt
+httpx>=0.27          # TestClient/chamadas de teste do servidor de licencas
