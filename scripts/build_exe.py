@@ -4,6 +4,9 @@ Uso (na raiz do projeto, com o venv ativo):
     pip install pyinstaller
     python scripts/build_exe.py
 
+Sem Windows à mão? A rotina .github/workflows/build-exe.yml faz tudo isso no GitHub
+(Actions > "Gerar executável (Windows)") e testa o programa com `SupAux.exe --selftest`.
+
 Resultado: dist/SupAux/SupAux.exe (Windows) — distribua a pasta dist/SupAux
 inteira. Ao lado do executável ficam o .env (copie de .env.example) e a pasta
 data/knowledge_base com os documentos; o índice é criado em data/index.
@@ -58,6 +61,10 @@ def main() -> None:
     ]
     for module in hidden:
         cmd += ["--hidden-import", module]
+    # Módulos carregados por nome em tempo de execução (o PyInstaller não os enxerga):
+    # os dialetos do sqlglot (validação do SQL somente leitura) e o driver do PostgreSQL
+    for package in ("sqlglot", "psycopg", "psycopg_binary"):
+        cmd += ["--collect-submodules", package]
     cmd.append(str(ROOT / "main.py"))
     print(" ".join(cmd))
     subprocess.run(cmd, check=True, cwd=ROOT)

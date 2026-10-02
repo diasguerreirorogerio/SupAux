@@ -88,6 +88,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/onde-esta`: em que tabelas e colunas um valor aparece
 - [x] `/consultas-executadas`: registro do que rodou no banco (inclusive pela IA)
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
+- [x] Executável pelo GitHub (`.github/workflows/build-exe.yml`): monta o `SupAux.exe` num Windows, testa por dentro (`--selftest`) e publica o `.zip`
 - [x] Uso em equipe: notas de clientes compartilhadas, auditoria central de consultas e aviso de versão nova
 - [x] Instalação padronizada (`instalar.bat /equipe`), configuração padrão da equipe, `/equipe` e guia de implantação
 - [x] `/painel-equipe`: painel do gestor (consultas e notas por analista, exportável para Excel)
@@ -563,6 +564,7 @@ O modelo (padrão `gpt-4.1-mini`) pode ser trocado sem reiniciar.
 | Atalho **SupAux**, `pythonw main.py` ou duplo clique em `SupAux.pyw` | Windows, sem janela de console (o `.pyw` usa o `.venv` automaticamente) |
 | `python main.py --foreground` | Fica preso ao terminal, com logs no console (debug) |
 | `python main.py --show` | Já abre o chat ao iniciar |
+| `python main.py --selftest arquivo.txt` | Testa o programa por dentro (sem IA nem bandeja), grava o resultado e sai |
 
 Se o app já estiver aberto, iniciá-lo de novo só traz o chat para a frente
 (instância única).

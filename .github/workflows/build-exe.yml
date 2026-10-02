@@ -1,0 +1,92 @@
+name: Gerar executável (Windows)
+
+# Monta o pacote do SupAux (SupAux.exe + pastas) num Windows do GitHub, testa o
+# executável de verdade (--selftest) e deixa o .zip para baixar.
+#  - Manual: aba Actions > "Gerar executável (Windows)" > Run workflow.
+#  - Versão publicada: crie uma Release com a tag da versão (ex.: v0.43.0); o .zip é
+#    anexado à Release sozinho.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # anexar o .zip à Release
+
+jobs:
+  build-exe:
+    name: Executável do SupAux (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Dependências e PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller>=6.0"
+
+      - name: Versão do SupAux
+        id: versao
+        shell: pwsh
+        run: |
+          $v = (python -c "from core.config import APP_VERSION; print(APP_VERSION)").Trim()
+          "versao=$v" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "A tag $($env:GITHUB_REF_NAME) não bate com a versão do código (v$v). Crie a Release com a tag v$v."
+          }
+
+      - name: Gerar o executável
+        shell: pwsh
+        run: python scripts/build_exe.py
+
+      - name: Autoteste do executável (abre o programa por dentro, sem IA nem bandeja)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "autoteste.txt"
+          $p = Start-Process -FilePath "dist\SupAux\SupAux.exe" -ArgumentList "--selftest", "`"$out`"" `
+               -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "O executável não terminou o autoteste em 3 minutos" }
+          if (Test-Path $out) { Get-Content $out } else { Write-Host "(sem arquivo de resultado)" }
+          if ($p.ExitCode -ne 0) { throw "Autoteste falhou (código $($p.ExitCode))" }
+          if (-not (Select-String -Path $out -Pattern "SELFTEST OK" -Quiet)) { throw "Autoteste sem confirmação" }
+
+      - name: Compactar
+        id: zip
+        shell: pwsh
+        run: |
+          $nome = "SupAux-${{ steps.versao.outputs.versao }}-windows.zip"
+          Compress-Archive -Path "dist\SupAux" -DestinationPath $nome
+          $hash = (Get-FileHash $nome -Algorithm SHA256).Hash.ToLower()
+          "$hash  $nome" | Out-File -Encoding ascii "$nome.sha256"
+          "nome=$nome" >> $env:GITHUB_OUTPUT
+          Write-Host "$nome  ($([math]::Round((Get-Item $nome).Length / 1MB)) MB)  sha256 $hash"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SupAux-${{ steps.versao.outputs.versao }}-windows
+          path: |
+            ${{ steps.zip.outputs.nome }}
+            ${{ steps.zip.outputs.nome }}.sha256
+          retention-days: 30
+
+      - name: Anexar à Release (só quando a execução vem de uma tag)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.zip.outputs.nome }}
+            ${{ steps.zip.outputs.nome }}.sha256
+          body: |
+            SupAux ${{ steps.versao.outputs.versao }} para Windows.
+            Baixe o .zip, extraia numa pasta (ex.: `C:\SupAux`), crie o `.env` a partir do
+            `.env.example` e abra o `SupAux.exe`. Veja `docs\IMPLANTACAO.md`.

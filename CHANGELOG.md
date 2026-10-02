@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.43.0
+- Executável pelo GitHub: a rotina "Gerar executável (Windows)" monta o `SupAux.exe` num Windows do GitHub, abre o programa por dentro para conferir que tudo funciona e deixa o `.zip` para baixar (ou anexa à Release quando você cria uma versão).
+- Correção no pacote do `.exe`: o `/sql` e o `/explicar-sql` precisam dos módulos do `sqlglot` e do driver do PostgreSQL, que agora entram no pacote.
+- Novo `SupAux.exe --selftest arquivo.txt`: testa o programa por dentro e grava o resultado (usado pela rotina do GitHub).
+
 ## 0.42.0
 - Manual do usuário atualizado: 15 capítulos, agora com "Base de conhecimento e busca" e "Trabalhando em equipe" (passar atendimento, caixa de entrada, painel do gestor, retenção), e todos os comandos da `/ajuda` explicados.
 - Telas refeitas com a versão atual, incluindo a nova opção de retenção em Configurações → Geral, o painel da equipe e a caixa de entrada.
