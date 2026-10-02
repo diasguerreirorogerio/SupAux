@@ -47,10 +47,12 @@ jobs:
 
       # Com a variável do repositório SUPAUX_LICENSE_PUBLIC_KEY (chave PÚBLICA de
       # scripts/emitir_licenca.py chaves) o build exige licença; sem ela, é livre.
+      # SUPAUX_LICENSE_SERVER = endereço do servidor de licenças (ativação/renovação online).
       - name: Gerar o executável
         shell: pwsh
         env:
           SUPAUX_PUBLIC_KEY: ${{ vars.SUPAUX_LICENSE_PUBLIC_KEY }}
+          SUPAUX_LICENSE_SERVER: ${{ vars.SUPAUX_LICENSE_SERVER }}
         run: python scripts/build_exe.py
 
       - name: Autoteste do executável (abre o programa por dentro, sem IA nem bandeja)

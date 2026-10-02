@@ -8,6 +8,8 @@ Onde a licença é procurada (primeira que existir):
     SUPAUX_LICENCA (.env)  >  data/licenca.json  >  <pasta da equipe>/licenca.json
 Assim a TI pode pôr UM arquivo na pasta da equipe e todos os analistas ficam cobertos.
 
+Também se ativa/renova online pelo servidor de licenças (`core/license_client.py`).
+
 Situações: livre, ativa, vencendo (≤ 15 dias), tolerância (venceu há ≤ 15 dias),
 expirada, inválida, teste (14 dias sem licença) e teste_expirado. Expirada, inválida e
 teste_expirado bloqueiam as funções pagas; manual, busca, notas locais e `/licenca`
@@ -110,7 +112,7 @@ def verify(payload: object, public_key: str) -> dict:
 
 
 def issue(private_key: str, customer: str, plan: str, seats: int, expires: date,
-          today: date | None = None, license_id: str = "") -> dict:
+          today: date | None = None, license_id: str = "", extra: dict | None = None) -> dict:
     """Monta e assina uma licença (usado por `scripts/emitir_licenca.py`)."""
     if plan not in PLANS:
         raise ValueError(f"plano desconhecido: {plan} (use {', '.join(PLANS)})")
@@ -120,6 +122,7 @@ def issue(private_key: str, customer: str, plan: str, seats: int, expires: date,
         "id": license_id or datetime.now().strftime("%Y%m%d%H%M%S"),
         "cliente": customer, "plano": plan, "vagas": seats,
         "emitida": (today or date.today()).isoformat(), "validade": expires.isoformat(),
+        **(extra or {}),
     }, private_key)
 
 
@@ -286,9 +289,15 @@ def command(arg: str, status: Status, public_key: str | None = None,
     verb, _, rest = arg.strip().partition(" ")
     if verb.lower() == "ativar":
         if not rest.strip():
-            return "Uso: `/licenca ativar <caminho do arquivo licenca.json>`"
+            return ("Uso: `/licenca ativar <chave SUPX-XXXX-XXXX-XXXX>` ou "
+                    "`/licenca ativar <caminho do arquivo licenca.json>`")
+        from core import license_client
+
         try:
-            new = activate(rest, public_key, data_dir)
+            if license_client.looks_like_key(rest):
+                new = license_client.activate_online(rest, public_key, data_dir=data_dir)
+            else:
+                new = activate(rest, public_key, data_dir)
         except LicenseError as exc:
             return f"⚠ Licença não ativada: {exc}."
         return "✅ Licença ativada.\n\n" + report(new)

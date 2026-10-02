@@ -5,3 +5,4 @@ pública do fornecedor (rotina do GitHub: variável SUPAUX_LICENSE_PUBLIC_KEY). 
 privada, que assina as licenças, nunca fica no repositório nem no programa.
 """
 PUBLIC_KEY = ""
+SERVER_URL = ""  # servidor de licenças (ativação e renovação); vazio = só por arquivo

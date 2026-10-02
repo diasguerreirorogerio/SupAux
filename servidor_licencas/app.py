@@ -1,0 +1,125 @@
+"""API do servidor de licenças.
+
+Clientes (o SupAux):  POST /v1/licenca   {chave, analista, computador, versao}
+    -> licença assinada (a mesma de `core/license.py`), usada na ativação e na renovação.
+Fornecedor/pagamento: /admin/licencas...  (cabeçalho `Authorization: Bearer <token>`)
+    criar, listar, renovar, suspender/reativar e mudar vagas. É o que o gateway de pagamento
+    (fase 3) chama quando um pagamento é confirmado.
+
+As vagas são por ANALISTA: quem usou a chave nos últimos 30 dias ocupa uma vaga, em quantos
+computadores for. A mesma pessoa pode renovar sem ocupar outra vaga.
+"""
+from __future__ import annotations
+
+import secrets
+from datetime import date, datetime
+from typing import Callable
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from core import license as licensing
+from servidor_licencas.store import SEAT_WINDOW_DAYS, Store, normalize_key
+
+
+class LicenseRequest(BaseModel):
+    chave: str = Field(min_length=4, max_length=64)
+    analista: str = Field(min_length=1, max_length=80)
+    computador: str = Field(min_length=1, max_length=80)
+    versao: str = Field(default="", max_length=20)
+
+
+class NewLicense(BaseModel):
+    cliente: str = Field(min_length=1, max_length=120)
+    plano: str
+    vagas: int = Field(ge=1, le=100000)
+    validade: date
+    email: str = Field(default="", max_length=200)
+
+
+class Renewal(BaseModel):
+    validade: date
+
+
+class Seats(BaseModel):
+    vagas: int = Field(ge=1, le=100000)
+
+
+def create_app(store: Store, private_key: str, admin_token: str = "",
+               now: Callable[[], datetime] = datetime.now) -> FastAPI:
+    app = FastAPI(title="Servidor de licenças do SupAux", docs_url=None, redoc_url=None)
+
+    def admin(authorization: str = Header(default="")) -> None:
+        if not admin_token:
+            raise HTTPException(503, "administração desativada: defina o token de administrador")
+        sent = authorization.removeprefix("Bearer ").strip()
+        if not secrets.compare_digest(sent.encode(), admin_token.encode()):
+            raise HTTPException(401, "token de administrador inválido")
+
+    def existing(key: str) -> dict:
+        row = store.get(key)
+        if row is None:
+            raise HTTPException(404, "chave de licença desconhecida")
+        return row
+
+    @app.get("/saude")
+    def health() -> dict:
+        return {"ok": True}
+
+    @app.post("/v1/licenca")
+    def license_for(req: LicenseRequest) -> dict:
+        row = existing(req.chave)
+        moment = now()
+        if row["situacao"] != "ativa":
+            raise HTTPException(403, "esta licença está suspensa; fale com o fornecedor")
+        expires = date.fromisoformat(row["validade"])
+        if expires < moment.date():
+            raise HTTPException(402, f"a licença venceu em {expires:%d/%m/%Y}; renove para ativar")
+        analyst = req.analista.strip().lower()
+        in_use = store.active_analysts(row["chave"], moment)
+        if analyst not in in_use and len(in_use) >= row["vagas"]:
+            raise HTTPException(409, f"todas as {row['vagas']} vaga(s) desta licença estão em uso "
+                                f"nos últimos {SEAT_WINDOW_DAYS} dias ({', '.join(sorted(in_use))})")
+        store.record_activation(row["chave"], analyst, req.computador.strip().lower(),
+                                req.versao, moment)
+        return licensing.issue(private_key, row["cliente"], row["plano"], row["vagas"], expires,
+                               today=moment.date(), license_id=row["chave"], extra={"chave": row["chave"]})
+
+    @app.post("/admin/licencas", dependencies=[Depends(admin)])
+    def create(body: NewLicense) -> dict:
+        if body.plano not in licensing.PLANS:
+            raise HTTPException(422, f"plano desconhecido (use {', '.join(licensing.PLANS)})")
+        return store.create(body.cliente, body.plano, body.vagas, body.validade, body.email, now())
+
+    @app.get("/admin/licencas", dependencies=[Depends(admin)])
+    def list_all() -> list[dict]:
+        return store.list()
+
+    @app.get("/admin/licencas/{key}", dependencies=[Depends(admin)])
+    def detail(key: str) -> dict:
+        row = existing(key)
+        return {**row, "ativos": sorted(store.active_analysts(row["chave"], now())),
+                "ativacoes": store.activations(row["chave"])}
+
+    @app.post("/admin/licencas/{key}/renovar", dependencies=[Depends(admin)])
+    def renew(key: str, body: Renewal) -> dict:
+        row = existing(key)
+        current = date.fromisoformat(row["validade"])
+        if body.validade <= current and row["situacao"] == "ativa":
+            raise HTTPException(422, f"a nova validade precisa ser depois de {current:%d/%m/%Y}")
+        return store.update(row["chave"], validade=body.validade.isoformat(), situacao="ativa")
+
+    @app.post("/admin/licencas/{key}/suspender", dependencies=[Depends(admin)])
+    def suspend(key: str) -> dict:
+        return store.update(existing(key)["chave"], situacao="suspensa")
+
+    @app.post("/admin/licencas/{key}/reativar", dependencies=[Depends(admin)])
+    def reactivate(key: str) -> dict:
+        return store.update(existing(key)["chave"], situacao="ativa")
+
+    @app.post("/admin/licencas/{key}/vagas", dependencies=[Depends(admin)])
+    def seats(key: str, body: Seats) -> dict:
+        return store.update(existing(key)["chave"], vagas=body.vagas)
+
+    app.state.normalize_key = normalize_key
+    return app

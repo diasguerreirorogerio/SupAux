@@ -30,6 +30,7 @@ from core import (aliases, conversation_export, db_compare, db_health, handoff, 
 from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core import license as licensing
+from core import license_client
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core.feedback import feedback_report
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -227,6 +228,10 @@ class HybridAgent:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""
         report = self.kb.reindex()
         notices = []
+        renewed = license_client.renew_if_due()
+        if renewed:
+            self._license_cache = None
+            notices.append(renewed)
         status = self._license()
         if status.state != "livre":
             licensing.register_seat(self._team_dir(""), team.user_name(), team.machine_name())

@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.45.0
+- Ativação por chave: `/licenca ativar SUPX-XXXX-XXXX-XXXX` pede a licença assinada ao servidor de licenças do fornecedor, confere a assinatura e grava no computador.
+- Renovação automática: ao abrir, o SupAux renova a licença sozinho quando faltam 45 dias ou menos para vencer (uma tentativa por dia). Sem internet, nada muda.
+- Novo servidor de licenças (`servidor_licencas/`, para o fornecedor): cria, renova, suspende e muda as vagas das licenças; conta as vagas por analista (quem usou nos últimos 30 dias), entrega a licença assinada e recusa o excedente. É o que o pagamento vai acionar na próxima fase.
+- O endereço do servidor vai no build comercial (variável `SUPAUX_LICENSE_SERVER` do GitHub) ou no `.env` (`SUPAUX_SERVIDOR_LICENCAS`).
+
 ## 0.44.0
 - Controle de licença: o SupAux passa a conferir um arquivo de licença assinado (cliente, plano, vagas e validade), sem precisar de internet. A versão livre continua sem exigir nada; o build comercial embute a chave pública do fornecedor.
 - `/licenca` mostra a situação (validade, analistas em uso × contratados) e `/licenca ativar <arquivo>` ativa uma licença. A TI pode deixar `licenca.json` na pasta da equipe para cobrir todos.
