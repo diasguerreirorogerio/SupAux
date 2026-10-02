@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.46.0
+- Pagamento da licença pelo Mercado Pago (Pix, boleto e cartão): o servidor de licenças cria o link de pagamento, recebe o aviso (webhook assinado), confere o pagamento direto na API do Mercado Pago (aprovado, em reais e com o valor do pedido) e só então cria ou renova a licença.
+- `/licenca renovar [mensal|anual]` mostra o valor e o link de pagamento; `/licenca atualizar` traz a licença nova assim que o pagamento é confirmado (ou o SupAux renova sozinho ao abrir).
+- Renovação soma o período ao que ainda resta; estorno ou contestação suspende a licença; aviso repetido não duplica; se o Mercado Pago falhar, ele tenta de novo.
+- Preços definidos pelo fornecedor em um arquivo (`precos.exemplo.json`), por analista e por período.
+
 ## 0.45.0
 - Ativação por chave: `/licenca ativar SUPX-XXXX-XXXX-XXXX` pede a licença assinada ao servidor de licenças do fornecedor, confere a assinatura e grava no computador.
 - Renovação automática: ao abrir, o SupAux renova a licença sozinho quando faltam 45 dias ou menos para vencer (uma tentativa por dia). Sem internet, nada muda.

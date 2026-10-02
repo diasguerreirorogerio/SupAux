@@ -15,10 +15,12 @@ import secrets
 from datetime import date, datetime
 from typing import Callable
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from core import license as licensing
+from servidor_licencas.billing import Billing, BillingError
+from servidor_licencas.mercadopago import GatewayError
 from servidor_licencas.store import SEAT_WINDOW_DAYS, Store, normalize_key
 
 
@@ -41,12 +43,27 @@ class Renewal(BaseModel):
     validade: date
 
 
+class OrderIn(BaseModel):
+    cliente: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=200)
+    plano: str
+    vagas: int = Field(ge=1, le=100000)
+    periodo: str
+
+
+class RenewalIn(BaseModel):
+    chave: str = Field(min_length=4, max_length=64)
+    periodo: str
+    vagas: int | None = Field(default=None, ge=1, le=100000)
+
+
 class Seats(BaseModel):
     vagas: int = Field(ge=1, le=100000)
 
 
 def create_app(store: Store, private_key: str, admin_token: str = "",
-               now: Callable[[], datetime] = datetime.now) -> FastAPI:
+               now: Callable[[], datetime] = datetime.now,
+               billing: Billing | None = None) -> FastAPI:
     app = FastAPI(title="Servidor de licenças do SupAux", docs_url=None, redoc_url=None)
 
     def admin(authorization: str = Header(default="")) -> None:
@@ -120,6 +137,66 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
     @app.post("/admin/licencas/{key}/vagas", dependencies=[Depends(admin)])
     def seats(key: str, body: Seats) -> dict:
         return store.update(existing(key)["chave"], vagas=body.vagas)
+
+    # ------------------------------ pagamento (Mercado Pago) ------------------------------ #
+    def sales() -> Billing:
+        if billing is None:
+            raise HTTPException(503, "vendas desativadas: pagamento não configurado no servidor")
+        return billing
+
+    @app.get("/v1/planos")
+    def plans() -> dict:
+        return sales().catalog()
+
+    @app.post("/v1/pedidos")
+    def new_order(body: OrderIn) -> dict:
+        try:
+            return sales().new_order(body.cliente.strip(), body.email.strip(), body.plano,
+                                     body.vagas, body.periodo, now())
+        except BillingError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except GatewayError as exc:
+            raise HTTPException(502, "não foi possível criar o pagamento agora; tente de novo") from exc
+
+    @app.post("/v1/pedidos/renovar")
+    def renewal(body: RenewalIn) -> dict:
+        try:
+            return sales().renewal_order(body.chave, body.periodo, body.vagas, now())
+        except BillingError as exc:
+            raise HTTPException(404 if "desconhecida" in str(exc) else 422, str(exc)) from exc
+        except GatewayError as exc:
+            raise HTTPException(502, "não foi possível criar o pagamento agora; tente de novo") from exc
+
+    @app.get("/v1/pedidos/{order_id}")
+    def order_status(order_id: str) -> dict:
+        view = sales().order_view(order_id)
+        if view is None:
+            raise HTTPException(404, "pedido desconhecido")
+        return view
+
+    @app.post("/webhooks/mercadopago")
+    def mercadopago_webhook(request: Request, body: dict | None = Body(default=None),
+                            data_id: str = Query(default="", alias="data.id"),
+                            kind: str = Query(default="", alias="type")) -> dict:
+        shop = sales()
+        body = body if isinstance(body, dict) else {}
+        payment_id = data_id or str((body.get("data") or {}).get("id", ""))
+        kind = kind or str(body.get("type", ""))
+        if not shop.gateway.verify_signature(request.headers.get("x-signature", ""),
+                                             request.headers.get("x-request-id", ""),
+                                             data_id or payment_id):
+            raise HTTPException(401, "assinatura do webhook inválida")
+        if kind != "payment" or not payment_id:
+            return {"ok": True, "resultado": "ignorado: não é aviso de pagamento"}
+        try:
+            result = shop.handle_payment(payment_id, now())
+        except GatewayError as exc:
+            raise HTTPException(502, "não consegui consultar o pagamento; tente de novo") from exc
+        return {"ok": True, "resultado": result}
+
+    @app.get("/admin/pedidos", dependencies=[Depends(admin)])
+    def orders() -> list[dict]:
+        return store.list_orders()
 
     app.state.normalize_key = normalize_key
     return app

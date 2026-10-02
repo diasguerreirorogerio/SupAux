@@ -16,6 +16,13 @@ CREATE TABLE IF NOT EXISTS licencas (
     plano TEXT NOT NULL, vagas INTEGER NOT NULL, validade TEXT NOT NULL,
     situacao TEXT NOT NULL DEFAULT 'ativa', criada TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS pedidos (
+    id TEXT PRIMARY KEY, tipo TEXT NOT NULL, chave TEXT NOT NULL DEFAULT '',
+    cliente TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', plano TEXT NOT NULL,
+    vagas INTEGER NOT NULL, periodo TEXT NOT NULL, valor_centavos INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente', preferencia TEXT NOT NULL DEFAULT '',
+    pagamento TEXT NOT NULL DEFAULT '', criado TEXT NOT NULL, pago_em TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS ativacoes (
     chave TEXT NOT NULL, analista TEXT NOT NULL, computador TEXT NOT NULL,
     versao TEXT NOT NULL DEFAULT '', primeira TEXT NOT NULL, ultima TEXT NOT NULL,
@@ -89,3 +96,49 @@ class Store:
         return [dict(r) for r in self._run(
             "SELECT analista, computador, versao, primeira, ultima FROM ativacoes "
             "WHERE chave = ? ORDER BY analista, computador", (normalize_key(key),))]
+
+    # ------------------------------ pedidos (pagamento) ------------------------------ #
+    def create_order(self, order: dict, now: datetime) -> dict:
+        self._run("INSERT INTO pedidos (id, tipo, chave, cliente, email, plano, vagas, periodo, "
+                  "valor_centavos, criado) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                  (order["id"], order["tipo"], order.get("chave", ""), order.get("cliente", ""),
+                   order.get("email", ""), order["plano"], order["vagas"], order["periodo"],
+                   order["valor_centavos"], now.isoformat(timespec="seconds")))
+        return self.get_order(order["id"])  # type: ignore[return-value]
+
+    def get_order(self, order_id: str) -> dict | None:
+        rows = self._run("SELECT * FROM pedidos WHERE id = ?", (order_id,))
+        return dict(rows[0]) if rows else None
+
+    def list_orders(self) -> list[dict]:
+        return [dict(r) for r in self._run("SELECT * FROM pedidos ORDER BY criado, id")]
+
+    def set_preference(self, order_id: str, preference: str) -> None:
+        self._run("UPDATE pedidos SET preferencia = ? WHERE id = ?", (preference, order_id))
+
+    def set_order_status(self, order_id: str, status: str) -> None:
+        self._run("UPDATE pedidos SET status = ? WHERE id = ?", (status, order_id))
+
+    def fulfill_order(self, order_id: str, payment_id: str, expires: date,
+                      now: datetime) -> dict | None:
+        """Marca o pedido como pago E cria/estende a licença, numa transação só.
+
+        Devolve a licença, ou None se o pedido já tinha sido tratado (pagamento repetido)."""
+        with self._lock:
+            order = self._db.execute("SELECT * FROM pedidos WHERE id = ?", (order_id,)).fetchone()
+            if order is None or order["status"] != "pendente":
+                return None
+            stamp = now.isoformat(timespec="seconds")
+            key = order["chave"]
+            if order["tipo"] == "nova":
+                key = new_key()
+                self._db.execute("INSERT INTO licencas VALUES (?,?,?,?,?,?,?,?)",
+                                 (key, order["cliente"], order["email"], order["plano"],
+                                  order["vagas"], expires.isoformat(), "ativa", stamp))
+            else:
+                self._db.execute("UPDATE licencas SET validade = ?, situacao = 'ativa', vagas = ? "
+                                 "WHERE chave = ?", (expires.isoformat(), order["vagas"], key))
+            self._db.execute("UPDATE pedidos SET status = 'pago', chave = ?, pagamento = ?, "
+                             "pago_em = ? WHERE id = ?", (key, payment_id, stamp, order_id))
+            self._db.commit()
+        return self.get(key)
