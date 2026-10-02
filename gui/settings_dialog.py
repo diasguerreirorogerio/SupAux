@@ -101,6 +101,13 @@ class SettingsDialog(QDialog):
         self.retention.setToolTip("LGPD: conversas mais antigas que isso são apagadas ao "
                                   "abrir o SupAux. 0 = nunca apagar.")
         form.addRow("Apagar conversas com mais de:", self.retention)
+        self.team_retention = QSpinBox(minimum=0, maximum=3650, value=s.team_retention_days,
+                                       suffix=" dias", specialValueText="nunca")
+        self.team_retention.setToolTip("Pasta da equipe: a auditoria das suas consultas e os "
+                                       "itens já lidos da sua caixa, mais antigos que isso, são "
+                                       "apagados ao abrir o SupAux. 0 = nunca. Costuma vir da "
+                                       "configuração padrão da empresa.")
+        form.addRow("Apagar dados da equipe com mais de:", self.team_retention)
         self.auto_reindex = QCheckBox("Atualizar a base sozinho quando a pasta de documentos mudar",
                                       checked=s.auto_reindex)
         form.addRow(self.auto_reindex)
@@ -426,6 +433,7 @@ class SettingsDialog(QDialog):
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),
+            team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),
             theme=self.theme_combo.currentData(),
             font_size=self.font_size.value(),

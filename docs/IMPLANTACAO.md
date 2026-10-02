@@ -133,6 +133,7 @@ atualização.
 - **O que fica registrado:** em `auditoria\` fica cada consulta ao banco (via `/sql`,
   `/rodar` ou IA), com analista, computador, banco, linhas, tempo e erro. Os resultados
   das consultas **nunca** são gravados. Ver no SupAux: `/consultas-executadas equipe`.
+- **Retenção:** defina `Apagar dados da equipe com mais de N dias` (ex.: 365) na configuração padrão. Cada analista limpa só os próprios arquivos de `auditoria\` e os itens lidos da própria `caixa\`.
 - **Notas de clientes:** ficam em `notas\`. Defina com o DPO por quanto tempo guardar, e
   restrinja o acesso à pasta à equipe de suporte.
 - **Dados enviados à IA:** CPF, CNPJ, e-mail, telefone e cartão são mascarados antes de
