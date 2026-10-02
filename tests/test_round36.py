@@ -17,7 +17,7 @@ SCENES = ["01_bandeja", "02_chat_inicio", "03_pergunta", "04_autocompletar", "05
           "06_explicar_sql", "07_saude_banco", "08_onde_esta", "09_consultas_executadas",
           "10_resumo", "11_ajuda", "12_confirmar_email", "13_confirmar_chamado",
           "14_config_geral", "15_config_ia", "16_config_banco", "17_config_email",
-          "18_chave_ia", "19_tema_claro"]
+          "18_chave_ia", "19_tema_claro", "20_painel_equipe", "21_recebidos"]
 
 
 def test_manual_images_exist_and_are_all_used():
@@ -33,8 +33,28 @@ def test_manual_only_mentions_real_commands(workdir, no_openai_key):
     agent = agent_mod.build_agent(AppSettings(save_history=False))
     known = set(agent.command_names())
     mentioned = set(re.findall(r"<code>(/[a-z?-]+)", MANUAL.read_text(encoding="utf-8")))
-    mentioned.discard("/ro")  # exemplo de digitação incompleta (autocompletar)
+    mentioned -= {"/ro", "/sl"}  # exemplos: digitação incompleta e atalho criado pelo usuário
     assert mentioned and not (mentioned - known), mentioned - known
+
+
+def test_manual_covers_every_help_command():
+    from core.help import TOPICS
+
+    text = re.sub(r"<[^>]+>", " ", MANUAL.read_text(encoding="utf-8"))
+    mentioned = set(re.findall(r"(/[a-z?-]+)", text))
+    missing = [u.split()[0] for _, _, items in TOPICS for u, _ in items
+               if u.split()[0] not in mentioned]
+    assert not missing, f"comandos da /ajuda sem menção no manual: {missing}"
+
+
+def test_manual_table_of_contents_matches_chapters():
+    html = MANUAL.read_text(encoding="utf-8")
+    chapters = re.findall(r'<h2 id="([^"]+)"><span class="num">(\d+)</span>', html)
+    assert [int(n) for _, n in chapters] == list(range(1, len(chapters) + 1))
+    toc = re.findall(r'<li><a href="#([^"]+)">', html.split("</ol>")[0])
+    assert toc == [i for i, _ in chapters]
+    for anchor in re.findall(r'href="#([^"]+)"', html):
+        assert f'id="{anchor}"' in html, anchor
 
 
 def test_manual_command(workdir, no_openai_key):
