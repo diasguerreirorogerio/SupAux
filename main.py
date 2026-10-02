@@ -136,12 +136,61 @@ def install_translations(app: QApplication) -> None:
 
 
 # --------------------------------------------------------------------------- #
+def run_selftest(result_file: Path) -> int:
+    """Autoteste do pacote (CI do .exe): sobe o agente e a janela sem bandeja nem IA e
+    confere o essencial. Grava o resultado em `result_file`; sai com 0 se tudo certo."""
+    import traceback
+
+    from core.config import APP_VERSION
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ.pop("OPENAI_API_KEY", None)  # sempre offline: sem rede nem custo
+    lines: list[str] = []
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        lines.append(f"{'ok  ' if ok else 'FALHA'} {name}" + (f" - {detail}" if detail else ""))
+        if not ok:
+            raise AssertionError(name)
+
+    try:
+        os.chdir(PROJECT_ROOT)
+        app = QApplication.instance() or QApplication(sys.argv[:1])
+        agent = build_agent(AppSettings(save_history=False))
+        check("agente offline", not agent.llm_available)
+        check("/status", "IA" in agent.invoke("/status"))
+        check("/novidades (CHANGELOG no pacote)", APP_VERSION in agent.invoke("/novidades"))
+        check("/manual (docs ao lado do programa)", "Abrir o manual" in agent.invoke("/manual"))
+        check("busca na base", "Comando desconhecido" not in agent.invoke("/buscar certificado"))
+        check("banco só leitura (sqlglot)", "bloqueada" in agent.invoke("/sql DELETE FROM x"))
+        check("/explicar-sql", "O que a consulta faz" in agent.invoke(
+            "/explicar-sql SELECT id FROM t WHERE a = 1"))
+        from gui.chat_window import ChatWindow
+
+        window = ChatWindow(agent)
+        check("janela do chat", window.isVisible() is False)  # criada, sem aparecer
+        window.shutdown()
+        window.deleteLater()
+        app.processEvents()
+        lines.append(f"SELFTEST OK versao {APP_VERSION}")
+        code = 0
+    except Exception:  # noqa: BLE001 - qualquer falha reprova o pacote
+        lines.append(traceback.format_exc())
+        code = 1
+    Path(result_file).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return code
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=APP_DISPLAY_NAME)
     parser.add_argument("--foreground", action="store_true",
                         help="não desacopla do terminal (útil para debug)")
     parser.add_argument("--show", action="store_true", help="abre o chat ao iniciar")
+    parser.add_argument("--selftest", metavar="ARQUIVO",
+                        help="testa o pacote por dentro, grava o resultado no arquivo e sai")
     opts = parser.parse_args()
+
+    if opts.selftest:
+        return run_selftest(Path(opts.selftest))
 
     if should_detach(opts.foreground) and relaunch_detached():
         print("SupAux iniciado em segundo plano. Procure o ícone na bandeja do sistema.")
