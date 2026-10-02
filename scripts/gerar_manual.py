@@ -84,6 +84,23 @@ ANSWERS = {
         "Para ver as linhas: `/sql SELECT * FROM \"public\".\"clientes\" WHERE "
         "\"codigo\"::text = 'C-10482' LIMIT 20`\n\n"
         "*42 tabela(s) verificada(s), comparação exata (maiúsculas e espaços contam).*"),
+    "/painel-equipe": (
+        "## 📊 Painel da equipe — últimos 7 dias (desde 26/09/2026)\n\n"
+        "**412** consulta(s) ao banco, **37** nota(s) de cliente, **4** analista(s) ativo(s).\n\n"
+        "| Analista | Consultas | Pela IA | Com erro | Tempo médio | Notas |\n|---|---|---|---|---|---|\n"
+        "| maria | 168 | 71 | 3 | 142 ms | 15 |\n| joao | 121 | 40 | 9 | 380 ms | 11 |\n"
+        "| ana | 94 | 52 | 1 | 95 ms | 8 |\n| pedro | 29 | 6 | 0 | 210 ms | 3 |\n\n"
+        "**Consultas por banco:** Produção (338), Homologação (74)\n\n"
+        "**Consultas mais lentas:**\n\n"
+        "- 4.2 s — joao em 30/09/2026 14:12:08: `SELECT * FROM pedidos WHERE status = 'ABERTO'`\n\n"
+        "**Clientes com mais notas:** Padaria Silva (6), Mercado Bom (4), Farmácia Central (3)"),
+    "/recebidos": (
+        "**Caixa de entrada** (2 não lido(s)) — `/recebidos <nº>` abre e marca como lido, "
+        "`/recebidos limpar` marca todos:\n\n"
+        "| Nº | De | Quando | Tipo | Início |\n|---|---|---|---|---|\n"
+        "| 1 | ana | 02/10/2026 09:30 | 📨 atendimento | Atendimento passado por ana Recado: "
+        "cliente aguarda retorno até 17h… |\n"
+        "| 2 | pedro | 01/10/2026 16:05 | ⏰ lembrete | Retornar ao cliente Silva (de pedro) |"),
     "/resumo": (
         "## Problema relatado\n- Cliente Padaria Pão Quente não conseguia emitir NF-e "
         "(rejeição 539).\n\n## Diagnóstico\n- Nota nº 4821 já autorizada na SEFAZ; o sistema "
@@ -263,6 +280,16 @@ def _help_text() -> str:
     return command_help.short_help()
 
 
+def scene_team(studio: Studio) -> None:
+    for name, question, height, width in (
+            ("20_painel_equipe", "/painel-equipe semana", 640, 600),
+            ("21_recebidos", "/recebidos", 480, 520)):
+        window = studio.chat(height, width)
+        studio.converse(window, question)
+        studio.save(window, name)
+        studio.close(window)
+
+
 def scene_confirmations(studio: Studio) -> None:
     from PyQt6.QtWidgets import QMessageBox
 
@@ -305,6 +332,7 @@ def scene_settings(studio: Studio) -> None:
     settings = AppSettings(
         knowledge_base_dir=r"C:\SupAux\base_conhecimento", pg_host="srv-banco.empresa.local",
         pg_database="erp", pg_user="suporte_leitura", smtp_host="smtp.office365.com",
+        team_folder=r"\\servidor\SupAux", team_retention_days=365,
         email_default_to="suporte@empresa.com.br",
         ticket_webhook_url="https://chamados.empresa.com.br/api/chamados")
     dialog = SettingsDialog(settings)
@@ -382,7 +410,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Gerando telas em {out}")
     try:
         for scene in (scene_tray, scene_chat, scene_database, scene_service,
-                      scene_confirmations, scene_settings, scene_api_key, scene_light_theme):
+                      scene_team, scene_confirmations, scene_settings, scene_api_key,
+                      scene_light_theme):
             scene(studio)
     finally:
         os.chdir(ROOT)

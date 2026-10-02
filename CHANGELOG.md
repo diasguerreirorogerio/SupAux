@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.42.0
+- Manual do usuário atualizado: 15 capítulos, agora com "Base de conhecimento e busca" e "Trabalhando em equipe" (passar atendimento, caixa de entrada, painel do gestor, retenção), e todos os comandos da `/ajuda` explicados.
+- Telas refeitas com a versão atual, incluindo a nova opção de retenção em Configurações → Geral, o painel da equipe e a caixa de entrada.
+
 ## 0.41.0
 - Retenção dos dados da equipe (LGPD): Configurações → Geral → "Apagar dados da equipe com mais de N dias". Ao abrir, cada analista apaga da pasta da equipe só o que é seu: as consultas antigas da própria auditoria e os itens já lidos da própria caixa. Notas de clientes e arquivos de colegas não são tocados. A TI pode definir o valor na configuração padrão da empresa.
 - `/equipe` passa a mostrar a retenção em vigor.

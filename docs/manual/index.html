@@ -78,9 +78,11 @@
     <li><a href="#tela">Conhecendo a janela</a></li>
     <li><a href="#perguntas">Fazendo perguntas</a></li>
     <li><a href="#comandos">Comandos e ajuda</a></li>
+    <li><a href="#base">Base de conhecimento e busca</a></li>
     <li><a href="#banco">Consultando o banco de dados</a></li>
     <li><a href="#atendimento">No dia a dia do atendimento</a></li>
     <li><a href="#email">E-mails e chamados</a></li>
+    <li><a href="#equipe">Trabalhando em equipe</a></li>
     <li><a href="#bandeja">O menu da bandeja</a></li>
     <li><a href="#config">Configurações</a></li>
     <li><a href="#privacidade">Privacidade e segurança</a></li>
@@ -189,11 +191,36 @@ Não precisa decorar: digite <code>/</code> e o SupAux mostra as opções.</p>
 Use <code>/ajuda banco</code>, <code>/ajuda atendimento</code>, etc. para ver os detalhes de cada tema.</p>
 <figure><img src="img/11_ajuda.png" alt="Lista de comandos da ajuda">
 <figcaption>Os comandos agrupados por tema.</figcaption></figure>
+<div class="dica"><b>💡 Seus próprios atalhos</b>
+Cansou de digitar um comando longo? <code>/atalho sl = /rodar sessoes_lentas minutos=5</code> cria o
+atalho <code>/sl</code>. <code>/atalhos</code> lista os que existem.</div>
 <div class="dica"><b>💡 Erro de digitação?</b>
 Se você digitar um comando errado, o SupAux sugere o certo: “Você quis dizer <code>/rodar</code>?”</div>
 
 <!-- ===================================================================== -->
-<h2 id="banco"><span class="num">6</span>Consultando o banco de dados</h2>
+<h2 id="base"><span class="num">6</span>Base de conhecimento e busca</h2>
+<p>A <b>base de conhecimento</b> é a pasta de documentos da equipe (manuais, PDFs, notas de versão,
+soluções já resolvidas). Quando você pergunta algo, o SupAux procura nela primeiro e cita as
+<b>Fontes</b> na resposta.</p>
+<table>
+  <tr><th>Comando</th><th>O que faz</th></tr>
+  <tr><td><code>/buscar texto</code></td><td>Procura só na base de conhecimento e mostra os trechos encontrados.</td></tr>
+  <tr><td><code>/procurar texto</code></td><td>Procura em tudo de uma vez: documentos, modelos de resposta, roteiros, notas de clientes e conversas anteriores.</td></tr>
+  <tr><td><code>/fontes</code></td><td>Lista os documentos da base, com links para abrir.</td></tr>
+  <tr><td><code>/reindexar</code></td><td>Lê os documentos de novo (acontece sozinho quando a pasta muda; use se algo não aparecer).</td></tr>
+  <tr><td><code>/importar-url endereço</code></td><td>Traz uma página da intranet ou da internet para a base. <code>/atualizar-web</code> baixa todas de novo quando as páginas mudarem.</td></tr>
+  <tr><td><code>/roteiros</code> e <code>/roteiro nome</code></td><td>Passo a passo de diagnóstico da equipe para problemas comuns; o SupAux acompanha em que passo você está.</td></tr>
+</table>
+<h3>Palavras diferentes, mesma coisa: o glossário</h3>
+<p>Se a equipe chama de “NF”, “nota” e “DANFE” a mesma coisa, ensine ao SupAux para a busca achar
+tudo: <code>/sinonimo nf = nota fiscal = danfe</code>. <code>/glossario</code> mostra os grupos já cadastrados.</p>
+<div class="dica"><b>💡 Adicionando documentos</b>
+Arraste PDFs, Word ou TXT para a janela do chat, ou copie para a pasta da base (Configurações →
+IA / RAG). Respostas boas também viram documento: clique com o botão direito na resposta →
+<b>Salvar na base de conhecimento</b>.</div>
+
+<!-- ===================================================================== -->
+<h2 id="banco"><span class="num">7</span>Consultando o banco de dados</h2>
 <div class="atencao"><b>🔒 Só leitura, sempre</b>
 O SupAux só aceita consultas que <b>leem</b> dados (SELECT). Qualquer tentativa de alterar
 ou apagar algo é bloqueada antes de chegar ao banco.</div>
@@ -243,12 +270,13 @@ o número de linhas.</p>
   <tr><td><code>/tabelas</code></td><td>Lista as tabelas do banco.</td></tr>
   <tr><td><code>/tabela clientes</code></td><td>Mostra as colunas de uma tabela.</td></tr>
   <tr><td><code>/exportar</code></td><td>Salva o último resultado em planilha Excel (ou <code>/exportar csv</code>).</td></tr>
+  <tr><td><code>/salvar-consulta nome</code></td><td>Guarda o último <code>/sql</code> como consulta pronta para usar com <code>/rodar</code> (ou clique em <b>💾 Salvar consulta</b>).</td></tr>
   <tr><td><code>/banco Homologação</code></td><td>Troca o banco ativo (se houver mais de um configurado).</td></tr>
   <tr><td><code>/monitorar bloqueios 5m</code></td><td>Repete uma consulta pronta e avisa quando ela encontrar algo.</td></tr>
 </table>
 
 <!-- ===================================================================== -->
-<h2 id="atendimento"><span class="num">7</span>No dia a dia do atendimento</h2>
+<h2 id="atendimento"><span class="num">8</span>No dia a dia do atendimento</h2>
 <h3>Fechar o atendimento: <code>/resumo</code></h3>
 <p>Gera um resumo organizado da conversa: problema, diagnóstico, solução, próximos passos e
 quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
@@ -270,10 +298,15 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/log arquivo</code></td><td>Analisa um arquivo de log (ou arraste o .log para a janela).</td></tr>
   <tr><td><code>/roteiros</code></td><td>Passo a passo de diagnóstico da equipe para problemas comuns.</td></tr>
   <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes e avisos.</td></tr>
+  <tr><td><code>/lembretes</code></td><td>Lista os lembretes pendentes; <code>/lembretes cancelar 2</code> cancela o nº 2.</td></tr>
+  <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
+  <tr><td><code>/relatorio</code></td><td>Relatório do mês: atendimentos, avaliações, consultas e uso da IA (<code>/relatorio anterior</code> para o mês passado).</td></tr>
+  <tr><td><code>/frequentes</code></td><td>As perguntas que mais se repetem nos últimos 30 dias: boas candidatas a virar documento na base.</td></tr>
+  <tr><td><code>/feedback</code></td><td>Mostra as avaliações 👍/👎 e as perguntas que ficaram mal respondidas.</td></tr>
 </table>
 
 <!-- ===================================================================== -->
-<h2 id="email"><span class="num">8</span>E-mails e chamados</h2>
+<h2 id="email"><span class="num">9</span>E-mails e chamados</h2>
 <p>O SupAux pode enviar e-mails e abrir chamados no sistema da empresa. <b>Sempre</b> aparece
 uma janela de confirmação antes. Nada sai sem o seu clique.</p>
 <div class="lado">
@@ -289,7 +322,45 @@ uma janela de confirmação antes. Nada sai sem o seu clique.</p>
 </ul>
 
 <!-- ===================================================================== -->
-<h2 id="bandeja"><span class="num">9</span>O menu da bandeja</h2>
+<h2 id="equipe"><span class="num">10</span>Trabalhando em equipe</h2>
+<p>Quando o responsável configura a <b>pasta da equipe</b> (Configurações → IA / RAG), todos os
+analistas passam a compartilhar documentos, consultas prontas, respostas-modelo, roteiros e
+<b>notas de clientes</b>. Tudo fica na pasta de rede da empresa, e cada pessoa grava só nos
+próprios arquivos.</p>
+
+<h3>Passando um atendimento para um colega</h3>
+<p><code>/passar maria cliente aguarda retorno até 17h</code> envia para a Maria o resumo da conversa
+e o seu recado. Ela é avisada ao abrir o SupAux (e em até 1 minuto, se já estiver aberto) e lê com
+<code>/recebidos</code>.</p>
+<figure><img src="img/21_recebidos.png" alt="Caixa de entrada com um atendimento e um lembrete">
+<figcaption><code>/recebidos 1</code> abre o item e o marca como lido; <code>/recebidos limpar</code> marca todos.</figcaption></figure>
+<p>Para um lembrete que toca no computador de um colega:
+<code>/lembrar-para maria 15h retornar ao cliente Silva</code>. Ele entra na lista de lembretes dela.</p>
+<div class="atencao"><b>⚠ Confira o nome</b>
+Use o nome de usuário do Windows do colega. Se o nome nunca apareceu na pasta, o SupAux envia
+mesmo assim e avisa para você conferir.</div>
+
+<h3>Notas e consultas compartilhadas</h3>
+<ul>
+  <li><b>Notas de clientes</b> (<code>/nota</code>) ficam visíveis para todos. Em <code>/cliente</code> aparece quem anotou cada uma.</li>
+  <li>As consultas feitas no banco ficam registradas para a equipe: o responsável vê tudo com
+      <code>/consultas-executadas equipe</code>.</li>
+  <li>Quando houver uma <b>versão nova</b>, o SupAux avisa (ao abrir e enquanto estiver aberto).</li>
+  <li>As configurações da empresa chegam sozinhas: a TI publica a configuração padrão e o SupAux
+      aplica ao abrir, sem mexer no seu tema, atalhos ou tamanho da letra.</li>
+  <li>Dados antigos da equipe (as suas consultas registradas e itens lidos da caixa) são apagados
+      sozinhos depois de N dias, conforme a retenção definida (LGPD).</li>
+</ul>
+<p>Para ver como o seu computador está ligado à equipe, digite <code>/equipe</code>.</p>
+
+<h3>Painel do gestor</h3>
+<p>Quem coordena a equipe usa <code>/painel-equipe</code> (ou <code>/painel-equipe hoje</code>,
+<code>semana</code>, <code>mes</code>, <code>30</code> dias) para ver o que a equipe fez no período.</p>
+<figure><img src="img/20_painel_equipe.png" alt="Painel da equipe com consultas e notas por analista">
+<figcaption>Consultas ao banco e notas por analista, consultas mais lentas e clientes com mais notas. <code>/exportar</code> leva a tabela para o Excel.</figcaption></figure>
+
+<!-- ===================================================================== -->
+<h2 id="bandeja"><span class="num">11</span>O menu da bandeja</h2>
 <div class="lado">
 <figure><img src="img/01_bandeja.png" alt="Menu do ícone da bandeja">
 <figcaption>Clique com o botão direito no ícone do SupAux, perto do relógio.</figcaption></figure>
@@ -310,7 +381,7 @@ uma janela de confirmação antes. Nada sai sem o seu clique.</p>
 </div>
 
 <!-- ===================================================================== -->
-<h2 id="config"><span class="num">10</span>Configurações</h2>
+<h2 id="config"><span class="num">12</span>Configurações</h2>
 <p>Abra pelo botão ⚙ do chat ou pelo menu da bandeja. Normalmente quem configura é o
 responsável pela ferramenta; o dia a dia não exige mexer aqui.</p>
 <h3>Geral</h3>
@@ -326,27 +397,10 @@ responsável pela ferramenta; o dia a dia não exige mexer aqui.</p>
 <figure><img src="img/17_config_email.png" alt="Aba E-mail e Chamados das configurações">
 <figcaption>Servidor de e-mail, destinatário padrão e o endereço do sistema de chamados.</figcaption></figure>
 <h3>Trabalhando em equipe</h3>
-<p>Quando o responsável configura a <b>pasta da equipe</b> (aba IA / RAG), todos passam a
-compartilhar documentos, consultas prontas, respostas-modelo e roteiros. Além disso:</p>
-<ul>
-  <li><b>Notas de clientes</b> (<code>/nota</code>) ficam visíveis para todos. Em
-      <code>/cliente</code> aparece quem anotou cada uma.</li>
-  <li>As consultas feitas no banco ficam registradas para a equipe; o responsável vê tudo com
-      <code>/consultas-executadas equipe</code>.</li>
-  <li>Dados antigos da equipe (as suas consultas registradas e itens lidos da caixa) podem ser
-      apagados sozinhos depois de N dias: Configurações → Geral.</li>
-  <li>Quando houver uma <b>versão nova</b>, o SupAux avisa (ao abrir e enquanto estiver aberto).</li>
-  <li>As configurações da empresa chegam sozinhas: a TI publica a configuração padrão e o
-      SupAux aplica ao abrir, sem mexer no seu tema, atalhos ou tamanho da letra.</li>
-</ul>
-<p><b>Passando o atendimento:</b> <code>/passar maria cliente aguarda retorno até 17h</code>
-envia o resumo da conversa e o recado para a Maria. Ela é avisada e vê com
-<code>/recebidos</code>. Para um lembrete no computador de um colega:
-<code>/lembrar-para maria 15h retornar ao cliente Silva</code>.</p>
-<p>Para ver como o seu computador está ligado à equipe, digite <code>/equipe</code>. Quem
-coordena a equipe usa <code>/painel-equipe</code> (ou <code>/painel-equipe 30</code> para
-30 dias) para ver quantas consultas e notas cada analista fez, os erros e as consultas
-mais lentas; <code>/exportar</code> leva a tabela para o Excel.</p>
+<p>A <b>pasta da equipe</b> e os dados compartilhados têm capítulo próprio: veja
+<a href="#equipe">Trabalhando em equipe</a>. Em Geral, o campo <b>Apagar dados da equipe com mais
+de</b> define por quantos dias as suas consultas registradas e os itens lidos da sua caixa ficam
+guardados.</p>
 <div class="atencao"><b>🔑 Senhas não ficam aqui</b>
 Senhas e chaves ficam só no arquivo <code>.env</code> da pasta do SupAux, nunca nas
 configurações nem nos backups.</div>
@@ -358,7 +412,7 @@ aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</
 <figcaption>O mesmo chat no tema claro.</figcaption></figure>
 
 <!-- ===================================================================== -->
-<h2 id="privacidade"><span class="num">11</span>Privacidade e segurança</h2>
+<h2 id="privacidade"><span class="num">13</span>Privacidade e segurança</h2>
 <ul>
   <li><b>Dados pessoais mascarados para a IA</b>: CPF, CNPJ, e-mail, telefone e cartão viram
       marcadores como <code>[CPF]</code> antes de sair do seu computador.</li>
@@ -372,7 +426,7 @@ aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</
 </ul>
 
 <!-- ===================================================================== -->
-<h2 id="atalhos"><span class="num">12</span>Atalhos de teclado</h2>
+<h2 id="atalhos"><span class="num">14</span>Atalhos de teclado</h2>
 <table>
   <tr><th>Atalho</th><th>O que faz</th></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Espaço</kbd></td><td>Mostra/esconde o chat (de qualquer programa)</td></tr>
@@ -390,7 +444,7 @@ aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</
 </table>
 
 <!-- ===================================================================== -->
-<h2 id="problemas"><span class="num">13</span>Quando algo não funciona</h2>
+<h2 id="problemas"><span class="num">15</span>Quando algo não funciona</h2>
 <table>
   <tr><th>O que acontece</th><th>O que fazer</th></tr>
   <tr><td>Aparece <b>Modo offline</b> no topo</td><td>A IA está sem chave, sem crédito ou sem internet.
@@ -403,6 +457,7 @@ aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</
       <code>/fontes</code> se o documento está na base.</td></tr>
   <tr><td>Não sei o que está errado</td><td>Digite <code>/diagnostico</code>: ele testa IA, banco, e-mail,
       pastas e disco e diz o que corrigir.</td></tr>
+  <tr><td>Quero saber o que está ligado</td><td><code>/status</code> mostra o estado da IA, da base e das configurações; <code>/online</code> tenta religar a IA depois de uma queda.</td></tr>
   <tr><td>Nada resolveu</td><td>Menu da bandeja → <b>Relatar problema do SupAux…</b>. Gera um arquivo
       (sem senhas nem conversas) para enviar ao responsável.</td></tr>
 </table>
