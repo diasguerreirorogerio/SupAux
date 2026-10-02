@@ -125,19 +125,24 @@ jobs:
           }
           wait_healthy
           test "$(docker exec lic id -u)" = "10001"   # não roda como root
-          curl -fsS http://127.0.0.1:8080/saude | grep -q '"ok"'
-          curl -fsS http://127.0.0.1:8080/ | grep -q "SupAux"
-          curl -fsS http://127.0.0.1:8080/planos/ | grep -q "Planos"
-          curl -fsS http://127.0.0.1:8080/manual/ | grep -q "<html"
+          # Não ligar o curl direto ao grep -q por um pipe: o grep sai no primeiro acerto, fecha o pipe e,
+          # com pipefail, o curl que ainda escreve derruba o passo (curl: (23)). Guarda a resposta e confere depois.
+          contains() { local body; body=$(curl -fsS "${@:3}" "$1") && grep -q "$2" <<<"$body"; }
+          contains http://127.0.0.1:8080/saude '"ok"'
+          contains http://127.0.0.1:8080/ "SupAux"
+          contains http://127.0.0.1:8080/planos/ "Planos"
+          contains http://127.0.0.1:8080/manual/ "<html"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/planos)" = "503"  # sem pagamento configurado
           AUTH="Authorization: Bearer token-de-ci-com-mais-de-24-caracteres"
-          CHAVE=$(curl -fsS -X POST http://127.0.0.1:8080/admin/licencas -H "$AUTH" -H "Content-Type: application/json" \
-            -d '{"cliente":"CI","plano":"equipe","vagas":2,"validade":"2099-01-01"}' | python3 -c "import sys, json; print(json.load(sys.stdin)['chave'])")
-          curl -fsS -X POST http://127.0.0.1:8080/v1/licenca -H "Content-Type: application/json" \
-            -d "{\"chave\":\"$CHAVE\",\"analista\":\"ci\",\"computador\":\"runner\"}" | grep -q assinatura
+          CRIADA=$(curl -fsS -X POST http://127.0.0.1:8080/admin/licencas -H "$AUTH" -H "Content-Type: application/json" \
+            -d '{"cliente":"CI","plano":"equipe","vagas":2,"validade":"2099-01-01"}')
+          CHAVE=$(python3 -c "import sys, json; print(json.loads(sys.argv[1])['chave'])" "$CRIADA")
+          EMITIDA=$(curl -fsS -X POST http://127.0.0.1:8080/v1/licenca -H "Content-Type: application/json" \
+            -d "{\"chave\":\"$CHAVE\",\"analista\":\"ci\",\"computador\":\"runner\"}")
+          grep -q assinatura <<<"$EMITIDA"
           docker restart lic
           wait_healthy
-          curl -fsS http://127.0.0.1:8080/admin/licencas -H "$AUTH" | grep -q "$CHAVE"   # o banco sobreviveu ao reinício
+          contains http://127.0.0.1:8080/admin/licencas "$CHAVE" -H "$AUTH"   # o banco sobreviveu ao reinício
       - name: Logs do container (se algo falhou)
         if: failure()
         run: docker logs lic || true

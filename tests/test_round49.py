@@ -1,4 +1,5 @@
 """O CI constrói e testa a imagem Docker do servidor de licenças."""
+import re
 from pathlib import Path
 
 import yaml
@@ -34,3 +35,10 @@ def test_job_uses_the_same_user_and_port_as_the_dockerfile():
     dockerfile = (ROOT / "servidor_licencas" / "Dockerfile").read_text(encoding="utf-8")
     assert "--uid 10001" in dockerfile and "8080" in dockerfile
     assert "licenca" in "\n".join(s.get("run", "") for s in workflow()["jobs"]["imagem-servidor"]["steps"])
+
+
+def test_job_never_pipes_curl_into_grep_q():
+    """`curl | grep -q` com pipefail falha de vez em quando (curl: (23)); a resposta é guardada antes."""
+    text = "\n".join(step.get("run", "") for step in workflow()["jobs"]["imagem-servidor"]["steps"])
+    assert "pipefail" in text
+    assert not re.search(r"\|\s*grep\s+-q", text), "use grep -q <<<\"$resposta\" em vez de um pipe"
