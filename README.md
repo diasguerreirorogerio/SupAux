@@ -92,6 +92,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Instalação padronizada (`instalar.bat /equipe`), configuração padrão da equipe, `/equipe` e guia de implantação
 - [x] `/painel-equipe`: painel do gestor (consultas e notas por analista, exportável para Excel)
 - [x] `/passar`, `/lembrar-para` e `/recebidos`: passar atendimento e lembrar colegas pela pasta da equipe
+- [x] Retenção (LGPD) da auditoria e da caixa da equipe, configurável (Configurações → Geral)
 
 ## IA local ou da empresa (Ollama, LM Studio, Azure…)
 
@@ -503,6 +504,10 @@ Cada analista instala o SupAux no próprio computador e todos apontam para a mes
 - **Aviso de versão nova:** a TI escreve a versão em `versao.txt` (1ª linha, ex.:
   `0.37.0`; as linhas seguintes são a mensagem, como onde baixar). Quem estiver com
   versão anterior vê o aviso ao abrir o SupAux.
+- **Retenção (LGPD):** Configurações → Geral → *Apagar dados da equipe com mais de N dias*
+  (ou `team_retention_days` na configuração padrão). Ao abrir, cada analista apaga só o
+  que é seu: consultas antigas da própria auditoria e itens já lidos da própria caixa.
+  Notas de clientes não são apagadas automaticamente.
 - O nome do analista é o usuário do Windows (ou `SUPAUX_USUARIO` no `.env`).
 - **Instalação padronizada:** `instalar.bat /equipe \\servidor\SupAux` liga o computador
   à pasta (grava `SUPAUX_EQUIPE` no `.env`). Ao abrir, o SupAux aplica a

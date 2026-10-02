@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.41.0
+- Retenção dos dados da equipe (LGPD): Configurações → Geral → "Apagar dados da equipe com mais de N dias". Ao abrir, cada analista apaga da pasta da equipe só o que é seu: as consultas antigas da própria auditoria e os itens já lidos da própria caixa. Notas de clientes e arquivos de colegas não são tocados. A TI pode definir o valor na configuração padrão da empresa.
+- `/equipe` passa a mostrar a retenção em vigor.
+- Corrigido o texto de permissões do `LEIA-ME.txt` da pasta da equipe (inclui a pasta `caixa`).
+- Testes com a pasta da equipe cheia (8 analistas, 12 mil consultas, 200 clientes) garantem que o painel e as notas continuam rápidos.
+
 ## 0.40.0
 - `/passar <analista> [recado]`: passa o atendimento para um colega, com o resumo da conversa e o seu recado. A pessoa é avisada ao abrir o SupAux (e com o SupAux aberto, em até 1 minuto).
 - `/lembrar-para <analista> <quando> <texto>`: cria um lembrete que toca no computador do colega, no horário combinado (ex.: `/lembrar-para maria 15h retornar ao cliente Silva`).

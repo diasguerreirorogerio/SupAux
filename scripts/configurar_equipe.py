@@ -38,7 +38,7 @@ atalhos.txt      atalhos de comando da equipe (opcional)
 {versao}       1a linha: versao publicada (ex.: 0.38.0); demais linhas: mensagem
 {padrao}  configuracoes da empresa: no SupAux, Configuracoes -> Exportar...
 
-Permissoes sugeridas: analistas com leitura em tudo e escrita em notas\\ e auditoria\\;
+Permissoes sugeridas: analistas com leitura em tudo e escrita em notas\\, auditoria\\ e caixa\\;
 somente a TI/coordenacao escreve no restante. Senhas NUNCA ficam aqui (ficam no .env
 de cada computador).
 """.format(versao=VERSION_FILE.ljust(15), padrao=DEFAULTS_FILE)

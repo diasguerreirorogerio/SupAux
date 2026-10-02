@@ -235,6 +235,12 @@ class HybridAgent:
         inbox = handoff.notice(handoff.pending(self._team_dir(""), team.user_name()))
         if inbox:
             notices.append(inbox)
+        purged = team.purge_own(self._team_dir(""), self.settings.team_retention_days)
+        if purged["auditoria"] or purged["caixa"]:
+            notices.append(f"🧹 Pasta da equipe: {purged['auditoria']} consulta(s) da auditoria e "
+                           f"{purged['caixa']} item(ns) lido(s) da caixa com mais de "
+                           f"{self.settings.team_retention_days} dias apagado(s) "
+                           "(retenção em Configurações → Geral).")
         removed = purge_old(HISTORY_DIR, self.settings.history_retention_days)
         if removed:
             notices.append(f"🧹 {removed} conversa(s) com mais de "

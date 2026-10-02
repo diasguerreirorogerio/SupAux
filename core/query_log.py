@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -110,6 +110,32 @@ def _result_text(e: dict) -> str:
         return "⚠ erro"
     rows = e.get("linhas")
     return "—" if rows is None else f"{rows}{'+' if e.get('truncado') else ''}"
+
+
+def purge_file(path: Path, days: int, now: datetime | None = None) -> int:
+    """Remove de um arquivo de auditoria as entradas com mais de `days` dias.
+
+    Devolve quantas foram removidas. Cada analista só limpa o próprio arquivo."""
+    if days <= 0:
+        return 0
+    limit = (now or datetime.now()) - timedelta(days=days)
+    lines = _read_lines(path)
+    kept = []
+    for line in lines:
+        try:
+            old = _when(json.loads(line).get("quando", "")) < limit
+        except (ValueError, AttributeError):
+            old = False  # linha ilegível: não mexe
+        if not old:
+            kept.append(line)
+    removed = len(lines) - len(kept)
+    if removed:
+        try:
+            path.write_text(("\n".join(kept) + "\n") if kept else "", encoding="utf-8")
+        except OSError:
+            log.warning("Não foi possível limpar %s", path, exc_info=True)
+            return 0
+    return removed
 
 
 def team_report(qlog: QueryLog, term: str = "") -> str:
