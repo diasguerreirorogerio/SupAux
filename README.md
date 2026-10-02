@@ -539,7 +539,8 @@ python scripts/emitir_licenca.py emitir --chave chaves.privada.txt --cliente "Em
 
 O cliente ativa com `/licenca ativar licenca.json`, ou com a chave (`/licenca ativar SUPX-XXXX-XXXX-XXXX`) quando há servidor de licenças (`servidor_licencas/README.md`), ou a TI coloca `licenca.json` na pasta da equipe.
 Renovar: `/licenca renovar` (link do Mercado Pago) e depois `/licenca atualizar`, ou pelo site (`/conta/`). O site é gerado por `python scripts/gerar_site.py` e servido pelo servidor de licenças.
-Sem licença: 14 dias de teste; 15 dias de aviso antes e 15 de tolerância depois do vencimento;
+Teste grátis: `/licenca teste` (14 dias, assinado pelo servidor, uma vez por computador).
+Sem licença e sem servidor: 14 dias de teste local; 15 dias de aviso antes e 15 de tolerância depois do vencimento;
 depois, banco, IA e equipe são bloqueados (manual, busca e notas locais continuam).
 
 ## Manual do usuário

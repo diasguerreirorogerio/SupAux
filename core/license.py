@@ -10,6 +10,8 @@ Assim a TI pode pôr UM arquivo na pasta da equipe e todos os analistas ficam co
 
 Também se ativa/renova online pelo servidor de licenças (`core/license_client.py`).
 
+Com servidor de licenças o teste grátis é emitido por ele (`/licenca teste`), assinado e uma vez por computador.
+
 Situações: livre, ativa, vencendo (≤ 15 dias), tolerância (venceu há ≤ 15 dias),
 expirada, inválida, teste (14 dias sem licença) e teste_expirado. Expirada, inválida e
 teste_expirado bloqueiam as funções pagas; manual, busca, notas locais e `/licenca`
@@ -33,6 +35,7 @@ ENV_LICENSE = "SUPAUX_LICENCA"
 TRIAL_DAYS = 14
 GRACE_DAYS = 15
 WARN_DAYS = 15
+TRIAL_WARN_DAYS = 3
 SEAT_WINDOW_DAYS = 30
 SEATS_DIR = "licencas"
 TRIAL_FILE = "teste.json"
@@ -228,8 +231,12 @@ def seats_used(team_dir: Path | None, now: datetime | None = None) -> int:
 
 # ------------------------------ avaliação ------------------------------------ #
 def evaluate(public_key: str | None = None, team_dir: Path | None = None,
-             data_dir: Path = Path("data"), now: datetime | None = None, env=None) -> Status:
-    """Situação da licença neste computador."""
+             data_dir: Path = Path("data"), now: datetime | None = None, env=None,
+             server_trial: bool = False) -> Status:
+    """Situação da licença neste computador.
+
+    `server_trial=True` (há servidor de licenças): o teste grátis vem assinado do servidor
+    (`/licenca teste`) e o teste local, que qualquer um reinicia apagando um arquivo, não existe."""
     if public_key is None:
         from core.license_key import PUBLIC_KEY as public_key
     if not public_key:
@@ -237,6 +244,10 @@ def evaluate(public_key: str | None = None, team_dir: Path | None = None,
     today = _today(now, Path(data_dir))
     path = find_license_file(team_dir, Path(data_dir), env)
     if path is None:
+        if server_trial:
+            return Status("sem_licenca", False, "Nenhuma licença neste computador. Peça o teste grátis "
+                          f"de {TRIAL_DAYS} dias com `/licenca teste` (precisa de internet uma vez) ou "
+                          "ative a sua chave com `/licenca ativar SUPX-XXXX-XXXX-XXXX`.")
         left = TRIAL_DAYS - (today - _trial_start(Path(data_dir), today)).days
         if left > 0:
             return Status("teste", True, f"Período de teste: {left} dia(s) restante(s). "
@@ -258,6 +269,15 @@ def evaluate(public_key: str | None = None, team_dir: Path | None = None,
                   expires=expires, days_left=left)
     over = (f" ⚠ {used} analista(s) usaram o SupAux nos últimos {SEAT_WINDOW_DAYS} dias, "
             f"mas a licença cobre {seats}." if used > seats else "")
+    if plan == "teste":  # teste grátis do servidor: sem tolerância e com aviso curto
+        if left < 0:
+            return Status("teste_expirado", False, f"O teste grátis terminou em {expires:%d/%m/%Y}. "
+                          "Contrate um plano e ative a chave com `/licenca ativar SUPX-XXXX-XXXX-XXXX`.",
+                          **common)
+        if left <= TRIAL_WARN_DAYS:
+            return Status("teste", True, f"O teste grátis termina em {expires:%d/%m/%Y} ({left} dia(s)). "
+                          "Contrate um plano para continuar.", **common)
+        return Status("teste", True, f"Teste grátis até {expires:%d/%m/%Y} ({left} dia(s)).", **common)
     if left < -GRACE_DAYS:
         return Status("expirada", False, f"A licença venceu em {expires:%d/%m/%Y}. Renove para "
                       "voltar a usar banco, IA e equipe.", **common)
@@ -300,6 +320,14 @@ def command(arg: str, status: Status, public_key: str | None = None,
             data_dir: Path = Path("data"), team_dir: Path | None = None) -> str:
     """`/licenca` (situação) e `/licenca ativar <arquivo>`."""
     verb, _, rest = arg.strip().partition(" ")
+    if verb.lower() == "teste":
+        from core import license_client
+
+        try:
+            new = license_client.start_trial(public_key, data_dir=data_dir, email=rest.strip())
+        except LicenseError as exc:
+            return f"⚠ {exc}."
+        return "✅ Teste grátis liberado.\n\n" + report(new)
     if verb.lower() == "ativar":
         if not rest.strip():
             return ("Uso: `/licenca ativar <chave SUPX-XXXX-XXXX-XXXX>` ou "
