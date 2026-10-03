@@ -18,6 +18,15 @@ services:
     expose:
       - "8080"                                    # só o Caddy enxerga; não publique esta porta
 
+  backup:                                         # cópia diária do banco (em dados/backups; leve para fora da máquina!)
+    build:
+      context: ..
+      dockerfile: servidor_licencas/Dockerfile
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do python -m servidor_licencas backup /dados/backups --manter 30; sleep 86400; done"]
+    volumes:
+      - dados:/dados
+
   caddy:
     image: caddy:2
     restart: unless-stopped

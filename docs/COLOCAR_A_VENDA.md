@@ -76,5 +76,5 @@ Mostra `ok`, `AVISO` ou `FALHA` por item (chave privada × pública, token, Merc
 
 - Termos de uso e política de privacidade (link no site), nota fiscal e atendimento: com o seu contador e advogado.
 - Defina como o cliente recebe o `.zip` (campo `downloadUrl` do `site/config.js`). Se o repositório for privado, use outro local de download.
-- Backup do volume `dados` e da chave privada.
+- Backups: o `docker-compose.yml` já gera uma cópia por dia em `dados/backups`, mas no mesmo disco. Leve essa pasta para fora da máquina (nuvem, outro servidor) e guarde a chave privada à parte. Teste uma vez a restauração: `python -m servidor_licencas restaurar <arquivo> --forcar` (veja `servidor_licencas/README.md`).
 - Quando alguém pedir ajuda: `GET /admin/licencas/{chave}` mostra analistas e computadores; `suspender`/`reativar`/`renovar`/`vagas` resolvem o resto (veja `servidor_licencas/README.md`).

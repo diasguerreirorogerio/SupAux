@@ -140,6 +140,10 @@ jobs:
           EMITIDA=$(curl -fsS -X POST http://127.0.0.1:8080/v1/licenca -H "Content-Type: application/json" \
             -d "{\"chave\":\"$CHAVE\",\"analista\":\"ci\",\"computador\":\"runner\"}")
           grep -q assinatura <<<"$EMITIDA"
+          docker exec lic python -m servidor_licencas backup /dados/backups --manter 3
+          test -n "$(docker exec lic ls /dados/backups)"                          # o backup foi gravado
+          docker exec lic python -m servidor_licencas backup /dados/backups --manter 3
+          test "$(docker exec lic ls /dados/backups | wc -l)" = "2"
           docker restart lic
           wait_healthy
           contains http://127.0.0.1:8080/admin/licencas "$CHAVE" -H "$AUTH"   # o banco sobreviveu ao reinício

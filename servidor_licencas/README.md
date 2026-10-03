@@ -95,6 +95,28 @@ renova pagando de novo). A nota fiscal e os termos de uso são com você. O Merc
 aqui contra a API real, só contra uma simulação das chamadas usadas; faça um pagamento de teste no
 ambiente de testes do Mercado Pago antes de vender.
 
+## Backup e restauração
+
+O banco `licencas.db` é o que prova quem pagou: perdê-lo é perder as licenças vendidas.
+
+```
+python -m servidor_licencas backup                 # copia para backups/ ao lado do banco
+python -m servidor_licencas backup /mnt/nuvem --manter 30
+python -m servidor_licencas restaurar backups/licencas-20261003-090000.db            # banco novo/vazio
+python -m servidor_licencas restaurar backups/licencas-20261003-090000.db --forcar   # substitui o atual
+```
+
+- O backup é uma cópia **consistente com o servidor no ar** (não precisa parar nada), conferida antes de valer,
+  e as mais antigas além de `--manter` (padrão 14) são apagadas. Não usa a chave privada.
+- Com Docker, o `docker-compose.yml` já traz o serviço `backup`: uma cópia por dia em `dados/backups`
+  (30 guardadas). Manual: `docker compose exec servidor python -m servidor_licencas backup /dados/backups`.
+- **Isso não protege de perder a máquina:** as cópias ficam no mesmo disco. Leve `backups/` para fora da máquina
+  (`scp`, `rclone` para um armazenamento na nuvem, snapshot do provedor) e guarde também a chave privada, em
+  outro lugar. Com a chave pública no build e a privada guardada, um banco restaurado volta a valer.
+- Restaurar: **pare o servidor**, rode `restaurar … --forcar` (o banco atual fica guardado ao lado, com
+  `.antes-da-restauracao-…`) e suba de novo. Um arquivo que não seja um backup íntegro do banco é recusado sem
+  alterar nada.
+
 ## Teste grátis (emitido pelo servidor)
 
 `POST /v1/teste` `{maquina, analista, computador, email?, versao?}` devolve uma licença **assinada** do plano
