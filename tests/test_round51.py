@@ -3,6 +3,7 @@ import os
 import sqlite3
 import sys
 import threading
+import types
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -190,8 +191,8 @@ def test_main_routes_commands_and_keeps_serving_by_default(tmp_path, monkeypatch
     assert cli.main(["comando-desconhecido"]) == 2 and "Uso:" in capsys.readouterr().out
     calls = []
     monkeypatch.setattr(cli, "build_from_env", lambda: "APP")
-    import uvicorn
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.append((app, kw)))
+    # módulo falso: o teste vale também onde o uvicorn não está instalado (job do Windows)
+    monkeypatch.setitem(sys.modules, "uvicorn", types.SimpleNamespace(run=lambda app, **kw: calls.append((app, kw))))
     assert cli.main([]) == 0 and calls[0][0] == "APP" and calls[0][1]["port"] == 8080
 
 
