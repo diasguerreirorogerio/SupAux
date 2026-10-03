@@ -1,6 +1,9 @@
 """Backup e restauração do banco de licenças."""
+import os
 import sqlite3
+import sys
 import threading
+from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -23,8 +26,19 @@ def make_db(tmp_path, licenses=3):
 
 
 def rows(path, table="licencas"):
-    with sqlite3.connect(str(path)) as db:
+    with closing(sqlite3.connect(str(path))) as db:
         return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def open_handles(path) -> int:
+    """Quantos descritores deste processo apontam para o arquivo (só onde há /proc)."""
+    count = 0
+    for fd in os.listdir("/proc/self/fd"):
+        try:
+            count += os.readlink(f"/proc/self/fd/{fd}") == str(path)
+        except OSError:
+            pass
+    return count
 
 
 # ---------------------------------- backup ----------------------------------- #
@@ -102,6 +116,7 @@ def test_backup_errors_leave_nothing_behind(tmp_path):
 def test_restore_into_an_empty_place_and_full_cycle(tmp_path):
     path, store, keys = make_db(tmp_path)
     backup_file = bk.backup_database(path, tmp_path / "c", now=NOW)
+    store.close()
     path.unlink()  # perdeu o servidor
     assert bk.restore_database(backup_file, path) is None
     restored = Store(path)
@@ -115,17 +130,18 @@ def test_restore_refuses_to_overwrite_without_force_and_keeps_the_old_one(tmp_pa
     with pytest.raises(bk.BackupError, match="--forcar"):
         bk.restore_database(backup_file, path)
     assert rows(path) == 3  # nada mudou
+    store.close()  # restaurar exige o servidor parado (no Windows não se troca um arquivo aberto)
     safety = bk.restore_database(backup_file, path, force=True, now=NOW)
     assert rows(path) == 2 and safety is not None and rows(safety) == 3  # o atual ficou guardado
     assert ".antes-da-restauracao-20261003-090000" in safety.name
 
 
 def test_restore_rejects_files_that_are_not_a_license_backup(tmp_path):
-    path, _, _ = make_db(tmp_path)
+    path, store, _ = make_db(tmp_path)
     garbage = tmp_path / "lixo.db"
     garbage.write_bytes(b"nao sou um banco " * 200)
     other = tmp_path / "outro.db"
-    with sqlite3.connect(str(other)) as db:
+    with closing(sqlite3.connect(str(other))) as db:
         db.execute("CREATE TABLE coisas (x)")
     for bad in (garbage, other):
         with pytest.raises(bk.BackupError, match="íntegro"):
@@ -133,11 +149,13 @@ def test_restore_rejects_files_that_are_not_a_license_backup(tmp_path):
     with pytest.raises(bk.BackupError, match="não encontrado"):
         bk.restore_database(tmp_path / "nada.db", path)
     assert rows(path) == 3 and not list(tmp_path.glob("*.antes-da-restauracao*"))  # o banco ficou intocado
+    store.close()
 
 
 def test_restore_drops_leftover_wal_files(tmp_path):
-    path, _, _ = make_db(tmp_path)
+    path, store, _ = make_db(tmp_path)
     backup_file = bk.backup_database(path, tmp_path / "c", now=NOW)
+    store.close()
     for suffix in ("-wal", "-shm"):
         Path(str(path) + suffix).write_bytes(b"resto do banco antigo")
     bk.restore_database(backup_file, path, force=True)
@@ -146,7 +164,8 @@ def test_restore_drops_leftover_wal_files(tmp_path):
 
 # ------------------------------------ comandos ------------------------------------ #
 def test_cli_backup_and_restore(tmp_path, capsys):
-    path, _, _ = make_db(tmp_path)
+    path, store, _ = make_db(tmp_path)
+    store.close()  # o servidor está parado quando se restaura
     env = {"LICENCAS_BANCO": str(path)}  # sem chave privada: backup não precisa dela
     assert cli.run_backup([], env) == 0
     assert len(bk.list_backups(tmp_path / "backups")) == 1  # padrão: backups/ ao lado do banco
@@ -201,3 +220,16 @@ def test_docs_explain_backup_and_restore():
         assert needle in readme, needle
     guide = (ROOT / "docs" / "COLOCAR_A_VENDA.md").read_text(encoding="utf-8")
     assert "backups" in guide and "restaurar" in guide
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="conta descritores abertos via /proc")
+def test_backup_and_checks_leave_no_file_open(tmp_path):
+    """Conexão esquecida segura o arquivo e, no Windows, impede apagar ou renomear (WinError 32)."""
+    path, store, _ = make_db(tmp_path)
+    target = bk.backup_database(path, tmp_path / "copias", now=NOW)
+    assert open_handles(target) == 0 and open_handles(target.with_suffix(".parcial")) == 0
+    for _ in range(3):
+        assert bk._integrity_ok(target) and bk._has_licenses_table(target)
+    assert open_handles(target) == 0
+    store.close()
+    assert open_handles(path) == 0  # fechado de verdade

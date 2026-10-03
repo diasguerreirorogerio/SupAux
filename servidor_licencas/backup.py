@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -20,9 +21,15 @@ class BackupError(RuntimeError):
     """Backup ou restauração que não pode ser feito com segurança."""
 
 
+def _read_only(path: Path):
+    """Conexão só de leitura que FECHA ao sair (o `with` do sqlite3 só confirma a transação: no Windows a
+    conexão esquecida segura o arquivo e impede apagar ou renomear)."""
+    return closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True))
+
+
 def _integrity_ok(path: Path) -> bool:
     try:
-        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+        with _read_only(path) as db:
             return db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     except sqlite3.Error:
         return False
@@ -30,7 +37,7 @@ def _integrity_ok(path: Path) -> bool:
 
 def _has_licenses_table(path: Path) -> bool:
     try:
-        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+        with _read_only(path) as db:
             return db.execute("SELECT 1 FROM sqlite_master WHERE name = 'licencas'").fetchone() is not None
     except sqlite3.Error:
         return False
@@ -57,15 +64,8 @@ def backup_database(db_path: Path, dest_dir: Path, keep: int = DEFAULT_KEEP,
         counter += 1
     temp = target.with_suffix(".parcial")
     try:
-        source = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-        try:
-            copy = sqlite3.connect(str(temp))
-            try:
-                source.backup(copy)
-            finally:
-                copy.close()
-        finally:
-            source.close()
+        with _read_only(db_path) as source, closing(sqlite3.connect(str(temp))) as copy:
+            source.backup(copy)
         if not _integrity_ok(temp):
             raise BackupError("a cópia gerada não passou na conferência de integridade; nada foi guardado")
         temp.replace(target)
