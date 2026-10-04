@@ -52,6 +52,11 @@ class Store:
         with self._lock:
             self._db.executescript(SCHEMA)
 
+    def close(self) -> None:
+        """Fecha o banco (necessário antes de trocar o arquivo no Windows, por exemplo ao restaurar)."""
+        with self._lock:
+            self._db.close()
+
     def _run(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()

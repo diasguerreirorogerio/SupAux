@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.50.0
+- Backup do banco de licenças: `python -m servidor_licencas backup [pasta] [--manter N]` gera uma cópia consistente com o servidor no ar, confere a integridade antes de valer e apaga as mais antigas.
+- Restauração: `python -m servidor_licencas restaurar <arquivo> [--forcar]` recusa arquivo que não seja um backup íntegro e, ao substituir um banco existente, guarda o atual antes.
+- O `docker-compose.yml` ganhou o serviço `backup` (uma cópia por dia, 30 guardadas) e o CI confere o backup dentro do container.
+
 ## 0.49.0
 - Teste grátis emitido pelo servidor de licenças: `/licenca teste [e-mail]` libera 14 dias, com licença assinada, uma vez por computador; pedir de novo não prorroga. O teste não tem tolerância depois do prazo e avisa 3 dias antes.
 - Com servidor de licenças configurado, o teste local (que dava para reiniciar apagando um arquivo) deixa de existir: sem licença o SupAux mostra como pedir o teste ou ativar a chave.

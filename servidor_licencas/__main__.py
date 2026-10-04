@@ -1,4 +1,9 @@
-"""Sobe o servidor:  python -m servidor_licencas   (variáveis de ambiente, veja o README)."""
+"""Servidor de licenças.
+
+    python -m servidor_licencas                         sobe o servidor (variáveis de ambiente, veja o README)
+    python -m servidor_licencas backup [pasta] [--manter N]     copia o banco com o servidor no ar
+    python -m servidor_licencas restaurar <arquivo> [--forcar]  volta o banco a partir de um backup
+"""
 from __future__ import annotations
 
 import os
@@ -42,7 +47,60 @@ def build_from_env(env=None):
                       site_dir=site, manual_dir=ROOT / "docs" / "manual")
 
 
-def main() -> int:
+def _db_path(env) -> Path:
+    return Path(env.get("LICENCAS_BANCO", "licencas.db"))
+
+
+def run_backup(args: list[str], env=None) -> int:
+    import argparse
+
+    from servidor_licencas import backup
+
+    env = os.environ if env is None else env
+    parser = argparse.ArgumentParser(prog="python -m servidor_licencas backup")
+    parser.add_argument("pasta", nargs="?", default=None, help="onde guardar (padrão: backups/ ao lado do banco)")
+    parser.add_argument("--manter", type=int, default=backup.DEFAULT_KEEP, help="quantas cópias guardar")
+    opts = parser.parse_args(args)
+    db = _db_path(env)
+    folder = Path(opts.pasta) if opts.pasta else db.parent / "backups"
+    try:
+        target = backup.backup_database(db, folder, opts.manter)
+    except backup.BackupError as exc:
+        print(f"ERRO: {exc}")
+        return 1
+    print(f"Backup gravado: {target} ({len(backup.list_backups(folder))} cópia(s) guardada(s))")
+    return 0
+
+
+def run_restore(args: list[str], env=None) -> int:
+    import argparse
+
+    from servidor_licencas import backup
+
+    env = os.environ if env is None else env
+    parser = argparse.ArgumentParser(prog="python -m servidor_licencas restaurar")
+    parser.add_argument("arquivo", help="backup a restaurar")
+    parser.add_argument("--forcar", action="store_true", help="substitui o banco existente (guarda o atual antes)")
+    opts = parser.parse_args(args)
+    try:
+        safety = backup.restore_database(Path(opts.arquivo), _db_path(env), force=opts.forcar)
+    except backup.BackupError as exc:
+        print(f"ERRO: {exc}")
+        return 1
+    print(f"Banco restaurado em {_db_path(env)}."
+          + (f" O banco anterior ficou em {safety}." if safety else "") + " Reinicie o servidor.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "backup":
+        return run_backup(argv[1:])
+    if argv and argv[0] == "restaurar":
+        return run_restore(argv[1:])
+    if argv:
+        print("Uso: python -m servidor_licencas [backup [pasta] | restaurar <arquivo>]")
+        return 2
     import uvicorn
 
     uvicorn.run(build_from_env(), host=os.environ.get("LICENCAS_HOST", "127.0.0.1"),
