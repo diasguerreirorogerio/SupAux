@@ -178,9 +178,12 @@ def run_selftest(result_file: Path) -> int:
         check("/novidades (CHANGELOG no pacote)", APP_VERSION in agent.invoke("/novidades"))
         check("/manual (docs ao lado do programa)", "Abrir o manual" in agent.invoke("/manual"))
         check("busca na base", "Comando desconhecido" not in agent.invoke("/buscar certificado"))
-        check("banco só leitura (sqlglot)", "bloqueada" in agent.invoke("/sql DELETE FROM x"))
-        check("/explicar-sql", "O que a consulta faz" in agent.invoke(
-            "/explicar-sql SELECT id FROM t WHERE a = 1"))
+        # Estas duas conferências chamam o tratador do comando, sem a camada de licença: o autoteste
+        # mede o PACOTE (sqlglot, psycopg…), e num build comercial sem licença o `/sql` seria barrado
+        # antes de chegar ao validador. O `--selftest` só roda os testes e sai: não libera nada.
+        check("banco só leitura (sqlglot)", "bloqueada" in agent._cmd_sql("DELETE FROM x"))
+        check("/explicar-sql", "O que a consulta faz" in agent._explain_sql(
+            "SELECT id FROM t WHERE a = 1"))
         check("/licenca", "Licença" in agent.invoke("/licenca"))
         check("assinatura de licença (cryptography)", _license_roundtrip())
         from gui.chat_window import ChatWindow
