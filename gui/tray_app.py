@@ -138,6 +138,8 @@ class TrayApp(QObject):
         self.hotkey.activated.connect(self.chat.toggle_visibility)
         self.clip_hotkey = GlobalHotkey(self)
         self.clip_hotkey.activated.connect(self.ask_about_clipboard)
+        self.pause_hotkey = GlobalHotkey(self)  # vale só enquanto grava (não briga com outros apps)
+        self.pause_hotkey.activated.connect(self.chat.toggle_recording_pause)
         self._apply_hotkey()
 
     # ------------------------------ setup -------------------------------- #
@@ -189,6 +191,8 @@ class TrayApp(QObject):
         self.record_action.triggered.connect(self.chat.toggle_recording)
         self.chat.recording_changed.connect(self._on_recording_changed)
         self.chat.recording_notice.connect(self._on_recording_notice)
+        self.record_window_action = QAction("Gravar só uma janela…", menu)
+        self.record_window_action.triggered.connect(self.chat.start_window_recording)
         self.pause_record_action = QAction("Pausar gravação", menu)
         self.pause_record_action.triggered.connect(self.chat.toggle_recording_pause)
         self.pause_record_action.setVisible(False)  # só enquanto grava
@@ -216,6 +220,7 @@ class TrayApp(QObject):
         menu.addAction(ask_clip_action)
         menu.addAction(capture_action)
         menu.addAction(self.record_action)
+        menu.addAction(self.record_window_action)
         menu.addAction(self.pause_record_action)
         menu.addAction(log_action)
         menu.addAction(reindex_action)
@@ -660,12 +665,21 @@ class TrayApp(QObject):
         self._recording = on
         self._recording_paused = False
         self.pause_record_action.setVisible(on)
+        self.record_window_action.setVisible(not on)
         self.pause_record_action.setText("Pausar gravação")
+        combination = self.settings.record_pause_hotkey.strip()
+        if on and combination and self.pause_hotkey.register(combination):
+            self.pause_record_action.setText(f"Pausar gravação ({pretty_hotkey(combination)})")
+        elif not on:
+            self.pause_hotkey.unregister()
         self._update_tooltip()
 
     def _on_recording_paused(self, paused: bool) -> None:
         self._recording_paused = paused
-        self.pause_record_action.setText("Continuar gravação" if paused else "Pausar gravação")
+        label = "Continuar gravação" if paused else "Pausar gravação"
+        if self.pause_hotkey.combination:
+            label += f" ({pretty_hotkey(self.pause_hotkey.combination)})"
+        self.pause_record_action.setText(label)
         self._update_tooltip()
 
     def _on_recording_notice(self, message: str) -> None:
@@ -685,12 +699,13 @@ class TrayApp(QObject):
         log.info("Encerrando SupAux.")
         self.hotkey.unregister()
         self.clip_hotkey.unregister()
+        self.pause_hotkey.unregister()
         self.tray.hide()
         self.chat.shutdown()
         self.app.quit()
 
 
-_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "chat_on_top", "show_tray_notifications",
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "record_pause_hotkey", "chat_on_top", "show_tray_notifications",
                    "theme", "font_size", "auto_reindex"}
 
 

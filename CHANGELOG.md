@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.57.0
+- Gravar só uma janela: no botão direito do ⏺ ou no menu da bandeja, escolha a janela (o sistema do cliente, por exemplo) e só ela vai para o vídeo. O resto da área de trabalho (e-mail, outras conversas) fica de fora.
+- Se a janela gravada for fechada, a gravação para e o que foi gravado até ali é salvo, com aviso na mensagem. Onde o sistema não oferece esse recurso, o SupAux avisa e sugere gravar a tela inteira.
+- Atalho global para pausar e continuar a gravação: **Ctrl+Alt+P** (Configurações → Geral). Ele só existe enquanto grava, para não brigar com atalhos de outros programas.
+
 ## 0.56.0
 - `/gravacoes` lista as gravações da tela, as mais recentes primeiro, com duração e tamanho (lidos do próprio arquivo).
 - `/gravacoes enviar <nº> <e-mail> [| assunto]` manda o vídeo por e-mail como anexo, passando pela confirmação de sempre, que agora mostra o anexo e o tamanho. O assunto padrão traz a data e a hora da gravação. Limite de 20 MB por anexo, com orientação quando passar disso.

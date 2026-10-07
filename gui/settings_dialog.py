@@ -91,6 +91,10 @@ class SettingsDialog(QDialog):
         self.clipboard_hotkey.setToolTip("Copie um erro (Ctrl+C) e use este atalho para "
                                          "perguntar ao SupAux sobre ele")
         form.addRow("Perguntar sobre o texto copiado:", self.clipboard_hotkey)
+        self.record_pause_hotkey = QLineEdit(s.record_pause_hotkey)
+        self.record_pause_hotkey.setToolTip("Pausa e continua a gravação da tela sem abrir menus. "
+                                            "Só vale enquanto grava; vazio = sem atalho")
+        form.addRow("Pausar/continuar a gravação:", self.record_pause_hotkey)
         form.addRow(_hint("Formato: <ctrl>+<shift>+<space>, <ctrl>+<alt>+s, <cmd>+j …"))
         form.addRow(self.notifications)
         self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
@@ -430,6 +434,7 @@ class SettingsDialog(QDialog):
             hotkey=self.hotkey.text().strip() or AppSettings.hotkey,
             hotkey_enabled=self.hotkey_enabled.isChecked(),
             clipboard_hotkey=self.clipboard_hotkey.text().strip(),
+            record_pause_hotkey=self.record_pause_hotkey.text().strip(),
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),

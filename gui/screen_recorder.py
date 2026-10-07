@@ -38,6 +38,19 @@ def choose_codec(m, codecs) -> object | None:
     return None
 
 
+def capturable_windows(exclude: str = "") -> list:
+    """Janelas abertas que dá para gravar sozinhas (lista vazia se o sistema não oferece)."""
+    m = _multimedia()
+    if m is None:
+        return []
+    try:
+        windows = m.QWindowCapture.capturableWindows()
+    except Exception:  # noqa: BLE001 - recurso opcional do sistema
+        return []
+    return [w for w in windows if w.isValid() and w.description().strip()
+            and (not exclude or w.description().strip() != exclude)]
+
+
 def availability() -> tuple[bool, str]:
     """(dá para gravar?, codificador ou o motivo)."""
     m = _multimedia()
@@ -83,6 +96,8 @@ class ScreenRecorder(QObject):
         return self._recorder is not None
 
     last_pauses = 0  # quantas pausas teve a última gravação concluída
+    target = ""  # título da janela gravada ("" = tela inteira)
+    window_lost = False  # a janela gravada fechou e a gravação parou ali
 
     @property
     def paused(self) -> bool:
@@ -92,25 +107,35 @@ class ScreenRecorder(QObject):
     def seconds(self) -> int:
         return self._seconds
 
-    def start(self, screen=None) -> Path | None:
+    def start(self, screen=None, window=None) -> Path | None:
+        """Grava a tela (a do mouse, se `screen` não vier) ou só a janela `window` (QCapturableWindow)."""
         if self.recording:
             return self._path
+        self.window_lost = False
         ok, detail = availability()
         if not ok:
             self.failed.emit(f"Não dá para gravar a tela neste computador: {detail}.")
             return None
         m = _multimedia()
-        screen = screen or QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
-        if screen is None:
-            self.failed.emit("Nenhuma tela encontrada para gravar.")
-            return None
+        if window is None:
+            screen = screen or QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+            if screen is None:
+                self.failed.emit("Nenhuma tela encontrada para gravar.")
+                return None
         path = recordings.new_path(self.folder)
         fmt = m.QMediaFormat(m.QMediaFormat.FileFormat.MPEG4)
         fmt.setVideoCodec(choose_codec(m, fmt.supportedVideoCodecs(m.QMediaFormat.ConversionMode.Encode)))
-        capture = m.QScreenCapture()
-        capture.setScreen(screen)
         session = m.QMediaCaptureSession()
-        session.setScreenCapture(capture)
+        if window is None:
+            capture = m.QScreenCapture()
+            capture.setScreen(screen)
+            session.setScreenCapture(capture)
+            self.target = ""
+        else:
+            capture = m.QWindowCapture()
+            capture.setWindow(window)
+            session.setWindowCapture(capture)
+            self.target = window.description().strip()
         recorder = m.QMediaRecorder()
         session.setRecorder(recorder)
         recorder.setMediaFormat(fmt)
@@ -172,7 +197,12 @@ class ScreenRecorder(QObject):
             self._timer.stop()
             return
         m = _multimedia()
-        for source in (self._recorder, self._capture):
+        if self.target and not self._stop_requested_at and \
+                self._capture.error() != type(self._capture.error())(0):
+            # a janela gravada fechou (ou sumiu): salva o que foi gravado até ali
+            self.window_lost = True
+            self.stop()
+        for source in (self._recorder,) if self.target else (self._recorder, self._capture):
             if source.error() != type(source.error())(0):  # NoError é o valor 0 nas duas classes
                 self._abort(f"A gravação falhou: {source.errorString() or source.error().name}.")
                 return

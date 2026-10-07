@@ -239,6 +239,13 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
   então confira se não aparecem dados de clientes antes de mandar a alguém. As
   gravações seguem a mesma retenção do histórico (Configurações → Geral). Usa o
   módulo de multimídia do próprio Qt: não precisa instalar nada.
+- **Gravar só uma janela** (botão direito no ⏺, ou no menu da bandeja): escolha a
+  janela (o sistema do cliente, por exemplo) e só ela vai para o vídeo; e-mail,
+  outras conversas e o resto da área de trabalho ficam de fora. Se a janela for
+  fechada, a gravação para e o que foi gravado até ali é salvo. Disponível no
+  Windows; onde o sistema não oferece, o SupAux avisa e você grava a tela inteira.
+- **Atalho para pausar:** enquanto grava, **Ctrl+Alt+P** pausa e continua sem abrir
+  menus (muda em Configurações → Geral; o atalho só existe durante a gravação).
 - **`/gravacoes`** lista as gravações (a nº 1 é a mais recente) com duração e
   tamanho. `/gravacoes enviar 1 cliente@empresa.com | Assunto` manda o vídeo por
   e-mail como anexo, com a mesma confirmação dos outros e-mails (até 20 MB; acima

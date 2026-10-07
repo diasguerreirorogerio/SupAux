@@ -70,7 +70,7 @@ from core.privacy import mask_sensitive
 from tools.email_tools import EmailDraft
 from gui import theme
 from gui.screen_capture import RegionSelector, grab_screen_under_cursor
-from gui.screen_recorder import ScreenRecorder
+from gui.screen_recorder import ScreenRecorder, capturable_windows
 from core import recordings
 
 log = logging.getLogger(__name__)
@@ -768,6 +768,8 @@ class ChatWindow(QWidget):
                                       toolTip="Gravar a tela em vídeo (clique de novo para parar)")
         self.record_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.record_btn.clicked.connect(self.toggle_recording)
+        self.record_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.record_btn.customContextMenuRequested.connect(self._record_menu)
         self.recorder = ScreenRecorder(parent=self)
         self.recorder.elapsed.connect(self._on_recording_elapsed)
         self.recorder.paused_changed.connect(self._on_recording_paused)
@@ -1363,15 +1365,47 @@ class ChatWindow(QWidget):
         self.hide()
         QTimer.singleShot(300, self._begin_recording)  # o chat some antes do primeiro quadro
 
-    def _begin_recording(self) -> None:
-        if self.recorder.start() is None:
+    def _record_menu(self, pos) -> None:
+        if self.recorder.recording:
+            return
+        menu = QMenu(self)
+        menu.addAction("Gravar a tela inteira", self.start_recording)
+        menu.addAction("Gravar só uma janela…", self.start_window_recording)
+        menu.exec(self.record_btn.mapToGlobal(pos))
+
+    @pyqtSlot()
+    def start_window_recording(self) -> None:
+        """Pergunta qual janela gravar (o resto da área de trabalho fica fora do vídeo)."""
+        if self.recorder.recording:
+            return
+        windows = capturable_windows(exclude=self.windowTitle())
+        if not windows:
+            self.show_and_raise()
+            self.add_message("⚠ Este sistema não permite gravar uma janela sozinha. Use "
+                             "**Gravar a tela inteira** (e a pausa ⏸ quando aparecerem dados "
+                             "que não devem ir para o vídeo).", "error")
+            return
+        names = [w.description().strip() for w in windows]
+        self.show_and_raise()
+        name, ok = QInputDialog.getItem(self, "Gravar só uma janela",
+                                        "Qual janela gravar? O resto da tela fica fora do vídeo.",
+                                        names, 0, False)
+        if not ok:
+            return
+        window = windows[names.index(name)]
+        self.hide()
+        QTimer.singleShot(300, lambda: self._begin_recording(window))
+
+    def _begin_recording(self, window=None) -> None:
+        if self.recorder.start(window=window) is None:
             return  # o motivo chega pelo sinal failed
         self.record_btn.setText("⏹ 0:00")
         self.record_btn.setToolTip("Parar a gravação da tela")
         self.pause_btn.show()
         self.recording_changed.emit(True)
         minutes = self.recorder.max_seconds // 60
-        self.recording_notice.emit(f"⏺ Gravando a tela (até {minutes} min). No menu da bandeja: "
+        what = f"a janela “{self.recorder.target}”" if self.recorder.target else "a tela"
+        self.recording_notice.emit(f"⏺ Gravando {what} (até {minutes} min). No menu da bandeja: "
                                    "\"Pausar gravação\" antes de digitar senhas ou abrir dados de "
                                    "clientes, e \"Parar gravação da tela\" para terminar.")
 
@@ -1409,6 +1443,10 @@ class ChatWindow(QWidget):
         self._recording_ended()
         file = Path(path)
         limit = f" (parou sozinha no limite de {self.recorder.max_seconds // 60} min)" if auto else ""
+        if self.recorder.target:
+            limit += f" · só a janela “{self.recorder.target}”"
+        if self.recorder.window_lost:
+            limit += " (a janela foi fechada e a gravação parou ali)"
         pauses = self.recorder.last_pauses
         if pauses:
             limit += f" · {pauses} pausa(s), trechos pausados ficaram fora do vídeo"
