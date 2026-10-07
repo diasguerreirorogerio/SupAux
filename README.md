@@ -239,6 +239,10 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
   então confira se não aparecem dados de clientes antes de mandar a alguém. As
   gravações seguem a mesma retenção do histórico (Configurações → Geral). Usa o
   módulo de multimídia do próprio Qt: não precisa instalar nada.
+- **`/gravacoes`** lista as gravações (a nº 1 é a mais recente) com duração e
+  tamanho. `/gravacoes enviar 1 cliente@empresa.com | Assunto` manda o vídeo por
+  e-mail como anexo, com a mesma confirmação dos outros e-mails (até 20 MB; acima
+  disso, grave um trecho menor usando a pausa). `/gravacoes apagar 1` apaga.
 - **Print do cliente:** copie a imagem e cole no chat com **Ctrl+V**, ou arraste o
   arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
   para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no

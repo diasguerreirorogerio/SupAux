@@ -478,6 +478,8 @@ class HybridAgent:
             "/relatorio": (None, self._cmd_monthly_report),
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
+            "/gravacoes": (None, lambda arg: recordings.command(
+                arg, recordings.RECORDINGS_DIR, self._send_recording)),
             "/lacunas": (None, lambda arg: knowledge_gaps.command(
                 arg, load_feedback(), self.settings.knowledge_base_dir, glossary=self.glossary)),
             # sistema
@@ -723,6 +725,13 @@ class HybridAgent:
         if len(parts) != 3:
             return "Uso: `/email destinatario@empresa.com | Assunto | Texto da mensagem`"
         draft = mail.EmailDraft(mail.parse_recipients(parts[0]), parts[1], parts[2])
+        return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+
+    def _send_recording(self, path: Path, recipients: str, subject: str) -> str:
+        body = ("Segue em anexo a gravação da tela feita durante o atendimento "
+                f"({path.name}).\n\nEnviado pelo SupAux.")
+        draft = mail.EmailDraft(mail.parse_recipients(recipients), subject, body,
+                                attachment_path=str(path))
         return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
 
     def _cmd_send_summary(self, arg: str) -> str:

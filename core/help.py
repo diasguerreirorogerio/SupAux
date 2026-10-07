@@ -59,6 +59,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/enviar-log <dest>", "Envia o histórico deste atendimento por e-mail"),
         ("/enviar-resumo <dest>", "Envia o resumo por e-mail, com o histórico em anexo"),
         ("/chamado [título]", "Abre um chamado com o resumo do atendimento (com confirmação)"),
+        ("/gravacoes [enviar <nº> <e-mail> [| assunto]|apagar <nº>]", "Lista as gravações da tela; envia uma por e-mail (até 20 MB) ou apaga"),
     ]),
     ("relatorios", "📊 Relatórios e qualidade", [
         ("/hoje", "Painel do dia: atendimentos, lembretes, monitores e avaliações"),

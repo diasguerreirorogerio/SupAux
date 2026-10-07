@@ -1167,6 +1167,12 @@ class ChatWindow(QWidget):
         details = draft.body
         if draft.attachment_name:
             details += f"\n\n[Anexo: {draft.attachment_name}]\n\n{draft.attachment_text or ''}"
+        attached = getattr(draft, "attachment_path", None)
+        if attached:
+            size = Path(attached).stat().st_size if Path(attached).exists() else 0
+            box.setInformativeText(f"📎 Anexo: {Path(attached).name} "
+                                   f"({recordings.describe_size(size)}). Confira se o vídeo não "
+                                   "mostra dados de clientes.")
         box.setDetailedText(details)
         send = box.addButton("Enviar", QMessageBox.ButtonRole.AcceptRole)
         box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
@@ -1411,7 +1417,8 @@ class ChatWindow(QWidget):
             f"· {recordings.describe(seconds, size)} · "
             f"[abrir a pasta]({_file_link(file.parent)})\n\n"
             "O vídeo fica só neste computador. Ele mostra tudo o que estava na tela: confira se "
-            "não aparecem dados de clientes antes de enviar a alguém.", "bot")
+            "não aparecem dados de clientes antes de enviar a alguém. Para mandar por e-mail: "
+            "`/gravacoes enviar 1 cliente@empresa.com` (a nº 1 é sempre a mais recente).", "bot")
 
     def _on_recording_failed(self, message: str) -> None:
         self._recording_ended()

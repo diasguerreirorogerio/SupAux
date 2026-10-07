@@ -11,17 +11,20 @@ Salvaguardas:
 from __future__ import annotations
 
 import logging
+import mimetypes
 import os
 import re
 import smtplib
 import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
+from pathlib import Path
 from typing import Callable
 
 log = logging.getLogger(__name__)
 
 MAX_RECIPIENTS = 10
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024  # a maioria dos servidores recusa acima de 20-25 MB
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
@@ -32,6 +35,7 @@ class EmailDraft:
     body: str
     attachment_name: str | None = None
     attachment_text: str | None = None
+    attachment_path: str | None = None  # arquivo binário (ex.: vídeo da gravação da tela)
 
 
 @dataclass
@@ -77,6 +81,15 @@ def validate_draft(draft: EmailDraft, cfg: SmtpConfig) -> None:
         raise EmailError("assunto vazio.")
     if "\n" in draft.subject or "\r" in draft.subject:
         raise EmailError("assunto não pode conter quebras de linha.")
+    if draft.attachment_path:
+        path = Path(draft.attachment_path)
+        if not path.is_file():
+            raise EmailError(f"anexo não encontrado: {path.name}")
+        size = path.stat().st_size
+        if size > MAX_ATTACHMENT_BYTES:
+            raise EmailError(f"o anexo {path.name} tem {size / 1024 / 1024:.1f} MB e o limite é "
+                             f"{MAX_ATTACHMENT_BYTES // 1024 // 1024} MB. Grave um trecho menor "
+                             "(use a pausa) ou deixe o arquivo na pasta da equipe e mande o caminho.")
 
 
 def send_email(draft: EmailDraft, cfg: SmtpConfig, confirm: ConfirmFn | None) -> str:
@@ -107,6 +120,11 @@ def _deliver(draft: EmailDraft, cfg: SmtpConfig) -> None:
     if draft.attachment_text:
         msg.add_attachment(draft.attachment_text.encode("utf-8"), maintype="text",
                            subtype="plain", filename=draft.attachment_name or "anexo.txt")
+    if draft.attachment_path:
+        path = Path(draft.attachment_path)
+        kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        maintype, subtype = kind.split("/", 1)
+        msg.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
 
     user, password = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASSWORD")
     context = ssl.create_default_context()

@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.56.0
+- `/gravacoes` lista as gravações da tela, as mais recentes primeiro, com duração e tamanho (lidos do próprio arquivo).
+- `/gravacoes enviar <nº> <e-mail> [| assunto]` manda o vídeo por e-mail como anexo, passando pela confirmação de sempre, que agora mostra o anexo e o tamanho. O assunto padrão traz a data e a hora da gravação. Limite de 20 MB por anexo, com orientação quando passar disso.
+- `/gravacoes apagar <nº>` apaga uma gravação. A mensagem de gravação salva já ensina o comando de envio.
+
 ## 0.55.0
 - Pausar gravação: enquanto grava a tela aparece o botão ⏸ ao lado do ⏹ (e **Pausar gravação** no menu da bandeja). Use antes de digitar uma senha ou abrir uma tela com dados de cliente; ▶ / **Continuar gravação** volta a gravar no mesmo vídeo, e o trecho pausado fica de fora.
 - O tempo pausado não conta no limite de 10 minutos. O botão mostra ⏸ ao lado do tempo, o ícone da bandeja avisa "Gravação pausada", e dá para parar direto da pausa.
