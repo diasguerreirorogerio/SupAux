@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 
 from core import autostart, handoff, llm_config, manual, team
 from core.export import EXPORT_DIR
+from core.recordings import RECORDINGS_DIR
 from core.reminders import ReminderStore
 from core.backup import create_backup
 from core.problem_report import create_problem_report
@@ -168,6 +169,7 @@ class TrayApp(QObject):
         folders.addAction("Roteiros de diagnóstico", lambda: _open_folder(Path("data/roteiros")))
         folders.addAction("Exportações (planilhas)", lambda: _open_folder(EXPORT_DIR))
         folders.addAction("Histórico de conversas", lambda: _open_folder(Path("data/conversas")))
+        folders.addAction("Gravações da tela", lambda: _open_folder(RECORDINGS_DIR))
         folders.addAction("Logs", lambda: _open_folder(log_dir()))
         self.team_folder_action = folders.addAction(
             "Pasta da equipe", lambda: _open_folder(Path(self.settings.team_folder.strip())))
@@ -182,6 +184,11 @@ class TrayApp(QObject):
 
         capture_action = QAction("Capturar área da tela…", menu)
         capture_action.triggered.connect(self.chat.capture_screen)
+
+        self.record_action = QAction("Gravar a tela", menu)
+        self.record_action.triggered.connect(self.chat.toggle_recording)
+        self.chat.recording_changed.connect(self._on_recording_changed)
+        self.chat.recording_notice.connect(self._on_recording_notice)
 
         log_action = QAction("Analisar arquivo de log…", menu)
         log_action.triggered.connect(self.pick_log_file)
@@ -204,6 +211,7 @@ class TrayApp(QObject):
         menu.addAction(self.open_action)
         menu.addAction(ask_clip_action)
         menu.addAction(capture_action)
+        menu.addAction(self.record_action)
         menu.addAction(log_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
@@ -272,6 +280,8 @@ class TrayApp(QObject):
             tooltip += f"\n{self._status_text}"
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
+        if getattr(self, "_recording", False):
+            tooltip += "\n⏺ Gravando a tela"
         if getattr(self, "_dnd_until", None):
             tooltip += f"\n🔕 Não perturbe até {self._dnd_until:%H:%M}"
         if getattr(self, "clip_hotkey", None) and self.clip_hotkey.combination:
@@ -638,6 +648,16 @@ class TrayApp(QObject):
         self._version_notified = notice
         self.chat.add_message(notice, "bot")
         self.notify("Há uma versão nova do SupAux. Veja no chat.")
+
+    def _on_recording_changed(self, on: bool) -> None:
+        self.record_action.setText("Parar gravação da tela" if on else "Gravar a tela")
+        self._recording = on
+        self._update_tooltip()
+
+    def _on_recording_notice(self, message: str) -> None:
+        # aviso importante: sai mesmo no "Não perturbe" (quem grava precisa saber como parar)
+        if self.tray.isVisible():
+            self.tray.showMessage("SupAux", message, QSystemTrayIcon.MessageIcon.Information, 6000)
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible() \

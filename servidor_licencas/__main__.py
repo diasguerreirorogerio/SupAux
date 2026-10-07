@@ -92,6 +92,18 @@ def run_restore(args: list[str], env=None) -> int:
     return 0
 
 
+def server_options(env=None) -> dict:
+    """Endereço, porta e confiança no proxy.
+
+    Atrás do Caddy (outro container), o servidor só vê o endereço do proxy; o do cliente de verdade vem no
+    cabeçalho X-Forwarded-For, e só vale se o proxy for confiável. Sem isso, os limites por endereço (testes
+    por dia, tentativas de entrada) viram limites GLOBAIS: dez pedidos de qualquer pessoa bloqueiam todos.
+    LICENCAS_PROXY_CONFIAVEL=* só é seguro se a porta do servidor NÃO for publicada (o Compose já faz isso)."""
+    env = os.environ if env is None else env
+    return {"host": env.get("LICENCAS_HOST", "127.0.0.1"), "port": int(env.get("LICENCAS_PORTA", "8080")),
+            "proxy_headers": True, "forwarded_allow_ips": env.get("LICENCAS_PROXY_CONFIAVEL", "127.0.0.1")}
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "backup":
@@ -103,8 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     import uvicorn
 
-    uvicorn.run(build_from_env(), host=os.environ.get("LICENCAS_HOST", "127.0.0.1"),
-                port=int(os.environ.get("LICENCAS_PORTA", "8080")))
+    uvicorn.run(build_from_env(), **server_options(os.environ))
     return 0
 
 

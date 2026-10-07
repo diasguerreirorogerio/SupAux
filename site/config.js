@@ -5,5 +5,7 @@ window.SUPAUX_SITE = {
   // Onde baixar o .exe (ex.: a página de Releases do repositório, se ele for público).
   downloadUrl: "",
   // E-mail para suporte e vendas (aparece no rodapé). Vazio = não mostra.
-  contato: ""
+  contato: "",
+  // Identificação da empresa nos Termos e na Política de privacidade (obrigatório para vender).
+  empresa: { razaoSocial: "", cnpj: "", encarregado: "" }
 };

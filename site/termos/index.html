@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termos de uso — SupAux</title>
+<meta name="description" content="Termos de uso do SupAux e deste site.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/recursos/">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="wrap prose legal">
+<h1>Termos de uso</h1>
+<blockquote><strong>MODELO para revisão jurídica.</strong> Os trechos <code><mark class="definir">[DEFINIR: …]</mark></code> são decisões da empresa e do advogado. Enquanto houver algum, o verificador de vendas (<code>scripts/verificar_venda.py</code>) reprova. Edite este arquivo e rode <code>python scripts/gerar_site.py</code>.</blockquote>
+<p>Estes termos regem o uso do SupAux e deste site, oferecidos por <strong><span data-empresa="razaoSocial"><mark class="definir">[DEFINIR: razão social]</mark></span></strong>, CNPJ <strong><span data-empresa="cnpj"><mark class="definir">[DEFINIR: CNPJ]</mark></span></strong> ("nós"). Ao contratar ou usar, a empresa contratante ("cliente") concorda com eles.</p>
+<h2>O que é o SupAux</h2>
+<p>Programa de apoio ao suporte técnico que roda no computador do analista, consulta a base de conhecimento do cliente e executa consultas de leitura no banco de dados do cliente. O programa funciona com ou sem inteligência artificial.</p>
+<h2>Licença de uso</h2>
+<ul><li>A licença é <strong>por analista</strong>, pelo período contratado (mensal ou anual), e <strong>não é exclusiva nem transferível</strong>.</li><li>Cada licença cobre o número de analistas contratado; a contagem considera quem usou a chave nos últimos 30 dias, em quantos computadores for.</li><li>Passar do número contratado pode levar à recusa de novas ativações até o cliente ampliar o plano.</li><li>O cliente não pode copiar, vender, sublicenciar, desmontar ou contornar os mecanismos de licença do programa.</li></ul>
+<h2>Teste grátis</h2>
+<p>O teste dura 14 dias, é concedido uma vez por computador e não renova sozinho. <strong><mark class="definir">[DEFINIR: o que acontece com os dados locais ao fim do teste e se há limites de uso.]</mark></strong></p>
+<h2>Preço, pagamento e renovação</h2>
+<p>Os preços e planos vigentes estão na página de planos. O pagamento é feito pelo Mercado Pago (Pix, boleto ou cartão). <strong>Cada pagamento vale um período</strong>: a renovação é feita pelo cliente, e o período novo soma-se ao que ainda restar. <strong><mark class="definir">[DEFINIR: reajuste de preços e aviso prévio; emissão de nota fiscal.]</mark></strong></p>
+<h2>Cancelamento, reembolso e estorno</h2>
+<p><strong><mark class="definir">[DEFINIR: política de cancelamento e de reembolso, inclusive o direito de arrependimento quando o contratante for consumidor.]</mark></strong> Em caso de estorno ou contestação do pagamento, a licença correspondente é <strong>suspensa</strong>.</p>
+<h2>Suspensão</h2>
+<p>Podemos suspender a licença por falta de pagamento, estorno, uso fraudulento ou violação destes termos. Depois do vencimento há 15 dias de tolerância; passados eles, as funções de banco de dados, inteligência artificial e equipe deixam de funcionar, mas o programa continua abrindo, e o cliente mantém acesso aos próprios dados (manual, busca, notas e histórico locais).</p>
+<h2>Responsabilidades do cliente</h2>
+<ul><li>Usar o SupAux de acordo com a lei e com as regras internas do cliente, e cuidar dos dados pessoais que tratar com ele.</li><li>Criar e manter um usuário de banco de dados <strong>somente leitura</strong> e proteger as senhas e chaves do programa (ficam no arquivo <code>.env</code>, no computador do cliente).</li><li>Conferir as respostas geradas por inteligência artificial antes de agir com base nelas.</li></ul>
+<h2>Limites de responsabilidade</h2>
+<p>O programa bloqueia comandos de escrita no banco, mas a garantia final é a permissão do usuário de banco criado pelo cliente. As respostas de inteligência artificial podem conter erros. <strong><mark class="definir">[DEFINIR: limitação de responsabilidade, disponibilidade (SLA) e suporte, conforme o advogado.]</mark></strong></p>
+<h2>Dados pessoais</h2>
+<p>O tratamento de dados pessoais está descrito na política de privacidade. <strong><mark class="definir">[DEFINIR: papéis (controlador/operador) e cláusulas de proteção de dados, se o cliente exigir contrato de tratamento.]</mark></strong></p>
+<h2>Mudanças, lei e foro</h2>
+<p><strong><mark class="definir">[DEFINIR: como mudamos estes termos, a lei aplicável e o foro.]</mark></strong> Data desta versão: <strong><mark class="definir">[DEFINIR: data]</mark></strong>.</p>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p><a href="/termos/">Termos de uso</a> · <a href="/privacidade/">Política de privacidade</a></p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

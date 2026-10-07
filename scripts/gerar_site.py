@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+import re
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SITE = ROOT / "site"
+LEGAL = ROOT / "docs" / "legal"
 
 NAV = [("/", "Início"), ("/recursos/", "Recursos"), ("/equipe/", "Em equipe"),
        ("/seguranca/", "Segurança"), ("/planos/", "Planos"), ("/baixar/", "Baixar"),
@@ -43,6 +45,7 @@ LAYOUT = """<!doctype html>
 </main>
 <footer><div class="wrap">
 <p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p><a href="/termos/">Termos de uso</a> · <a href="/privacidade/">Política de privacidade</a></p>
 <p class="muted" id="contact"></p>
 </div></footer>
 <script src="/config.js"></script>
@@ -61,6 +64,61 @@ def nav_html(current: str) -> str:
 
 
 PAGES: dict[str, dict] = {}
+
+
+def _inline(text: str) -> str:
+    """Negrito (**x**), código (`x`) e marcas [DEFINIR: …]; HTML já escrito entre <span> é preservado."""
+    spans: list[str] = []
+
+    def keep(match: re.Match) -> str:
+        spans.append(match.group(0))
+        return f"\x00{len(spans) - 1}\x00"
+
+    text = re.sub(r'<span data-empresa="[A-Za-z]+">.*?</span>', keep, text)
+    out = escape(text, quote=False)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(r"\[DEFINIR:[^\]]*\]", lambda m: f'<mark class="definir">{m.group(0)}</mark>', out)
+    return re.sub(r"\x00(\d+)\x00", lambda m: re.sub(r"\[DEFINIR:[^\]]*\]", lambda d: f'<mark class="definir">{d.group(0)}</mark>', spans[int(m.group(1))]), out)
+
+
+def markdown_to_html(text: str) -> str:
+    """Subconjunto de Markdown dos textos jurídicos: títulos (#, ##), parágrafos, listas (-) e citação (>)."""
+    blocks, para, items, quote = [], [], [], []
+
+    def flush() -> None:
+        if para:
+            blocks.append(f"<p>{_inline(' '.join(para))}</p>")
+        if items:
+            blocks.append("<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + "</ul>")
+        if quote:
+            blocks.append(f"<blockquote>{_inline(' '.join(quote))}</blockquote>")
+        para.clear(), items.clear(), quote.clear()
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            flush()
+        elif stripped.startswith("## "):
+            flush()
+            blocks.append(f"<h2>{_inline(stripped[3:])}</h2>")
+        elif stripped.startswith("# "):
+            flush()
+            blocks.append(f"<h1>{_inline(stripped[2:])}</h1>")
+        elif stripped.startswith("- "):
+            if para or quote:
+                flush()
+            items.append(stripped[2:])
+        elif stripped.startswith("> "):
+            if para or items:
+                flush()
+            quote.append(stripped[2:])
+        else:
+            if items or quote:
+                flush()
+            para.append(stripped)
+    flush()
+    return "\n".join(blocks)
 
 
 def page(path: str, title: str, description: str, body: str, body_attrs: str = "") -> None:
@@ -211,6 +269,16 @@ page("/conta/", "Minha conta — SupAux", "Veja sua licença, renove e pague.",
 <p class="muted">O arquivo serve para ativar sem internet (<code>/licenca ativar arquivo</code>) ou para a TI colocar na pasta da equipe e cobrir todos de uma vez.</p>
 </div>
 </section>""", ' data-page="conta"')
+
+
+def legal_page(path: str, title: str, description: str, source: Path) -> None:
+    page(path, title, description,
+         '<section class="wrap prose legal">\n' + markdown_to_html(source.read_text(encoding="utf-8")) + "\n</section>")
+
+
+legal_page("/termos/", "Termos de uso — SupAux", "Termos de uso do SupAux e deste site.", LEGAL / "termos.md")
+legal_page("/privacidade/", "Política de privacidade — SupAux", "Quais dados o SupAux e este site tratam, para quê, e os seus direitos (LGPD).",
+           LEGAL / "privacidade.md")
 
 
 def render(path: str) -> str:

@@ -155,6 +155,7 @@ bandeja. Para sair de verdade, use <b>Sair</b> no menu da bandeja.</p>
   <tr><td>Campo de texto</td><td>Escreva aqui e aperte <kbd>Enter</kbd>.
       <kbd>Shift</kbd>+<kbd>Enter</kbd> pula linha.</td></tr>
   <tr><td>📷</td><td>Tira um print de uma parte da tela e anexa à pergunta.</td></tr>
+  <tr><td>⏺</td><td>Gravar a tela em vídeo. O botão vira ⏹ com o tempo; clique de novo para parar (máximo de 10 minutos). O vídeo fica em <code>data/gravacoes</code>, só no seu computador.</td></tr>
   <tr><td>➤</td><td>Envia. Enquanto responde, vira ■ para <b>parar</b>.</td></tr>
 </table>
 </div>
@@ -303,6 +304,7 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/relatorio</code></td><td>Relatório do mês: atendimentos, avaliações, consultas e uso da IA (<code>/relatorio anterior</code> para o mês passado).</td></tr>
   <tr><td><code>/frequentes</code></td><td>As perguntas que mais se repetem nos últimos 30 dias: boas candidatas a virar documento na base.</td></tr>
   <tr><td><code>/feedback</code></td><td>Mostra as avaliações 👍/👎 e as perguntas que ficaram mal respondidas.</td></tr>
+  <tr><td><code>/lacunas</code></td><td>As perguntas parecidas que receberam 👎 três vezes ou mais sem uma boa resposta depois: são o que falta na base. <code>/lacunas criar 1</code> monta o rascunho do documento (em <code>data/lacunas</code>) para você completar e mover para a base; <code>/lacunas ignorar 1</code> encerra o caso. Quando uma lacuna nova aparece, o SupAux avisa ao abrir.</td></tr>
 </table>
 
 <!-- ===================================================================== -->
@@ -382,6 +384,7 @@ quantos analistas usam o SupAux e até quando vale. Para ativar com a chave rece
   <li><b>Perguntar sobre o texto copiado</b>: copie um erro (<kbd>Ctrl</kbd>+<kbd>C</kbd>) e pergunte
       sem digitar. Atalho: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espaço</kbd>.</li>
   <li><b>Capturar área da tela</b>: tira um print e anexa à pergunta.</li>
+  <li><b>Gravar a tela</b> / <b>Parar gravação da tela</b>: grava um vídeo do que aparece na tela (para mostrar um erro ou ensinar um passo a passo). Antes de enviar o vídeo a alguém, confira se não aparecem dados de clientes.</li>
   <li><b>Analisar arquivo de log</b>: escolhe um .log para análise.</li>
   <li><b>Abrir pasta</b>: documentos, consultas, planilhas exportadas, histórico…</li>
   <li><b>Não perturbe</b>: segura os avisos por um tempo.</li>

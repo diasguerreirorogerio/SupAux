@@ -95,6 +95,19 @@ renova pagando de novo). A nota fiscal e os termos de uso são com você. O Merc
 aqui contra a API real, só contra uma simulação das chamadas usadas; faça um pagamento de teste no
 ambiente de testes do Mercado Pago antes de vender.
 
+## Atrás de um proxy (Caddy, nginx): o endereço do cliente
+
+Os limites por endereço (10 testes novos por dia, 5 tentativas erradas de entrada) precisam do endereço **do cliente**.
+Atrás de um proxy, o servidor só vê o do proxy, e o do cliente chega no cabeçalho `X-Forwarded-For`. Esse cabeçalho só é
+aceito de proxies confiáveis, definidos em `LICENCAS_PROXY_CONFIAVEL` (padrão `127.0.0.1`):
+
+- **Docker Compose:** já vem com `LICENCAS_PROXY_CONFIAVEL=*`, o que é seguro **porque a porta 8080 não é publicada**: só o Caddy
+  alcança o servidor. Se você publicar a 8080 (`ports:`), apague essa variável, senão qualquer um falsifica o cabeçalho e
+  escapa dos limites.
+- **Sem a variável atrás de um proxy**, os limites viram **globais**: dez pedidos de qualquer pessoa bloqueiam os testes de todo mundo
+  pelo resto do dia. Foi um defeito da primeira versão do kit, corrigido na 0.53.0.
+- Fora de proxy (rodando direto), não defina nada.
+
 ## Backup e restauração
 
 O banco `licencas.db` é o que prova quem pagou: perdê-lo é perder as licenças vendidas.

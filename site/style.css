@@ -58,3 +58,6 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
 footer p{margin:4px 0}
 [hidden]{display:none!important}
 @media (max-width:640px){.bar{padding:8px 16px}.top nav{order:3;flex-basis:100%}}
+mark.definir{background:color-mix(in srgb,#f5b301 35%,transparent);color:inherit;padding:0 4px;border-radius:4px;font-weight:600}
+blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid var(--line);background:var(--surface);border-radius:0 8px 8px 0;color:var(--muted)}
+.legal h1{margin-top:24px}

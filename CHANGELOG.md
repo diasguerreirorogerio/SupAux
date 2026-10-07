@@ -1,5 +1,27 @@
 # Novidades do SupAux
 
+## 0.54.0
+- Gravar a tela: o botão ⏺ ao lado do 📷 (ou **Gravar a tela** no menu da bandeja) grava em vídeo MP4 a tela onde está o mouse, para mostrar um erro ou um passo a passo. O botão mostra o tempo (⏹ m:ss) e para com um clique; a gravação para sozinha em 10 minutos.
+- O vídeo fica em `data/gravacoes/` (menu **Abrir pasta → Gravações da tela**), e o chat traz o link do arquivo, a duração e o tamanho (uns 5 MB por minuto). Nada sai do computador.
+- As gravações seguem a mesma retenção do histórico de conversas. Ao sair do SupAux no meio de uma gravação, o vídeo é fechado direito antes de encerrar.
+- O autoteste do `.exe` confere se o codificador de vídeo foi empacotado.
+
+## 0.53.0
+- Servidor de licenças, correção importante: atrás do Caddy o servidor enxergava o endereço do proxy como se fosse o do cliente, e os limites por endereço (10 testes por dia, 5 tentativas de entrada) viravam limites **globais**: dez pedidos de qualquer pessoa bloqueavam os testes de todos. Agora o endereço real do cliente é usado (`LICENCAS_PROXY_CONFIAVEL`, já configurado no Compose).
+- Duas pessoas novas pedindo ao mesmo tempo, com uma só vaga sobrando, não passam mais as duas: a conferência da vaga e o registro da ativação são uma operação única.
+- Os contadores em memória (testes por endereço, tentativas de entrada) descartam o que venceu, em vez de crescer sem limite.
+
+## 0.52.0
+- Termos de uso e Política de privacidade no site (`/termos/` e `/privacidade/`, com link no rodapé): um modelo editável em `docs/legal/`, escrito a partir do que o sistema realmente coleta e faz (licença, teste grátis, pagamento pelo Mercado Pago, painel do cliente). As decisões que cabem à empresa e ao advogado vêm marcadas com `[DEFINIR: …]`.
+- O verificador de vendas passa a **reprovar** enquanto houver marca `[DEFINIR]`, o aviso de modelo ou a identificação da empresa (razão social, CNPJ, encarregado em `site/config.js`) por preencher, ou se o site estiver desatualizado em relação aos textos.
+- Testes ligam o texto jurídico ao código (sessão de 2 horas, janela de 30 dias, teste de 14 dias, tolerância de 15 dias), para o texto não ficar diferente do que o sistema faz.
+
+## 0.51.0
+- Base de conhecimento viva: `/lacunas` junta as perguntas parecidas que receberam 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois) e mostra o que falta na base.
+- `/lacunas criar <nº> [título]` monta um rascunho de documento (problema, variações da pergunta e as respostas que falharam) em `data/lacunas`, fora da busca, para você completar e mover para a base. `/lacunas ignorar <nº>` encerra o caso.
+- A semelhança entre as perguntas usa o glossário da base: com `nf = nota fiscal = nfe`, “NF travada” e “nota fiscal travada” contam como o mesmo problema.
+- O SupAux avisa ao abrir quando surge uma lacuna nova (sem repetir o aviso). Uma 👍 posterior para a mesma pergunta encerra a lacuna sozinha.
+
 ## 0.50.1
 - Corrigido o autoteste do `.exe` nos builds comerciais com servidor de licenças: sem licença, o próprio bloqueio de licença barrava o `/sql` que o teste usa, e o build ficaria vermelho sem publicar nada. Agora o autoteste confere o bloqueio de escrita no banco direto no comando, sem passar pela licença (e sem liberar nada).
 - Testes cobrem o autoteste nos três tipos de build: livre, comercial sem servidor e comercial com servidor.

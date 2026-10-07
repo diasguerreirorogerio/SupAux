@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from core import license as licensing
 from servidor_licencas.billing import Billing, BillingError
-from servidor_licencas.portal import Limiter, Sessions, same_email
+from servidor_licencas.portal import Limiter, Sessions, prune_recent, same_email
 from servidor_licencas.mercadopago import GatewayError
 from servidor_licencas.store import SEAT_WINDOW_DAYS, Store, normalize_key
 
@@ -117,12 +117,11 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
         if expires < moment.date():
             raise HTTPException(402, f"a licença venceu em {expires:%d/%m/%Y}; renove para ativar")
         analyst = req.analista.strip().lower()
-        in_use = store.active_analysts(row["chave"], moment)
-        if analyst not in in_use and len(in_use) >= row["vagas"]:
+        granted, in_use = store.claim_seat(row["chave"], analyst, req.computador.strip().lower(),
+                                           req.versao, moment, row["vagas"])
+        if not granted:
             raise HTTPException(409, f"todas as {row['vagas']} vaga(s) desta licença estão em uso "
                                 f"nos últimos {SEAT_WINDOW_DAYS} dias ({', '.join(sorted(in_use))})")
-        store.record_activation(row["chave"], analyst, req.computador.strip().lower(),
-                                req.versao, moment)
         return licensing.issue(private_key, row["cliente"], row["plano"], row["vagas"], expires,
                                today=moment.date(), license_id=row["chave"], extra={"chave": row["chave"]})
 
@@ -140,6 +139,7 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
             if len(recent) >= MAX_TRIALS_PER_ADDRESS_PER_DAY:
                 raise HTTPException(429, "muitos testes pedidos deste endereço hoje; tente amanhã "
                                     "ou contrate um plano")
+            prune_recent(new_trials, moment, timedelta(days=1))
             new_trials[who] = recent + [moment]
             row = store.create_trial(machine, req.analista.strip().lower(), req.computador.strip().lower(),
                                      req.email.strip(), moment.date(),

@@ -65,6 +65,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/diagnostico`: testa IA, banco, e-mail, pastas e disco
 - [x] `/continuar`: retoma uma conversa anterior com o contexto para a IA
 - [x] 📷 Capturar uma área da tela e anexar ao chat
+- [x] ⏺ Gravar a tela em vídeo (MP4) para mostrar um erro ou um passo a passo
 - [x] Retenção do histórico (LGPD): apaga conversas com mais de N dias
 - [x] `/importar-url`: páginas da wiki interna ou de fornecedores entram na base
 - [x] Clique direito numa resposta: Copiar código e Enviar por e-mail
@@ -90,6 +91,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 - [x] Controle de licença offline (arquivo assinado Ed25519, `/licenca`, teste de 14 dias, vagas por analista)
 - [x] Kit de implantação do servidor (Docker + HTTPS), `scripts/verificar_venda.py` e guia `docs/COLOCAR_A_VENDA.md`
+- [x] Modelo de Termos de uso e Política de privacidade (`docs/legal/`), publicado no site e exigido pelo verificador de vendas
 - [x] Site e painel do cliente (`site/`, `scripts/gerar_site.py`): planos, contratação, renovação e pagamento, arquivo da licença
 - [x] Pagamento da licença pelo Mercado Pago (`/licenca renovar`, webhook assinado, renovação e estorno)
 - [x] Servidor de licenças (`servidor_licencas/`): ativação por chave `SUPX-…`, renovação automática, vagas por analista e administração; o pagamento é a fase seguinte
@@ -224,6 +226,16 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
 - **📷 Capturar área da tela** (botão ao lado do campo ou menu da bandeja): o chat
   sai da frente, você arrasta um retângulo sobre o erro e o recorte vira anexo da
   próxima mensagem. Esc cancela.
+- **⏺ Gravar a tela** (botão ao lado do 📷 ou menu da bandeja): o chat sai da
+  frente e a tela onde está o mouse é gravada em vídeo MP4, sem som, a 10 quadros
+  por segundo (uns 5 MB por minuto). O botão vira **⏹ m:ss**; clique nele, ou em
+  **Parar gravação da tela** no menu da bandeja, para terminar. A gravação para
+  sozinha em 10 minutos. O vídeo fica em `data/gravacoes/` (menu **Abrir pasta →
+  Gravações da tela**) e o chat mostra o link do arquivo, a duração e o tamanho.
+  Nada é enviado para fora do computador; o vídeo mostra tudo o que estava na tela,
+  então confira se não aparecem dados de clientes antes de mandar a alguém. As
+  gravações seguem a mesma retenção do histórico (Configurações → Geral). Usa o
+  módulo de multimídia do próprio Qt: não precisa instalar nada.
 - **Print do cliente:** copie a imagem e cole no chat com **Ctrl+V**, ou arraste o
   arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
   para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no
@@ -300,6 +312,13 @@ Quando uma resposta resolver o problema, clique com o botão direito nela →
 artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já entra
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
+
+**Base viva (`/lacunas`).** O 👎 numa resposta é o sinal de que falta conhecimento. Quando perguntas
+parecidas recebem 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois), o SupAux
+avisa ao abrir e `/lacunas` lista os casos. `/lacunas criar <nº>` monta um rascunho com o problema, as
+variações da pergunta e as respostas que falharam; você escreve a solução, move o arquivo para a base e usa
+`/reindexar`. `/lacunas ignorar <nº>` encerra um caso. A semelhança vem das palavras da pergunta (sem IA) e usa o
+glossário de sinônimos (`/glossario`), então “NF” e “nota fiscal” contam como a mesma coisa.
 
 ## Retomar um atendimento
 
@@ -712,6 +731,8 @@ rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo
 core/logs.py            Análise de arquivos de log (/log)
 core/completion.py      Autocompletar de comandos e nomes no campo de mensagem
 gui/screen_capture.py   Captura de uma área da tela para anexar (📷)
+gui/screen_recorder.py  Gravação da tela em vídeo MP4 (⏺)
+core/recordings.py      Nomes, descrição e retenção das gravações
 rag/web_import.py       Importação de páginas web para a base (/importar-url)
 core/help.py            Ajuda dos comandos por tema (/ajuda)
 core/whatsnew.py        Novidades da versão (/novidades) a partir do CHANGELOG.md

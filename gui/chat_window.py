@@ -26,6 +26,7 @@ from PyQt6.QtCore import (
     Qt,
     QThread,
     QTimer,
+    QUrl,
     pyqtSignal,
     pyqtSlot,
 )
@@ -69,6 +70,8 @@ from core.privacy import mask_sensitive
 from tools.email_tools import EmailDraft
 from gui import theme
 from gui.screen_capture import RegionSelector, grab_screen_under_cursor
+from gui.screen_recorder import ScreenRecorder
+from core import recordings
 
 log = logging.getLogger(__name__)
 
@@ -281,6 +284,11 @@ class AgentWorker(QObject):
 # --------------------------------------------------------------------------- #
 # Widgets auxiliares
 # --------------------------------------------------------------------------- #
+def _file_link(path: Path) -> str:
+    """URL `file:///` com espaços e acentos codificados (senão o link do Markdown quebra)."""
+    return bytes(QUrl.fromLocalFile(str(path.resolve())).toEncoded()).decode("ascii")
+
+
 class MessageBubble(QWidget):
     """Uma mensagem (usuário, bot ou erro) com horário e, nas respostas, 👍/👎."""
 
@@ -605,6 +613,8 @@ class ChatWindow(QWidget):
     online_changed = pyqtSignal(bool, str)  # (online?, texto) -> ícone da bandeja
     privacy_changed = pyqtSignal(bool)  # 🙈 dados ocultos na tela (menu da bandeja acompanha)
     on_top_changed = pyqtSignal(bool)  # 📌 fixar no topo (a bandeja grava a preferência)
+    recording_changed = pyqtSignal(bool)  # ⏺ gravação da tela (o menu da bandeja acompanha)
+    recording_notice = pyqtSignal(str)  # aviso na bandeja (o chat fica escondido enquanto grava)
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
     _reset_request = pyqtSignal()
@@ -753,7 +763,16 @@ class ChatWindow(QWidget):
         capture_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         capture_btn.clicked.connect(self.capture_screen)
         self._selector = None
+        self.record_btn = QPushButton("⏺", objectName="IconButton",
+                                      toolTip="Gravar a tela em vídeo (clique de novo para parar)")
+        self.record_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.record_btn.clicked.connect(self.toggle_recording)
+        self.recorder = ScreenRecorder(parent=self)
+        self.recorder.elapsed.connect(self._on_recording_elapsed)
+        self.recorder.finished.connect(self._on_recording_finished)
+        self.recorder.failed.connect(self._on_recording_failed)
         b.addWidget(capture_btn, alignment=Qt.AlignmentFlag.AlignBottom)
+        b.addWidget(self.record_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
 
@@ -1314,6 +1333,63 @@ class ChatWindow(QWidget):
         self.show_and_raise()
         self.attach_image(image)
 
+    # --------------------------- gravação da tela ------------------------ #
+    @pyqtSlot()
+    def toggle_recording(self) -> None:
+        if self.recorder.recording:
+            self.stop_recording()
+        else:
+            self.start_recording()
+
+    @pyqtSlot()
+    def start_recording(self) -> None:
+        """Esconde o chat e começa a gravar a tela onde está o mouse."""
+        if self.recorder.recording:
+            return
+        self.hide()
+        QTimer.singleShot(300, self._begin_recording)  # o chat some antes do primeiro quadro
+
+    def _begin_recording(self) -> None:
+        if self.recorder.start() is None:
+            return  # o motivo chega pelo sinal failed
+        self.record_btn.setText("⏹ 0:00")
+        self.record_btn.setToolTip("Parar a gravação da tela")
+        self.recording_changed.emit(True)
+        minutes = self.recorder.max_seconds // 60
+        self.recording_notice.emit(f"⏺ Gravando a tela (até {minutes} min). Para parar, abra o chat "
+                                   "e clique em ⏹ ou use \"Parar gravação\" no menu da bandeja.")
+
+    @pyqtSlot()
+    def stop_recording(self) -> None:
+        if self.recorder.recording:
+            self.record_btn.setText("⏳")
+            self.recorder.stop()
+
+    def _on_recording_elapsed(self, seconds: int) -> None:
+        if not self.record_btn.text().startswith("⏳"):
+            self.record_btn.setText(f"⏹ {seconds // 60}:{seconds % 60:02d}")
+
+    def _recording_ended(self) -> None:
+        self.record_btn.setText("⏺")
+        self.record_btn.setToolTip("Gravar a tela em vídeo (clique de novo para parar)")
+        self.recording_changed.emit(False)
+        self.show_and_raise()
+
+    def _on_recording_finished(self, path: str, seconds: int, size: int, auto: bool) -> None:
+        self._recording_ended()
+        file = Path(path)
+        limit = f" (parou sozinha no limite de {self.recorder.max_seconds // 60} min)" if auto else ""
+        self.add_message(
+            f"🎬 **Gravação salva**{limit}: [{file.name}]({_file_link(file)}) "
+            f"· {recordings.describe(seconds, size)} · "
+            f"[abrir a pasta]({_file_link(file.parent)})\n\n"
+            "O vídeo fica só neste computador. Ele mostra tudo o que estava na tela: confira se "
+            "não aparecem dados de clientes antes de enviar a alguém.", "bot")
+
+    def _on_recording_failed(self, message: str) -> None:
+        self._recording_ended()
+        self.add_message(f"⚠ {message}", "error")
+
     def analyze_log(self, path: str) -> None:
         """Pede ao agente a análise de um arquivo de log (arrastado ou escolhido no menu)."""
         path = str(Path(path))  # arrastar entrega C:/...; no Windows vira C:\...
@@ -1396,6 +1472,7 @@ class ChatWindow(QWidget):
 
     def shutdown(self) -> None:
         """Encerra a thread do worker (chamado apenas no 'Sair' real)."""
+        self.recorder.stop_and_wait()  # não deixa o vídeo pela metade
         self._worker.cancel_pending()
         self._worker.cancel_current()
         self._thread.quit()

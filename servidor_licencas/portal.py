@@ -44,6 +44,17 @@ class Sessions:
         return hmac.new(self._secret, body.encode(), hashlib.sha256).hexdigest()
 
 
+MAX_TRACKED = 1000  # acima disso, os registros vencidos são descartados (a memória não cresce sem fim)
+
+
+def prune_recent(table: dict[str, list[datetime]], now: datetime, window: timedelta) -> None:
+    """Remove de `table` os endereços sem nenhum registro dentro da janela."""
+    if len(table) <= MAX_TRACKED:
+        return
+    for key in [k for k, times in table.items() if not any(now - t < window for t in times)]:
+        del table[key]
+
+
 class Limiter:
     """Bloqueia por 15 minutos depois de 5 tentativas erradas (por chave e endereço)."""
 
@@ -56,6 +67,7 @@ class Limiter:
         return len(recent) >= MAX_FAILURES
 
     def fail(self, who: str, now: datetime) -> None:
+        prune_recent(self._failures, now, timedelta(minutes=LOCK_MINUTES))
         self._failures.setdefault(who, []).append(now)
 
     def reset(self, who: str) -> None:
