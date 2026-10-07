@@ -158,6 +158,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
+| `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
@@ -482,6 +483,17 @@ bloqueios` desliga. Ficam em `data/monitores.json` (até 10 monitores).
 `/relatorio setembro` para outros): atendimentos, perguntas, comandos e
 consultas mais usados, avaliações 👍/👎, soluções salvas na base e tokens
 consumidos. Usa só os dados locais (histórico, avaliações e uso da IA).
+
+`/relatorio-base [mês]` mostra como a base de conhecimento foi usada no mês:
+- os documentos que mais entraram nas respostas, com os 👍/👎 dessas respostas
+  (e um alerta para os que têm mais 👎 que 👍, que podem estar desatualizados);
+- os documentos que nunca foram usados;
+- as perguntas para as quais a base não tinha nada;
+- as lacunas abertas.
+
+`/relatorio-base anterior xlsx` (ou `csv`) salva a planilha com uma linha por
+documento em `data/exportacoes`. O registro de uso fica em `data/uso_base.jsonl`,
+só neste computador, com a mesma retenção do histórico.
 
 ## Configurações da equipe
 

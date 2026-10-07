@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.60.0
+- `/relatorio-base [mês]`: relatório mensal da base de conhecimento. Mostra os documentos que mais entraram nas respostas, com os 👍/👎 delas, e alerta para os que têm mais 👎 que 👍. Mostra também os documentos que nunca foram usados, as perguntas para as quais a base não tinha nada e as lacunas abertas.
+- `/relatorio-base [mês] xlsx` (ou `csv`) salva a planilha com uma linha por documento.
+- O SupAux passa a registrar quais documentos entram em cada resposta, com ou sem IA, em `data/uso_base.jsonl`. O registro fica só neste computador e segue a retenção do histórico.
+
 ## 0.59.0
 - Painel do fornecedor no site (`/admin/`, com o token de administrador): licenças ativas, vencidas e suspensas, vagas em uso, vendas por mês, total e ticket médio, testes grátis convertidos em clientes, licenças que vencem em 30 dias e versões do SupAux em uso.
 - Os números também saem por `GET /admin/resumo`, para planilha ou automação.
