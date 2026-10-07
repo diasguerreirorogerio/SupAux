@@ -73,6 +73,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/manual", "Abre o manual do usuário, com as telas e o passo a passo"),
         ("/equipe", "Mostra como este computador está ligado à pasta da equipe"),
         ("/licenca [teste|ativar <chave|arquivo>|renovar [mensal|anual]|atualizar]", "Mostra a licença (validade e vagas); pede o teste grátis de 14 dias; ativa por chave ou arquivo; gera o link de pagamento da renovação; atualiza depois de pagar"),
+        ("/atualizar", "Procura versão nova no servidor, baixa e confere a assinatura; depois é só instalar pelo menu da bandeja"),
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/online", "Tenta reconectar à OpenAI agora"),

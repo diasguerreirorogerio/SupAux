@@ -246,6 +246,12 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
   Windows; onde o sistema não oferece, o SupAux avisa e você grava a tela inteira.
 - **Atalho para pausar:** enquanto grava, **Ctrl+Alt+P** pausa e continua sem abrir
   menus (muda em Configurações → Geral; o atalho só existe durante a gravação).
+- **Atualização automática** (build comercial com servidor de licenças): o SupAux
+  avisa ao abrir quando há versão nova. `/atualizar` baixa e confere a assinatura e o
+  SHA-256; depois, **Instalar atualização e reiniciar** no menu da bandeja troca os
+  arquivos e reabre o programa. Configurações, histórico, licença e `.env` ficam como
+  estão, e a versão anterior é guardada. Para publicar, veja
+  `servidor_licencas/README.md`.
 - **`/gravacoes`** lista as gravações (a nº 1 é a mais recente) com duração e
   tamanho. `/gravacoes enviar 1 cliente@empresa.com | Assunto` manda o vídeo por
   e-mail como anexo, com a mesma confirmação dos outros e-mails (até 20 MB; acima

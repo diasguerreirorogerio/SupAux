@@ -34,6 +34,7 @@ from core import license_client
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core import knowledge_gaps
 from core import recordings
+from core import updater
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
@@ -243,6 +244,10 @@ class HybridAgent:
         gaps = knowledge_gaps.notice(load_feedback(), glossary=self.glossary)
         if gaps:
             notices.append(gaps)
+        url, key, frozen = self._update_source()
+        available = updater.startup_notice(APP_VERSION, url, key, frozen)
+        if available:
+            notices.append(available)
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
@@ -495,6 +500,7 @@ class HybridAgent:
                 self._team_dir(""), team.user_name(), arg)),
             "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
             "/licenca": (None, self._cmd_license),
+            "/atualizar": ("Procurando versão nova", self._cmd_update),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
         }
@@ -541,6 +547,19 @@ class HybridAgent:
         reply = licensing.command(arg, self._license(), data_dir=Path("data"))
         self._license_cache = None  # uma ativação muda a situação na hora
         return reply
+
+    @staticmethod
+    def _update_source() -> tuple[str, str, bool]:
+        """(servidor, chave pública, rodando o .exe?) da atualização automática."""
+        import sys
+
+        from core.license_key import PUBLIC_KEY
+
+        return license_client.server_url(), PUBLIC_KEY, bool(getattr(sys, "frozen", False))
+
+    def _cmd_update(self, arg: str) -> str:
+        url, key, frozen = self._update_source()
+        return updater.command(arg, url, key, APP_VERSION, frozen)
 
     def _unknown_command(self, cmd: str) -> str:
         import difflib

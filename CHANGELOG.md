@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.58.0
+- Atualização automática: o fornecedor publica a versão nova no servidor de licenças (`python -m servidor_licencas publicar SupAux-X.Y.Z-windows.zip`), com um anúncio assinado pela mesma chave das licenças.
+- O SupAux avisa ao abrir (uma consulta por dia, sem incomodar se estiver sem rede). `/atualizar` baixa a versão e confere a assinatura e o SHA-256: anúncio falso ou arquivo trocado são recusados.
+- **Instalar atualização e reiniciar** (menu da bandeja) fecha o SupAux, guarda a versão atual, copia a nova sem tocar em `data\` nem no `.env` e abre o programa de novo. Se algo falhar na cópia, volta a versão anterior. Tudo fica registrado em `data\atualizacoes\instalacao.log`.
+
 ## 0.57.0
 - Gravar só uma janela: no botão direito do ⏺ ou no menu da bandeja, escolha a janela (o sistema do cliente, por exemplo) e só ela vai para o vídeo. O resto da área de trabalho (e-mail, outras conversas) fica de fora.
 - Se a janela gravada for fechada, a gravação para e o que foi gravado até ali é salvo, com aviso na mensagem. Onde o sistema não oferece esse recurso, o SupAux avisa e sugere gravar a tela inteira.

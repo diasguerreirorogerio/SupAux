@@ -143,6 +143,30 @@ bloqueado e mostra como pedir o teste, com `/licenca teste [e-mail]` (precisa de
 tolerância depois do prazo e avisa 3 dias antes. Para continuar, o cliente contrata e usa `/licenca ativar SUPX-…`,
 que troca o teste pela licença. Sem servidor configurado (licença só por arquivo), o teste local de 14 dias continua.
 
+## Atualização automática dos clientes
+
+Depois de gerar o executável (rotina **Gerar executável (Windows)**, que entrega o
+`SupAux-X.Y.Z-windows.zip`), publique a versão no servidor:
+
+```bash
+python -m servidor_licencas publicar SupAux-0.58.0-windows.zip --notas "Gravar só uma janela; atualização automática."
+# no Docker:
+docker compose run --rm -v "$PWD:/pacotes" licencas python -m servidor_licencas publicar /pacotes/SupAux-0.58.0-windows.zip
+```
+
+O comando copia o .zip para `LICENCAS_PASTA_ATUALIZACOES` (padrão: `atualizacoes/` ao lado do
+banco) e grava `ultima.json`: versão, nome, tamanho e SHA-256, **assinados com a chave privada
+das licenças**. Ele recusa uma versão igual ou mais antiga que a publicada (use `--forcar` para
+voltar atrás de propósito).
+
+Os SupAux com servidor configurado consultam `GET /v1/atualizacao` uma vez por dia ao abrir e
+avisam no chat. `/atualizar` baixa de `GET /v1/atualizacao/<arquivo>` e confere assinatura e
+SHA-256. Um manifesto sem a assinatura certa, ou um arquivo diferente do anunciado, é recusado.
+Depois disso, a bandeja oferece **Instalar atualização e reiniciar**: um script do PowerShell
+espera o SupAux fechar, guarda a versão anterior em `data\atualizacoes\anterior-*`, copia a
+nova por cima sem tocar em `data\` nem no `.env`, e abre o programa de novo. Se a cópia
+falhar, ele volta a versão anterior. O registro fica em `data\atualizacoes\instalacao.log`.
+
 ## Site e painel do cliente
 
 O mesmo servidor serve o **site** (pasta `site/` na raiz do projeto; outra pasta com `LICENCAS_PASTA_SITE`)

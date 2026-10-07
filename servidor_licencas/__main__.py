@@ -3,6 +3,7 @@
     python -m servidor_licencas                         sobe o servidor (variáveis de ambiente, veja o README)
     python -m servidor_licencas backup [pasta] [--manter N]     copia o banco com o servidor no ar
     python -m servidor_licencas restaurar <arquivo> [--forcar]  volta o banco a partir de um backup
+    python -m servidor_licencas publicar <SupAux-X.Y.Z-windows.zip> [--notas "..."]  publica versão nova
 """
 from __future__ import annotations
 
@@ -19,10 +20,7 @@ def build_from_env(env=None):
     from servidor_licencas.store import Store
 
     env = os.environ if env is None else env
-    key = env.get("LICENCAS_CHAVE_PRIVADA", "").strip()
-    key_file = env.get("LICENCAS_ARQUIVO_CHAVE_PRIVADA", "").strip()
-    if not key and key_file:
-        key = Path(key_file).read_text(encoding="utf-8").strip()
+    key = _private_key(env)
     if not key:
         raise SystemExit("Defina LICENCAS_CHAVE_PRIVADA (ou LICENCAS_ARQUIVO_CHAVE_PRIVADA).")
     billing = None
@@ -44,11 +42,51 @@ def build_from_env(env=None):
         store = Store(env.get("LICENCAS_BANCO", "licencas.db"))
     site = env.get("LICENCAS_PASTA_SITE", "").strip() or str(ROOT / "site")
     return create_app(store, key, env.get("LICENCAS_TOKEN_ADMIN", "").strip(), billing=billing,
-                      site_dir=site, manual_dir=ROOT / "docs" / "manual")
+                      site_dir=site, manual_dir=ROOT / "docs" / "manual", updates_dir=_updates_dir(env))
 
 
 def _db_path(env) -> Path:
     return Path(env.get("LICENCAS_BANCO", "licencas.db"))
+
+
+def _updates_dir(env) -> Path:
+    """Versões publicadas: LICENCAS_PASTA_ATUALIZACOES ou atualizacoes/ ao lado do banco."""
+    folder = env.get("LICENCAS_PASTA_ATUALIZACOES", "").strip()
+    return Path(folder) if folder else _db_path(env).parent / "atualizacoes"
+
+
+def _private_key(env) -> str:
+    key = env.get("LICENCAS_CHAVE_PRIVADA", "").strip()
+    key_file = env.get("LICENCAS_ARQUIVO_CHAVE_PRIVADA", "").strip()
+    if not key and key_file:
+        key = Path(key_file).read_text(encoding="utf-8").strip()
+    return key
+
+
+def run_publish(args: list[str], env=None) -> int:
+    import argparse
+
+    from servidor_licencas import updates
+
+    env = os.environ if env is None else env
+    parser = argparse.ArgumentParser(prog="python -m servidor_licencas publicar")
+    parser.add_argument("arquivo", help="o .zip do build: SupAux-X.Y.Z-windows.zip")
+    parser.add_argument("--notas", default="", help="o que mudou (aparece para o cliente)")
+    parser.add_argument("--forcar", action="store_true", help="publica mesmo sendo versão mais antiga")
+    opts = parser.parse_args(args)
+    key = _private_key(env)
+    if not key:
+        print("ERRO: defina LICENCAS_CHAVE_PRIVADA (ou LICENCAS_ARQUIVO_CHAVE_PRIVADA): a versão é assinada.")
+        return 1
+    try:
+        manifest = updates.publish(Path(opts.arquivo), _updates_dir(env), key, opts.notas, force=opts.forcar)
+    except updates.PublishError as exc:
+        print(f"ERRO: {exc}")
+        return 1
+    data = manifest["dados"]
+    print(f"Publicada a versão {data['versao']} ({data['tamanho'] / 1024 / 1024:.0f} MB, "
+          f"sha256 {data['sha256'][:16]}…). Os SupAux com servidor configurado vão avisar e oferecer a instalação.")
+    return 0
 
 
 def run_backup(args: list[str], env=None) -> int:
@@ -110,8 +148,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_backup(argv[1:])
     if argv and argv[0] == "restaurar":
         return run_restore(argv[1:])
+    if argv and argv[0] == "publicar":
+        return run_publish(argv[1:])
     if argv:
-        print("Uso: python -m servidor_licencas [backup [pasta] | restaurar <arquivo>]")
+        print("Uso: python -m servidor_licencas [backup [pasta] | restaurar <arquivo> | publicar <zip>]")
         return 2
     import uvicorn
 

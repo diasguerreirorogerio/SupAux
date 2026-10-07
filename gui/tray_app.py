@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -11,7 +14,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, handoff, llm_config, manual, team
+from core import autostart, handoff, llm_config, manual, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
 from core.reminders import ReminderStore
@@ -216,6 +219,12 @@ class TrayApp(QObject):
         quit_action = QAction("Sair", menu)
         quit_action.triggered.connect(self.quit)
 
+        # Atualização baixada e conferida (/atualizar): aparece só quando há uma pronta
+        self.install_update_action = QAction("Instalar atualização e reiniciar", menu)
+        self.install_update_action.triggered.connect(self.install_update)
+        self.install_update_action.setVisible(False)
+        menu.aboutToShow.connect(self._refresh_update_action)
+
         menu.addAction(self.open_action)
         menu.addAction(ask_clip_action)
         menu.addAction(capture_action)
@@ -235,6 +244,7 @@ class TrayApp(QObject):
         menu.addAction(manual_action)
         menu.addAction(about_action)
         menu.addSeparator()
+        menu.addAction(self.install_update_action)
         menu.addAction(quit_action)
         self._folders_menu = folders  # referência: submenus sem pai Python são coletados
         return menu
@@ -686,6 +696,41 @@ class TrayApp(QObject):
         # aviso importante: sai mesmo no "Não perturbe" (quem grava precisa saber como parar)
         if self.tray.isVisible():
             self.tray.showMessage("SupAux", message, QSystemTrayIcon.MessageIcon.Information, 6000)
+
+    def _refresh_update_action(self) -> None:
+        info = updater.ready_update(APP_VERSION) if getattr(sys, "frozen", False) else None
+        self._ready_update = info
+        self.install_update_action.setVisible(info is not None)
+        if info:
+            self.install_update_action.setText(f"Instalar atualização {info['versao']} e reiniciar")
+
+    @pyqtSlot()
+    def install_update(self) -> None:
+        """Fecha o SupAux e deixa o script trocar os arquivos e reabrir o programa."""
+        info = updater.ready_update(APP_VERSION)  # confere de novo: o arquivo não mudou
+        if info is None or not getattr(sys, "frozen", False):
+            self.notify("Nenhuma atualização pronta. Use /atualizar no chat.")
+            return
+        answer = QMessageBox.question(
+            None, "Instalar atualização",
+            f"Instalar o SupAux {info['versao']} agora?\n\nO SupAux fecha, troca os arquivos e abre de "
+            "novo em alguns segundos. Suas configurações, histórico e licença ficam como estão.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self.chat.recorder.recording:
+            self.chat.recorder.stop_and_wait()
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(updater.install_command(info, Path(sys.executable).parent, os.getpid()),
+                             creationflags=flags, close_fds=True)
+        except OSError as exc:
+            log.warning("Não foi possível iniciar a instalação: %s", exc)
+            self.notify(f"Não foi possível iniciar a instalação: {exc}")
+            return
+        log.info("Instalando a atualização %s; encerrando.", info["versao"])
+        self.quit()
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible() \
