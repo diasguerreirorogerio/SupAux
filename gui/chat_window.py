@@ -614,6 +614,7 @@ class ChatWindow(QWidget):
     privacy_changed = pyqtSignal(bool)  # 🙈 dados ocultos na tela (menu da bandeja acompanha)
     on_top_changed = pyqtSignal(bool)  # 📌 fixar no topo (a bandeja grava a preferência)
     recording_changed = pyqtSignal(bool)  # ⏺ gravação da tela (o menu da bandeja acompanha)
+    recording_paused = pyqtSignal(bool)  # ⏸ (o menu da bandeja troca para "Continuar")
     recording_notice = pyqtSignal(str)  # aviso na bandeja (o chat fica escondido enquanto grava)
     # Sinais internos para a thread do worker (conexão enfileirada)
     _request = pyqtSignal(str, object)  # (texto, lista de PNGs anexados)
@@ -769,10 +770,17 @@ class ChatWindow(QWidget):
         self.record_btn.clicked.connect(self.toggle_recording)
         self.recorder = ScreenRecorder(parent=self)
         self.recorder.elapsed.connect(self._on_recording_elapsed)
+        self.recorder.paused_changed.connect(self._on_recording_paused)
+        self.pause_btn = QPushButton("⏸", objectName="IconButton",
+                                     toolTip="Pausar a gravação (para digitar uma senha, por exemplo)")
+        self.pause_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.pause_btn.clicked.connect(self.recorder.toggle_pause)
+        self.pause_btn.hide()  # só aparece enquanto grava
         self.recorder.finished.connect(self._on_recording_finished)
         self.recorder.failed.connect(self._on_recording_failed)
         b.addWidget(capture_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.record_btn, alignment=Qt.AlignmentFlag.AlignBottom)
+        b.addWidget(self.pause_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
 
@@ -1354,10 +1362,12 @@ class ChatWindow(QWidget):
             return  # o motivo chega pelo sinal failed
         self.record_btn.setText("⏹ 0:00")
         self.record_btn.setToolTip("Parar a gravação da tela")
+        self.pause_btn.show()
         self.recording_changed.emit(True)
         minutes = self.recorder.max_seconds // 60
-        self.recording_notice.emit(f"⏺ Gravando a tela (até {minutes} min). Para parar, abra o chat "
-                                   "e clique em ⏹ ou use \"Parar gravação\" no menu da bandeja.")
+        self.recording_notice.emit(f"⏺ Gravando a tela (até {minutes} min). No menu da bandeja: "
+                                   "\"Pausar gravação\" antes de digitar senhas ou abrir dados de "
+                                   "clientes, e \"Parar gravação da tela\" para terminar.")
 
     @pyqtSlot()
     def stop_recording(self) -> None:
@@ -1365,12 +1375,26 @@ class ChatWindow(QWidget):
             self.record_btn.setText("⏳")
             self.recorder.stop()
 
+    @pyqtSlot()
+    def toggle_recording_pause(self) -> None:
+        self.recorder.toggle_pause()
+
     def _on_recording_elapsed(self, seconds: int) -> None:
         if not self.record_btn.text().startswith("⏳"):
-            self.record_btn.setText(f"⏹ {seconds // 60}:{seconds % 60:02d}")
+            paused = " ⏸" if self.recorder.paused else ""
+            self.record_btn.setText(f"⏹ {seconds // 60}:{seconds % 60:02d}{paused}")
+
+    def _on_recording_paused(self, paused: bool) -> None:
+        self.pause_btn.setText("▶" if paused else "⏸")
+        self.pause_btn.setToolTip("Continuar a gravação no mesmo vídeo" if paused else
+                                  "Pausar a gravação (para digitar uma senha, por exemplo)")
+        self._on_recording_elapsed(self.recorder.seconds)
+        self.recording_paused.emit(paused)
 
     def _recording_ended(self) -> None:
         self.record_btn.setText("⏺")
+        self.pause_btn.hide()
+        self.pause_btn.setText("⏸")
         self.record_btn.setToolTip("Gravar a tela em vídeo (clique de novo para parar)")
         self.recording_changed.emit(False)
         self.show_and_raise()
@@ -1379,6 +1403,9 @@ class ChatWindow(QWidget):
         self._recording_ended()
         file = Path(path)
         limit = f" (parou sozinha no limite de {self.recorder.max_seconds // 60} min)" if auto else ""
+        pauses = self.recorder.last_pauses
+        if pauses:
+            limit += f" · {pauses} pausa(s), trechos pausados ficaram fora do vídeo"
         self.add_message(
             f"🎬 **Gravação salva**{limit}: [{file.name}]({_file_link(file)}) "
             f"· {recordings.describe(seconds, size)} · "

@@ -189,6 +189,10 @@ class TrayApp(QObject):
         self.record_action.triggered.connect(self.chat.toggle_recording)
         self.chat.recording_changed.connect(self._on_recording_changed)
         self.chat.recording_notice.connect(self._on_recording_notice)
+        self.pause_record_action = QAction("Pausar gravação", menu)
+        self.pause_record_action.triggered.connect(self.chat.toggle_recording_pause)
+        self.pause_record_action.setVisible(False)  # só enquanto grava
+        self.chat.recording_paused.connect(self._on_recording_paused)
 
         log_action = QAction("Analisar arquivo de log…", menu)
         log_action.triggered.connect(self.pick_log_file)
@@ -212,6 +216,7 @@ class TrayApp(QObject):
         menu.addAction(ask_clip_action)
         menu.addAction(capture_action)
         menu.addAction(self.record_action)
+        menu.addAction(self.pause_record_action)
         menu.addAction(log_action)
         menu.addAction(reindex_action)
         menu.addMenu(folders)
@@ -281,7 +286,8 @@ class TrayApp(QObject):
         if self.hotkey.combination:
             tooltip += f"\nAtalho: {pretty_hotkey(self.hotkey.combination)}"
         if getattr(self, "_recording", False):
-            tooltip += "\n⏺ Gravando a tela"
+            tooltip += "\n⏸ Gravação pausada" if getattr(self, "_recording_paused", False) \
+                else "\n⏺ Gravando a tela"
         if getattr(self, "_dnd_until", None):
             tooltip += f"\n🔕 Não perturbe até {self._dnd_until:%H:%M}"
         if getattr(self, "clip_hotkey", None) and self.clip_hotkey.combination:
@@ -652,6 +658,14 @@ class TrayApp(QObject):
     def _on_recording_changed(self, on: bool) -> None:
         self.record_action.setText("Parar gravação da tela" if on else "Gravar a tela")
         self._recording = on
+        self._recording_paused = False
+        self.pause_record_action.setVisible(on)
+        self.pause_record_action.setText("Pausar gravação")
+        self._update_tooltip()
+
+    def _on_recording_paused(self, paused: bool) -> None:
+        self._recording_paused = paused
+        self.pause_record_action.setText("Continuar gravação" if paused else "Pausar gravação")
         self._update_tooltip()
 
     def _on_recording_notice(self, message: str) -> None:

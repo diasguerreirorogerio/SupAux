@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.55.0
+- Pausar gravação: enquanto grava a tela aparece o botão ⏸ ao lado do ⏹ (e **Pausar gravação** no menu da bandeja). Use antes de digitar uma senha ou abrir uma tela com dados de cliente; ▶ / **Continuar gravação** volta a gravar no mesmo vídeo, e o trecho pausado fica de fora.
+- O tempo pausado não conta no limite de 10 minutos. O botão mostra ⏸ ao lado do tempo, o ícone da bandeja avisa "Gravação pausada", e dá para parar direto da pausa.
+- A mensagem da gravação salva informa quantas pausas houve.
+
 ## 0.54.0
 - Gravar a tela: o botão ⏺ ao lado do 📷 (ou **Gravar a tela** no menu da bandeja) grava em vídeo MP4 a tela onde está o mouse, para mostrar um erro ou um passo a passo. O botão mostra o tempo (⏹ m:ss) e para com um clique; a gravação para sozinha em 10 minutos.
 - O vídeo fica em `data/gravacoes/` (menu **Abrir pasta → Gravações da tela**), e o chat traz o link do arquivo, a duração e o tamanho (uns 5 MB por minuto). Nada sai do computador.
