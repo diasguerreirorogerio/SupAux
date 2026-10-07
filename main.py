@@ -190,6 +190,9 @@ def run_selftest(result_file: Path) -> int:
 
         window = ChatWindow(agent)
         check("janela do chat", window.isVisible() is False)  # criada, sem aparecer
+        from gui.screen_recorder import availability
+
+        check("gravação da tela (multimídia do Qt)", *availability())
         window.shutdown()
         window.deleteLater()
         app.processEvents()

@@ -73,6 +73,7 @@ def build() -> None:
         "tiktoken_ext", "tiktoken_ext.openai_public",  # tokenizer usado pelos embeddings
         "pynput.keyboard._win32", "pynput.mouse._win32",
         "pynput.keyboard._xorg", "pynput.mouse._xorg",
+        "PyQt6.QtMultimedia",  # gravação da tela (importado só quando o analista grava)
     ]
     cmd = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",

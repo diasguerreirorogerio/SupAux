@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.54.0
+- Gravar a tela: o botão ⏺ ao lado do 📷 (ou **Gravar a tela** no menu da bandeja) grava em vídeo MP4 a tela onde está o mouse, para mostrar um erro ou um passo a passo. O botão mostra o tempo (⏹ m:ss) e para com um clique; a gravação para sozinha em 10 minutos.
+- O vídeo fica em `data/gravacoes/` (menu **Abrir pasta → Gravações da tela**), e o chat traz o link do arquivo, a duração e o tamanho (uns 5 MB por minuto). Nada sai do computador.
+- As gravações seguem a mesma retenção do histórico de conversas. Ao sair do SupAux no meio de uma gravação, o vídeo é fechado direito antes de encerrar.
+- O autoteste do `.exe` confere se o codificador de vídeo foi empacotado.
+
 ## 0.53.0
 - Servidor de licenças, correção importante: atrás do Caddy o servidor enxergava o endereço do proxy como se fosse o do cliente, e os limites por endereço (10 testes por dia, 5 tentativas de entrada) viravam limites **globais**: dez pedidos de qualquer pessoa bloqueavam os testes de todos. Agora o endereço real do cliente é usado (`LICENCAS_PROXY_CONFIAVEL`, já configurado no Compose).
 - Duas pessoas novas pedindo ao mesmo tempo, com uma só vaga sobrando, não passam mais as duas: a conferência da vaga e o registro da ativação são uma operação única.

@@ -33,6 +33,7 @@ from core import license as licensing
 from core import license_client
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core import knowledge_gaps
+from core import recordings
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
@@ -262,6 +263,11 @@ class HybridAgent:
             notices.append(f"🧹 {removed} conversa(s) com mais de "
                            f"{self.settings.history_retention_days} dias apagada(s) do histórico "
                            "(retenção configurada em Configurações → Geral).")
+        removed = recordings.purge_old(recordings.RECORDINGS_DIR, self.settings.history_retention_days)
+        if removed:
+            notices.append(f"🧹 {removed} gravação(ões) da tela com mais de "
+                           f"{self.settings.history_retention_days} dias apagada(s) "
+                           "(mesma retenção do histórico, em Configurações → Geral).")
         if self._graph is None:
             notices.append(f"**Modo offline** — {self._llm_problem}. Posso buscar na base de "
                            "conhecimento e executar comandos. Digite `/ajuda`.")
