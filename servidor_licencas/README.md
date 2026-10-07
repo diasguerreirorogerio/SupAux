@@ -143,6 +143,19 @@ bloqueado e mostra como pedir o teste, com `/licenca teste [e-mail]` (precisa de
 tolerância depois do prazo e avisa 3 dias antes. Para continuar, o cliente contrata e usa `/licenca ativar SUPX-…`,
 que troca o teste pela licença. Sem servidor configurado (licença só por arquivo), o teste local de 14 dias continua.
 
+## Painel do fornecedor
+
+A página `/admin/` do site pede o token de administrador e mostra:
+- licenças ativas, vencidas e suspensas;
+- vagas em uso (analistas nos últimos 30 dias, até o limite de cada licença) contra as contratadas;
+- vendas dos últimos 12 meses (pedidos pagos), total e ticket médio;
+- testes grátis e quantos viraram clientes. Conta como convertido o teste cujo computador passou a
+  usar uma licença paga, ou cujo e-mail é o de uma licença;
+- licenças que vencem nos próximos 30 dias;
+- versões do SupAux em uso.
+
+Os mesmos números saem em JSON por `GET /admin/resumo` (com `Authorization: Bearer <token>`).
+
 ## Atualização automática dos clientes
 
 Depois de gerar o executável (rotina **Gerar executável (Windows)**, que entrega o

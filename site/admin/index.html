@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do fornecedor — SupAux</title>
+<meta name="description" content="Vendas, licenças, testes e vencimentos (acesso do fornecedor).">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body data-page="admin">
+<header class="top"><div class="wrap bar">
+<a class="brand" href="/">SupAux</a>
+<nav aria-label="Principal"><a href="/">Início</a><a href="/recursos/">Recursos</a><a href="/equipe/">Em equipe</a><a href="/seguranca/">Segurança</a><a href="/planos/">Planos</a><a href="/baixar/">Baixar</a><a href="/manual/">Manual</a></nav>
+<a class="btn small" href="/conta/">Minha conta</a>
+</div></header>
+<main>
+<section class="wrap" id="admin">
+<h1>Painel do fornecedor</h1>
+<form id="admin-login" class="card form narrow">
+<p>Entre com o token de administrador do servidor (<code>LICENCAS_TOKEN_ADMIN</code>). Ele fica só nesta aba do navegador.</p>
+<label>Token de administrador <input name="token" type="password" required autocomplete="off"></label>
+<button class="btn" type="submit">Entrar</button>
+<p class="error" id="admin-error" role="alert" hidden></p>
+</form>
+<div id="admin-panel" hidden>
+<div class="row"><p class="muted" id="admin-when"></p><button class="btn ghost small" id="admin-logout" type="button">Sair</button></div>
+<div class="grid stats" id="admin-stats"></div>
+<h2>Vencendo nos próximos 30 dias</h2>
+<div class="card"><table id="admin-expiring"><thead><tr><th>Cliente</th><th>E-mail</th><th>Plano</th><th>Vagas</th><th>Vence</th><th>Dias</th></tr></thead><tbody></tbody></table></div>
+<h2>Vendas por mês (pedidos pagos)</h2>
+<div class="card"><table id="admin-sales"><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th></tr></thead><tbody></tbody></table></div>
+<h2>Versões em uso (últimos 30 dias)</h2>
+<div class="card"><table id="admin-versions"><thead><tr><th>Versão</th><th>Analistas</th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+</main>
+<footer><div class="wrap">
+<p>SupAux · suporte técnico com consulta segura ao banco de dados.</p>
+<p><a href="/termos/">Termos de uso</a> · <a href="/privacidade/">Política de privacidade</a></p>
+<p class="muted" id="contact"></p>
+</div></footer>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -271,6 +271,28 @@ page("/conta/", "Minha conta — SupAux", "Veja sua licença, renove e pague.",
 </section>""", ' data-page="conta"')
 
 
+page("/admin/", "Painel do fornecedor — SupAux", "Vendas, licenças, testes e vencimentos (acesso do fornecedor).",
+     """<section class="wrap" id="admin">
+<h1>Painel do fornecedor</h1>
+<form id="admin-login" class="card form narrow">
+<p>Entre com o token de administrador do servidor (<code>LICENCAS_TOKEN_ADMIN</code>). Ele fica só nesta aba do navegador.</p>
+<label>Token de administrador <input name="token" type="password" required autocomplete="off"></label>
+<button class="btn" type="submit">Entrar</button>
+<p class="error" id="admin-error" role="alert" hidden></p>
+</form>
+<div id="admin-panel" hidden>
+<div class="row"><p class="muted" id="admin-when"></p><button class="btn ghost small" id="admin-logout" type="button">Sair</button></div>
+<div class="grid stats" id="admin-stats"></div>
+<h2>Vencendo nos próximos 30 dias</h2>
+<div class="card"><table id="admin-expiring"><thead><tr><th>Cliente</th><th>E-mail</th><th>Plano</th><th>Vagas</th><th>Vence</th><th>Dias</th></tr></thead><tbody></tbody></table></div>
+<h2>Vendas por mês (pedidos pagos)</h2>
+<div class="card"><table id="admin-sales"><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th></tr></thead><tbody></tbody></table></div>
+<h2>Versões em uso (últimos 30 dias)</h2>
+<div class="card"><table id="admin-versions"><thead><tr><th>Versão</th><th>Analistas</th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>""", ' data-page="admin"')
+
+
 def legal_page(path: str, title: str, description: str, source: Path) -> None:
     page(path, title, description,
          '<section class="wrap prose legal">\n' + markdown_to_html(source.read_text(encoding="utf-8")) + "\n</section>")

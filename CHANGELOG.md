@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.59.0
+- Painel do fornecedor no site (`/admin/`, com o token de administrador): licenças ativas, vencidas e suspensas, vagas em uso, vendas por mês, total e ticket médio, testes grátis convertidos em clientes, licenças que vencem em 30 dias e versões do SupAux em uso.
+- Os números também saem por `GET /admin/resumo`, para planilha ou automação.
+
 ## 0.58.0
 - Atualização automática: o fornecedor publica a versão nova no servidor de licenças (`python -m servidor_licencas publicar SupAux-X.Y.Z-windows.zip`), com um anúncio assinado pela mesma chave das licenças.
 - O SupAux avisa ao abrir (uma consulta por dia, sem incomodar se estiver sem rede). `/atualizar` baixa a versão e confere a assinatura e o SHA-256: anúncio falso ou arquivo trocado são recusados.

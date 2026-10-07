@@ -203,8 +203,78 @@
     if (token()) load();
   }
 
+  // ------------------------------- painel do fornecedor ------------------------------- //
+  function adminPage() {
+    var ADMIN_KEY = "supaux_admin";
+    var login = $("admin-login"), panel = $("admin-panel");
+    function adminToken() { try { return sessionStorage.getItem(ADMIN_KEY) || ""; } catch (e) { return ""; } }
+    function saveAdmin(value) {
+      try { value ? sessionStorage.setItem(ADMIN_KEY, value) : sessionStorage.removeItem(ADMIN_KEY); } catch (e) { /* sem armazenamento */ }
+    }
+    function rows(tableId, list, cells) {
+      var body = $(tableId).querySelector("tbody");
+      body.textContent = "";
+      if (!list.length) {
+        var empty = el("tr"), cell = el("td", "Nada por aqui.", "muted");
+        cell.colSpan = $(tableId).querySelectorAll("th").length;
+        empty.appendChild(cell); body.appendChild(empty); return;
+      }
+      list.forEach(function (item) {
+        var row = el("tr");
+        cells(item).forEach(function (value) { row.appendChild(el("td", value)); });
+        body.appendChild(row);
+      });
+    }
+    function stat(label, value, note) {
+      var box = el("div", null, "card stat");
+      box.appendChild(el("strong", value));
+      box.appendChild(el("span", label));
+      if (note) box.appendChild(el("small", note, "muted"));
+      return box;
+    }
+    function fill(data) {
+      login.hidden = true; panel.hidden = false;
+      $("admin-when").textContent = "Atualizado em " + dateBr(data.gerado) + " " + data.gerado.slice(11, 16);
+      var lic = data.licencas, sales = data.vendas, trials = data.testes, stats = $("admin-stats");
+      stats.textContent = "";
+      stats.appendChild(stat("licenças ativas", String(lic.ativas), lic.vencidas + " vencida(s), " + lic.suspensas + " suspensa(s)"));
+      stats.appendChild(stat("vagas em uso", lic.vagas_em_uso + " de " + lic.vagas_contratadas));
+      stats.appendChild(stat("vendido no total", brl(sales.total_centavos / 100), sales.pedidos_pagos + " pedido(s), ticket médio " + brl(sales.ticket_medio_centavos / 100)));
+      stats.appendChild(stat("testes convertidos", trials.taxa_conversao.toLocaleString("pt-BR") + "%", trials.convertidos + " de " + trials.total + " · " + trials.ultimos_30_dias + " teste(s) em 30 dias"));
+      rows("admin-expiring", data.vencendo, function (r) {
+        return [r.cliente, r.email, r.plano, String(r.vagas), dateBr(r.validade), String(r.dias)];
+      });
+      rows("admin-sales", sales.por_mes.slice().reverse(), function (m) {
+        return [m.mes.slice(5) + "/" + m.mes.slice(0, 4), String(m.pedidos), brl(m.centavos / 100)];
+      });
+      rows("admin-versions", data.versoes, function (v) { return [v.versao, String(v.analistas)]; });
+    }
+    function load() {
+      return fetch(api + "/admin/resumo", { headers: { Authorization: "Bearer " + adminToken() } })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Erro " + res.status + ".");
+            return data;
+          });
+        }, function () { throw new Error("Sem conexão com o servidor. Tente de novo."); })
+        .then(fill);
+    }
+    login.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var button = login.querySelector("button"), error = $("admin-error");
+      show(error, ""); busy(button, true);
+      saveAdmin(login.token.value.trim());
+      load().then(function () { login.reset(); })
+        .catch(function (err) { saveAdmin(""); show(error, err.message); })
+        .then(function () { busy(button, false); });
+    });
+    $("admin-logout").addEventListener("click", function () { saveAdmin(""); window.location.reload(); });
+    if (adminToken()) load().catch(function () { saveAdmin(""); });
+  }
+
   var page = document.body.getAttribute("data-page");
   if (page === "planos") plansPage();
   else if (page === "retorno") returnPage();
   else if (page === "conta") accountPage();
+  else if (page === "admin") adminPage();
 })();

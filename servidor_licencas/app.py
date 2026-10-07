@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from core import license as licensing
-from servidor_licencas import updates
+from servidor_licencas import dashboard, updates
 from servidor_licencas.billing import Billing, BillingError
 from servidor_licencas.portal import Limiter, Sessions, prune_recent, same_email
 from servidor_licencas.mercadopago import GatewayError
@@ -169,6 +169,10 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
         return licensing.issue(private_key, f"Teste ({row['analista']})", "teste", 1, expires,
                                today=moment.date(), license_id="TESTE-" + machine[:8],
                                extra={"teste": True})
+
+    @app.get("/admin/resumo", dependencies=[Depends(admin)])
+    def admin_summary() -> dict:
+        return dashboard.summary(store, now())
 
     @app.get("/admin/testes", dependencies=[Depends(admin)])
     def trials() -> list[dict]:
