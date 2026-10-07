@@ -192,5 +192,8 @@ class Store:
                   (machine, analyst, computer, email, start.isoformat(), expires.isoformat()))
         return self.trial_for(machine)  # type: ignore[return-value]
 
+    def all_activations(self) -> list[dict]:
+        return [dict(r) for r in self._run("SELECT * FROM ativacoes")]
+
     def list_trials(self) -> list[dict]:
         return [dict(r) for r in self._run("SELECT * FROM testes ORDER BY inicio, maquina")]

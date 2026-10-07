@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.55.0"
+APP_VERSION = "0.60.0"
 
 
 @dataclass
@@ -24,6 +24,7 @@ class AppSettings:
     hotkey: str = "<ctrl>+<shift>+<space>"
     hotkey_enabled: bool = True
     clipboard_hotkey: str = "<ctrl>+<alt>+<space>"  # perguntar sobre o texto copiado
+    record_pause_hotkey: str = "<ctrl>+<alt>+p"  # pausa/continua a gravação (só enquanto grava)
     show_tray_notifications: bool = True
     save_history: bool = True  # salva as conversas em data/conversas/
     history_retention_days: int = 0  # apaga conversas mais antigas que isso (0 = nunca)

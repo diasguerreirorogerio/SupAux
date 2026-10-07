@@ -34,6 +34,8 @@ from core import license_client
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
 from core import knowledge_gaps
 from core import recordings
+from core import updater
+from core import kb_usage
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
@@ -169,6 +171,7 @@ class HybridAgent:
         self._last_result: tuple[db.QueryResult, str] | None = None  # para /exportar
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
         self._resume_context: str | None = None  # conversa retomada (/continuar) -> IA
+        self._kb_hits: list[str] | None = None  # documentos da base usados na resposta atual
         self.reminders = reminders.ReminderStore()
         team_folder = settings.team_folder.strip()
         self.query_log = query_log.QueryLog(
@@ -243,6 +246,10 @@ class HybridAgent:
         gaps = knowledge_gaps.notice(load_feedback(), glossary=self.glossary)
         if gaps:
             notices.append(gaps)
+        url, key, frozen = self._update_source()
+        available = updater.startup_notice(APP_VERSION, url, key, frozen)
+        if available:
+            notices.append(available)
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
@@ -263,6 +270,7 @@ class HybridAgent:
             notices.append(f"🧹 {removed} conversa(s) com mais de "
                            f"{self.settings.history_retention_days} dias apagada(s) do histórico "
                            "(retenção configurada em Configurações → Geral).")
+        kb_usage.purge_old(self.settings.history_retention_days)
         removed = recordings.purge_old(recordings.RECORDINGS_DIR, self.settings.history_retention_days)
         if removed:
             notices.append(f"🧹 {removed} gravação(ões) da tela com mais de "
@@ -313,7 +321,10 @@ class HybridAgent:
                 reply += "\n\n*As imagens anexadas foram ignoradas: comandos não usam imagens.*"
         elif self.llm_available and self._license().allowed:
             self._progress("Analisando a imagem" if images else "Pensando")
+            self._kb_hits = None  # a ferramenta de busca preenche: uso da base nesta pergunta
             reply = self._invoke_llm(text, images)
+            if self._kb_hits is not None:
+                kb_usage.record(text, self._kb_hits)
         else:
             reply = self._offline_answer(text) if text else ""
             if images:
@@ -408,6 +419,7 @@ class HybridAgent:
 
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
+        kb_usage.record(text, [r.chunk.source for r in results])
         if not results:
             return ("Não encontrei nada sobre isso na base de conhecimento. "
                     "Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
@@ -476,8 +488,11 @@ class HybridAgent:
             "/hoje": (None, lambda arg: report.today_report(
                 datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
             "/relatorio": (None, self._cmd_monthly_report),
+            "/relatorio-base": (None, self._cmd_kb_report),
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
+            "/gravacoes": (None, lambda arg: recordings.command(
+                arg, recordings.RECORDINGS_DIR, self._send_recording)),
             "/lacunas": (None, lambda arg: knowledge_gaps.command(
                 arg, load_feedback(), self.settings.knowledge_base_dir, glossary=self.glossary)),
             # sistema
@@ -493,6 +508,7 @@ class HybridAgent:
                 self._team_dir(""), team.user_name(), arg)),
             "/equipe": (None, lambda arg: team.status_report(self.settings, APP_VERSION)),
             "/licenca": (None, self._cmd_license),
+            "/atualizar": ("Procurando versão nova", self._cmd_update),
             "/atalhos": (None, lambda arg: aliases.catalog(self._aliases(), set(self._commands))),
             "/atalho": (None, lambda arg: aliases.add(arg, set(self._commands))),
         }
@@ -539,6 +555,19 @@ class HybridAgent:
         reply = licensing.command(arg, self._license(), data_dir=Path("data"))
         self._license_cache = None  # uma ativação muda a situação na hora
         return reply
+
+    @staticmethod
+    def _update_source() -> tuple[str, str, bool]:
+        """(servidor, chave pública, rodando o .exe?) da atualização automática."""
+        import sys
+
+        from core.license_key import PUBLIC_KEY
+
+        return license_client.server_url(), PUBLIC_KEY, bool(getattr(sys, "frozen", False))
+
+    def _cmd_update(self, arg: str) -> str:
+        url, key, frozen = self._update_source()
+        return updater.command(arg, url, key, APP_VERSION, frozen)
 
     def _unknown_command(self, cmd: str) -> str:
         import difflib
@@ -725,6 +754,13 @@ class HybridAgent:
         draft = mail.EmailDraft(mail.parse_recipients(parts[0]), parts[1], parts[2])
         return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
 
+    def _send_recording(self, path: Path, recipients: str, subject: str) -> str:
+        body = ("Segue em anexo a gravação da tela feita durante o atendimento "
+                f"({path.name}).\n\nEnviado pelo SupAux.")
+        draft = mail.EmailDraft(mail.parse_recipients(recipients), subject, body,
+                                attachment_path=str(path))
+        return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+
     def _cmd_send_summary(self, arg: str) -> str:
         summary = self._summarize()
         return self._send_log(arg or self.settings.email_default_to,
@@ -762,6 +798,22 @@ class HybridAgent:
         except ValueError as exc:
             return f"⚠ {exc}"
         return report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir))
+
+    def _cmd_kb_report(self, arg: str) -> str:
+        words = arg.split()
+        fmt = words.pop() if words and words[-1].lower() in export.FORMATS else ""
+        try:
+            key = report.parse_month(" ".join(words))
+        except ValueError as exc:
+            return f"⚠ {exc}"
+        usage, feedback = kb_usage.load(), load_feedback()
+        indexed = sorted({c.source for c in self.kb.chunks})
+        exported = None
+        if fmt:
+            exported = export.export_result(kb_usage.table(key, indexed, usage, feedback), fmt.lower(),
+                                            label=f"base de conhecimento {key}")
+        gaps = knowledge_gaps.find_gaps(feedback, knowledge_gaps.GapState(), glossary=self.glossary)
+        return kb_usage.report(key, report._label(key), indexed, usage, feedback, gaps, exported)
 
     def _cmd_online(self, arg: str) -> str:
         if self._graph is None:
@@ -1383,7 +1435,10 @@ class HybridAgent:
             """Busca trechos relevantes em manuais, notas de versão e scripts SQL internos.
             Use termos técnicos específicos (códigos de erro, nomes de telas, tabelas)."""
             agent._progress("Pesquisando na base de conhecimento")
-            return agent._for_llm(format_results(agent.kb.search(consulta, k=5)))
+            results = agent.kb.search(consulta, k=5)
+            hits = getattr(agent, "_kb_hits", None) or []
+            agent._kb_hits = hits + [r.chunk.source for r in results]  # gravado ao fim da resposta
+            return agent._for_llm(format_results(results))
 
         @tool
         def listar_tabelas(esquema: str = "") -> str:

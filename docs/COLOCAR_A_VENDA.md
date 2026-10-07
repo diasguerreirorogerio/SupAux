@@ -78,4 +78,6 @@ Mostra `ok`, `AVISO` ou `FALHA` por item (chave privada × pública, token, Merc
 - Nota fiscal e atendimento: com o seu contador.
 - Defina como o cliente recebe o `.zip` (campo `downloadUrl` do `site/config.js`). Se o repositório for privado, use outro local de download.
 - Backups: o `docker-compose.yml` já gera uma cópia por dia em `dados/backups`, mas no mesmo disco. Leve essa pasta para fora da máquina (nuvem, outro servidor) e guarde a chave privada à parte. Teste uma vez a restauração: `python -m servidor_licencas restaurar <arquivo> --forcar` (veja `servidor_licencas/README.md`).
+- **Painel do fornecedor:** abra `https://<seu domínio>/admin/` e entre com o `LICENCAS_TOKEN_ADMIN`. Ele mostra licenças ativas, vagas em uso, vendas por mês, ticket médio, testes convertidos em clientes, quem vence nos próximos 30 dias (para avisar antes) e as versões do SupAux em uso. Os dados vêm de `GET /admin/resumo`. O token fica só na aba do navegador e some ao fechá-la.
+- **Versões novas:** depois de gerar o `.zip`, rode `python -m servidor_licencas publicar SupAux-X.Y.Z-windows.zip`. Os clientes são avisados e instalam pelo menu da bandeja (veja `servidor_licencas/README.md`).
 - Quando alguém pedir ajuda: `GET /admin/licencas/{chave}` mostra analistas e computadores; `suspender`/`reativar`/`renovar`/`vagas` resolvem o resto (veja `servidor_licencas/README.md`).

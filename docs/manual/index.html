@@ -301,9 +301,12 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes e avisos.</td></tr>
   <tr><td><code>/lembretes</code></td><td>Lista os lembretes pendentes; <code>/lembretes cancelar 2</code> cancela o nº 2.</td></tr>
   <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
+  <tr><td><code>/relatorio-base</code></td><td>Como a base de conhecimento foi usada no mês: os documentos que mais ajudaram (com os 👍/👎), os que nunca são usados, as perguntas sem nada na base e as lacunas. <code>/relatorio-base anterior xlsx</code> salva em planilha.</td></tr>
   <tr><td><code>/relatorio</code></td><td>Relatório do mês: atendimentos, avaliações, consultas e uso da IA (<code>/relatorio anterior</code> para o mês passado).</td></tr>
   <tr><td><code>/frequentes</code></td><td>As perguntas que mais se repetem nos últimos 30 dias: boas candidatas a virar documento na base.</td></tr>
   <tr><td><code>/feedback</code></td><td>Mostra as avaliações 👍/👎 e as perguntas que ficaram mal respondidas.</td></tr>
+  <tr><td><code>/atualizar</code></td><td>Procura versão nova do SupAux no servidor, baixa e confere a assinatura. Depois use <b>Instalar atualização e reiniciar</b> no menu da bandeja: o SupAux fecha, troca os arquivos (suas configurações, histórico e licença ficam) e abre de novo. Quando há versão nova, o SupAux também avisa ao abrir.</td></tr>
+  <tr><td><code>/gravacoes</code></td><td>Lista as gravações da tela, a nº 1 é a mais recente. <code>/gravacoes enviar 1 cliente@empresa.com | Assunto</code> manda o vídeo por e-mail (até 20 MB, com a confirmação de sempre); <code>/gravacoes apagar 1</code> apaga.</td></tr>
   <tr><td><code>/lacunas</code></td><td>As perguntas parecidas que receberam 👎 três vezes ou mais sem uma boa resposta depois: são o que falta na base. <code>/lacunas criar 1</code> monta o rascunho do documento (em <code>data/lacunas</code>) para você completar e mover para a base; <code>/lacunas ignorar 1</code> encerra o caso. Quando uma lacuna nova aparece, o SupAux avisa ao abrir.</td></tr>
 </table>
 
@@ -384,7 +387,8 @@ quantos analistas usam o SupAux e até quando vale. Para ativar com a chave rece
   <li><b>Perguntar sobre o texto copiado</b>: copie um erro (<kbd>Ctrl</kbd>+<kbd>C</kbd>) e pergunte
       sem digitar. Atalho: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espaço</kbd>.</li>
   <li><b>Capturar área da tela</b>: tira um print e anexa à pergunta.</li>
-  <li><b>Pausar gravação</b> / <b>Continuar gravação</b>: o trecho pausado não entra no vídeo (use ao digitar senhas).</li>
+  <li><b>Gravar só uma janela…</b>: escolha a janela (o sistema do cliente, por exemplo) e só ela entra no vídeo. Também no botão direito do ⏺. Se a janela fechar, a gravação para e o que foi gravado fica salvo.</li>
+  <li><b>Pausar gravação</b> / <b>Continuar gravação</b> (atalho <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>, escrito Ctrl+Alt+P, só enquanto grava): o trecho pausado não entra no vídeo (use ao digitar senhas).</li>
   <li><b>Gravar a tela</b> / <b>Parar gravação da tela</b>: grava um vídeo do que aparece na tela (para mostrar um erro ou ensinar um passo a passo). Antes de enviar o vídeo a alguém, confira se não aparecem dados de clientes.</li>
   <li><b>Analisar arquivo de log</b>: escolhe um .log para análise.</li>
   <li><b>Abrir pasta</b>: documentos, consultas, planilhas exportadas, histórico…</li>

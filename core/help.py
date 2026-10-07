@@ -59,6 +59,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/enviar-log <dest>", "Envia o histórico deste atendimento por e-mail"),
         ("/enviar-resumo <dest>", "Envia o resumo por e-mail, com o histórico em anexo"),
         ("/chamado [título]", "Abre um chamado com o resumo do atendimento (com confirmação)"),
+        ("/gravacoes [enviar <nº> <e-mail> [| assunto]|apagar <nº>]", "Lista as gravações da tela; envia uma por e-mail (até 20 MB) ou apaga"),
     ]),
     ("relatorios", "📊 Relatórios e qualidade", [
         ("/hoje", "Painel do dia: atendimentos, lembretes, monitores e avaliações"),
@@ -66,12 +67,14 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/frequentes", "Perguntas que mais se repetem (30 dias): candidatas a documento na base"),
         ("/painel-equipe [hoje|semana|mes|N]", "Painel do gestor: consultas ao banco e notas por analista (pasta da equipe)"),
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
+        ("/relatorio-base [mês] [xlsx|csv]", "Relatório da base: documentos mais usados (com 👍/👎), nunca usados, perguntas sem resposta e lacunas"),
         ("/lacunas [criar <nº> [título]|ignorar <nº>]", "Perguntas que receberam 👎 várias vezes: monta o rascunho do documento que falta na base"),
     ]),
     ("sistema", "⚙ Sistema", [
         ("/manual", "Abre o manual do usuário, com as telas e o passo a passo"),
         ("/equipe", "Mostra como este computador está ligado à pasta da equipe"),
         ("/licenca [teste|ativar <chave|arquivo>|renovar [mensal|anual]|atualizar]", "Mostra a licença (validade e vagas); pede o teste grátis de 14 dias; ativa por chave ou arquivo; gera o link de pagamento da renovação; atualiza depois de pagar"),
+        ("/atualizar", "Procura versão nova no servidor, baixa e confere a assinatura; depois é só instalar pelo menu da bandeja"),
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/online", "Tenta reconectar à OpenAI agora"),

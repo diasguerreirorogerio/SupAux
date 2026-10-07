@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -11,7 +14,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, handoff, llm_config, manual, team
+from core import autostart, handoff, llm_config, manual, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
 from core.reminders import ReminderStore
@@ -138,6 +141,8 @@ class TrayApp(QObject):
         self.hotkey.activated.connect(self.chat.toggle_visibility)
         self.clip_hotkey = GlobalHotkey(self)
         self.clip_hotkey.activated.connect(self.ask_about_clipboard)
+        self.pause_hotkey = GlobalHotkey(self)  # vale só enquanto grava (não briga com outros apps)
+        self.pause_hotkey.activated.connect(self.chat.toggle_recording_pause)
         self._apply_hotkey()
 
     # ------------------------------ setup -------------------------------- #
@@ -189,6 +194,8 @@ class TrayApp(QObject):
         self.record_action.triggered.connect(self.chat.toggle_recording)
         self.chat.recording_changed.connect(self._on_recording_changed)
         self.chat.recording_notice.connect(self._on_recording_notice)
+        self.record_window_action = QAction("Gravar só uma janela…", menu)
+        self.record_window_action.triggered.connect(self.chat.start_window_recording)
         self.pause_record_action = QAction("Pausar gravação", menu)
         self.pause_record_action.triggered.connect(self.chat.toggle_recording_pause)
         self.pause_record_action.setVisible(False)  # só enquanto grava
@@ -212,10 +219,17 @@ class TrayApp(QObject):
         quit_action = QAction("Sair", menu)
         quit_action.triggered.connect(self.quit)
 
+        # Atualização baixada e conferida (/atualizar): aparece só quando há uma pronta
+        self.install_update_action = QAction("Instalar atualização e reiniciar", menu)
+        self.install_update_action.triggered.connect(self.install_update)
+        self.install_update_action.setVisible(False)
+        menu.aboutToShow.connect(self._refresh_update_action)
+
         menu.addAction(self.open_action)
         menu.addAction(ask_clip_action)
         menu.addAction(capture_action)
         menu.addAction(self.record_action)
+        menu.addAction(self.record_window_action)
         menu.addAction(self.pause_record_action)
         menu.addAction(log_action)
         menu.addAction(reindex_action)
@@ -230,6 +244,7 @@ class TrayApp(QObject):
         menu.addAction(manual_action)
         menu.addAction(about_action)
         menu.addSeparator()
+        menu.addAction(self.install_update_action)
         menu.addAction(quit_action)
         self._folders_menu = folders  # referência: submenus sem pai Python são coletados
         return menu
@@ -660,18 +675,62 @@ class TrayApp(QObject):
         self._recording = on
         self._recording_paused = False
         self.pause_record_action.setVisible(on)
+        self.record_window_action.setVisible(not on)
         self.pause_record_action.setText("Pausar gravação")
+        combination = self.settings.record_pause_hotkey.strip()
+        if on and combination and self.pause_hotkey.register(combination):
+            self.pause_record_action.setText(f"Pausar gravação ({pretty_hotkey(combination)})")
+        elif not on:
+            self.pause_hotkey.unregister()
         self._update_tooltip()
 
     def _on_recording_paused(self, paused: bool) -> None:
         self._recording_paused = paused
-        self.pause_record_action.setText("Continuar gravação" if paused else "Pausar gravação")
+        label = "Continuar gravação" if paused else "Pausar gravação"
+        if self.pause_hotkey.combination:
+            label += f" ({pretty_hotkey(self.pause_hotkey.combination)})"
+        self.pause_record_action.setText(label)
         self._update_tooltip()
 
     def _on_recording_notice(self, message: str) -> None:
         # aviso importante: sai mesmo no "Não perturbe" (quem grava precisa saber como parar)
         if self.tray.isVisible():
             self.tray.showMessage("SupAux", message, QSystemTrayIcon.MessageIcon.Information, 6000)
+
+    def _refresh_update_action(self) -> None:
+        info = updater.ready_update(APP_VERSION) if getattr(sys, "frozen", False) else None
+        self._ready_update = info
+        self.install_update_action.setVisible(info is not None)
+        if info:
+            self.install_update_action.setText(f"Instalar atualização {info['versao']} e reiniciar")
+
+    @pyqtSlot()
+    def install_update(self) -> None:
+        """Fecha o SupAux e deixa o script trocar os arquivos e reabrir o programa."""
+        info = updater.ready_update(APP_VERSION)  # confere de novo: o arquivo não mudou
+        if info is None or not getattr(sys, "frozen", False):
+            self.notify("Nenhuma atualização pronta. Use /atualizar no chat.")
+            return
+        answer = QMessageBox.question(
+            None, "Instalar atualização",
+            f"Instalar o SupAux {info['versao']} agora?\n\nO SupAux fecha, troca os arquivos e abre de "
+            "novo em alguns segundos. Suas configurações, histórico e licença ficam como estão.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self.chat.recorder.recording:
+            self.chat.recorder.stop_and_wait()
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(updater.install_command(info, Path(sys.executable).parent, os.getpid()),
+                             creationflags=flags, close_fds=True)
+        except OSError as exc:
+            log.warning("Não foi possível iniciar a instalação: %s", exc)
+            self.notify(f"Não foi possível iniciar a instalação: {exc}")
+            return
+        log.info("Instalando a atualização %s; encerrando.", info["versao"])
+        self.quit()
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible() \
@@ -685,12 +744,13 @@ class TrayApp(QObject):
         log.info("Encerrando SupAux.")
         self.hotkey.unregister()
         self.clip_hotkey.unregister()
+        self.pause_hotkey.unregister()
         self.tray.hide()
         self.chat.shutdown()
         self.app.quit()
 
 
-_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "chat_on_top", "show_tray_notifications",
+_UI_ONLY_FIELDS = {"hotkey", "hotkey_enabled", "clipboard_hotkey", "record_pause_hotkey", "chat_on_top", "show_tray_notifications",
                    "theme", "font_size", "auto_reindex"}
 
 

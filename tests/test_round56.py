@@ -226,3 +226,6 @@ def test_real_screen_recording_plays_back(tmp_path):
     _, name, seconds, size, auto, duration, frames, *_ = line.split(" ", 7)
     assert name.endswith(".mp4") and auto == "True"  # parou sozinha no limite de 2 s
     assert int(size) > 10_000 and int(duration) >= 1000 and int(frames) >= 3, line
+    # a duração lida direto do cabeçalho (usada no /gravacoes) bate com a do reprodutor
+    header = recordings.mp4_duration(tmp_path / "gravacoes" / name)
+    assert header is not None and abs(header * 1000 - int(duration)) < 300, (header, line)

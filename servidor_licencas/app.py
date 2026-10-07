@@ -17,9 +17,11 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from core import license as licensing
+from servidor_licencas import dashboard, updates
 from servidor_licencas.billing import Billing, BillingError
 from servidor_licencas.portal import Limiter, Sessions, prune_recent, same_email
 from servidor_licencas.mercadopago import GatewayError
@@ -87,7 +89,8 @@ class Seats(BaseModel):
 def create_app(store: Store, private_key: str, admin_token: str = "",
                now: Callable[[], datetime] = datetime.now,
                billing: Billing | None = None, site_dir: str | Path | None = None,
-               manual_dir: str | Path | None = None) -> FastAPI:
+               manual_dir: str | Path | None = None,
+               updates_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(title="Servidor de licenças do SupAux", docs_url=None, redoc_url=None)
 
     def admin(authorization: str = Header(default="")) -> None:
@@ -106,6 +109,21 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
     @app.get("/saude")
     def health() -> dict:
         return {"ok": True}
+
+    @app.get("/v1/atualizacao")
+    def latest_update() -> dict:
+        manifest = updates.current(updates_dir) if updates_dir else None
+        if manifest is None:
+            raise HTTPException(404, "nenhuma versão publicada")
+        return manifest
+
+    @app.get("/v1/atualizacao/{name}")
+    def update_file(name: str):
+        manifest = updates.current(updates_dir) if updates_dir else None
+        # só o arquivo do manifesto atual (nada de caminhos arbitrários)
+        if manifest is None or name != manifest.get("dados", {}).get("arquivo"):
+            raise HTTPException(404, "arquivo não publicado")
+        return FileResponse(Path(updates_dir) / name, media_type="application/zip", filename=name)
 
     @app.post("/v1/licenca")
     def license_for(req: LicenseRequest) -> dict:
@@ -151,6 +169,10 @@ def create_app(store: Store, private_key: str, admin_token: str = "",
         return licensing.issue(private_key, f"Teste ({row['analista']})", "teste", 1, expires,
                                today=moment.date(), license_id="TESTE-" + machine[:8],
                                extra={"teste": True})
+
+    @app.get("/admin/resumo", dependencies=[Depends(admin)])
+    def admin_summary() -> dict:
+        return dashboard.summary(store, now())
 
     @app.get("/admin/testes", dependencies=[Depends(admin)])
     def trials() -> list[dict]:

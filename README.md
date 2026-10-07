@@ -158,6 +158,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
+| `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
@@ -239,6 +240,23 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
   então confira se não aparecem dados de clientes antes de mandar a alguém. As
   gravações seguem a mesma retenção do histórico (Configurações → Geral). Usa o
   módulo de multimídia do próprio Qt: não precisa instalar nada.
+- **Gravar só uma janela** (botão direito no ⏺, ou no menu da bandeja): escolha a
+  janela (o sistema do cliente, por exemplo) e só ela vai para o vídeo; e-mail,
+  outras conversas e o resto da área de trabalho ficam de fora. Se a janela for
+  fechada, a gravação para e o que foi gravado até ali é salvo. Disponível no
+  Windows; onde o sistema não oferece, o SupAux avisa e você grava a tela inteira.
+- **Atalho para pausar:** enquanto grava, **Ctrl+Alt+P** pausa e continua sem abrir
+  menus (muda em Configurações → Geral; o atalho só existe durante a gravação).
+- **Atualização automática** (build comercial com servidor de licenças): o SupAux
+  avisa ao abrir quando há versão nova. `/atualizar` baixa e confere a assinatura e o
+  SHA-256; depois, **Instalar atualização e reiniciar** no menu da bandeja troca os
+  arquivos e reabre o programa. Configurações, histórico, licença e `.env` ficam como
+  estão, e a versão anterior é guardada. Para publicar, veja
+  `servidor_licencas/README.md`.
+- **`/gravacoes`** lista as gravações (a nº 1 é a mais recente) com duração e
+  tamanho. `/gravacoes enviar 1 cliente@empresa.com | Assunto` manda o vídeo por
+  e-mail como anexo, com a mesma confirmação dos outros e-mails (até 20 MB; acima
+  disso, grave um trecho menor usando a pausa). `/gravacoes apagar 1` apaga.
 - **Print do cliente:** copie a imagem e cole no chat com **Ctrl+V**, ou arraste o
   arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
   para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no
@@ -465,6 +483,17 @@ bloqueios` desliga. Ficam em `data/monitores.json` (até 10 monitores).
 `/relatorio setembro` para outros): atendimentos, perguntas, comandos e
 consultas mais usados, avaliações 👍/👎, soluções salvas na base e tokens
 consumidos. Usa só os dados locais (histórico, avaliações e uso da IA).
+
+`/relatorio-base [mês]` mostra como a base de conhecimento foi usada no mês:
+- os documentos que mais entraram nas respostas, com os 👍/👎 dessas respostas
+  (e um alerta para os que têm mais 👎 que 👍, que podem estar desatualizados);
+- os documentos que nunca foram usados;
+- as perguntas para as quais a base não tinha nada;
+- as lacunas abertas.
+
+`/relatorio-base anterior xlsx` (ou `csv`) salva a planilha com uma linha por
+documento em `data/exportacoes`. O registro de uso fica em `data/uso_base.jsonl`,
+só neste computador, com a mesma retenção do histórico.
 
 ## Configurações da equipe
 

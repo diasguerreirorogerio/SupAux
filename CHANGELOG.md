@@ -1,5 +1,29 @@
 # Novidades do SupAux
 
+## 0.60.0
+- `/relatorio-base [mês]`: relatório mensal da base de conhecimento. Mostra os documentos que mais entraram nas respostas, com os 👍/👎 delas, e alerta para os que têm mais 👎 que 👍. Mostra também os documentos que nunca foram usados, as perguntas para as quais a base não tinha nada e as lacunas abertas.
+- `/relatorio-base [mês] xlsx` (ou `csv`) salva a planilha com uma linha por documento.
+- O SupAux passa a registrar quais documentos entram em cada resposta, com ou sem IA, em `data/uso_base.jsonl`. O registro fica só neste computador e segue a retenção do histórico.
+
+## 0.59.0
+- Painel do fornecedor no site (`/admin/`, com o token de administrador): licenças ativas, vencidas e suspensas, vagas em uso, vendas por mês, total e ticket médio, testes grátis convertidos em clientes, licenças que vencem em 30 dias e versões do SupAux em uso.
+- Os números também saem por `GET /admin/resumo`, para planilha ou automação.
+
+## 0.58.0
+- Atualização automática: o fornecedor publica a versão nova no servidor de licenças (`python -m servidor_licencas publicar SupAux-X.Y.Z-windows.zip`), com um anúncio assinado pela mesma chave das licenças.
+- O SupAux avisa ao abrir (uma consulta por dia, sem incomodar se estiver sem rede). `/atualizar` baixa a versão e confere a assinatura e o SHA-256: anúncio falso ou arquivo trocado são recusados.
+- **Instalar atualização e reiniciar** (menu da bandeja) fecha o SupAux, guarda a versão atual, copia a nova sem tocar em `data\` nem no `.env` e abre o programa de novo. Se algo falhar na cópia, volta a versão anterior. Tudo fica registrado em `data\atualizacoes\instalacao.log`.
+
+## 0.57.0
+- Gravar só uma janela: no botão direito do ⏺ ou no menu da bandeja, escolha a janela (o sistema do cliente, por exemplo) e só ela vai para o vídeo. O resto da área de trabalho (e-mail, outras conversas) fica de fora.
+- Se a janela gravada for fechada, a gravação para e o que foi gravado até ali é salvo, com aviso na mensagem. Onde o sistema não oferece esse recurso, o SupAux avisa e sugere gravar a tela inteira.
+- Atalho global para pausar e continuar a gravação: **Ctrl+Alt+P** (Configurações → Geral). Ele só existe enquanto grava, para não brigar com atalhos de outros programas.
+
+## 0.56.0
+- `/gravacoes` lista as gravações da tela, as mais recentes primeiro, com duração e tamanho (lidos do próprio arquivo).
+- `/gravacoes enviar <nº> <e-mail> [| assunto]` manda o vídeo por e-mail como anexo, passando pela confirmação de sempre, que agora mostra o anexo e o tamanho. O assunto padrão traz a data e a hora da gravação. Limite de 20 MB por anexo, com orientação quando passar disso.
+- `/gravacoes apagar <nº>` apaga uma gravação. A mensagem de gravação salva já ensina o comando de envio.
+
 ## 0.55.0
 - Pausar gravação: enquanto grava a tela aparece o botão ⏸ ao lado do ⏹ (e **Pausar gravação** no menu da bandeja). Use antes de digitar uma senha ou abrir uma tela com dados de cliente; ▶ / **Continuar gravação** volta a gravar no mesmo vídeo, e o trecho pausado fica de fora.
 - O tempo pausado não conta no limite de 10 minutos. O botão mostra ⏸ ao lado do tempo, o ícone da bandeja avisa "Gravação pausada", e dá para parar direto da pausa.
