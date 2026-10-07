@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.53.0
+- Servidor de licenças, correção importante: atrás do Caddy o servidor enxergava o endereço do proxy como se fosse o do cliente, e os limites por endereço (10 testes por dia, 5 tentativas de entrada) viravam limites **globais**: dez pedidos de qualquer pessoa bloqueavam os testes de todos. Agora o endereço real do cliente é usado (`LICENCAS_PROXY_CONFIAVEL`, já configurado no Compose).
+- Duas pessoas novas pedindo ao mesmo tempo, com uma só vaga sobrando, não passam mais as duas: a conferência da vaga e o registro da ativação são uma operação única.
+- Os contadores em memória (testes por endereço, tentativas de entrada) descartam o que venceu, em vez de crescer sem limite.
+
 ## 0.52.0
 - Termos de uso e Política de privacidade no site (`/termos/` e `/privacidade/`, com link no rodapé): um modelo editável em `docs/legal/`, escrito a partir do que o sistema realmente coleta e faz (licença, teste grátis, pagamento pelo Mercado Pago, painel do cliente). As decisões que cabem à empresa e ao advogado vêm marcadas com `[DEFINIR: …]`.
 - O verificador de vendas passa a **reprovar** enquanto houver marca `[DEFINIR]`, o aviso de modelo ou a identificação da empresa (razão social, CNPJ, encarregado em `site/config.js`) por preencher, ou se o site estiver desatualizado em relação aos textos.

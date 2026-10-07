@@ -11,6 +11,7 @@ services:
     environment:
       LICENCAS_ARQUIVO_PRECOS: /app/precos.json
       LICENCAS_URL_PUBLICA: https://${DOMINIO}
+      LICENCAS_PROXY_CONFIAVEL: "*"                 # o endereço do cliente vem do Caddy (X-Forwarded-For); seguro porque a porta 8080 não é publicada
     volumes:
       - dados:/dados                              # banco de licenças (faça backup!)
       - ./precos.json:/app/precos.json:ro

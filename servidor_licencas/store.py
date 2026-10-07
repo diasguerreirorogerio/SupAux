@@ -95,6 +95,28 @@ class Store:
                   "ultima = excluded.ultima, versao = excluded.versao",
                   (normalize_key(key), analyst, machine, version, stamp, stamp))
 
+    def claim_seat(self, key: str, analyst: str, machine: str, version: str, now: datetime,
+                   seats: int) -> tuple[bool, set[str]]:
+        """Confere a vaga E registra a ativação numa operação só (sem brecha entre uma coisa e outra).
+
+        Duas pessoas novas pedindo ao mesmo tempo, com uma vaga sobrando, não passam as duas.
+        Devolve (conseguiu, analistas em uso)."""
+        key = normalize_key(key)
+        limit = (now - timedelta(days=SEAT_WINDOW_DAYS)).isoformat(timespec="seconds")
+        stamp = now.isoformat(timespec="seconds")
+        with self._lock:
+            rows = self._db.execute("SELECT DISTINCT analista FROM ativacoes WHERE chave = ? AND ultima >= ?",
+                                    (key, limit)).fetchall()
+            in_use = {r["analista"] for r in rows}
+            if analyst not in in_use and len(in_use) >= seats:
+                return False, in_use
+            self._db.execute("INSERT INTO ativacoes VALUES (?,?,?,?,?,?) "
+                             "ON CONFLICT(chave, analista, computador) DO UPDATE SET "
+                             "ultima = excluded.ultima, versao = excluded.versao",
+                             (key, analyst, machine, version, stamp, stamp))
+            self._db.commit()
+        return True, in_use | {analyst}
+
     def active_analysts(self, key: str, now: datetime) -> set[str]:
         limit = (now - timedelta(days=SEAT_WINDOW_DAYS)).isoformat(timespec="seconds")
         rows = self._run("SELECT DISTINCT analista FROM ativacoes WHERE chave = ? AND ultima >= ?",
