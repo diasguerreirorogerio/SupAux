@@ -57,7 +57,7 @@ jobs:
       - name: Testes
         env:
           PG_PASSWORD: supaux  # mesma senha para o usuário read-only e o admin de teste
-        run: python -m pytest -q
+        run: python -m pytest -q -rs  # -rs: mostra o motivo de cada teste pulado
 
   test-windows:
     name: Testes (Windows)
@@ -91,7 +91,7 @@ jobs:
       - name: Ferramentas de teste
         run: .venv\Scripts\python -m pip install pytest pyflakes
       - name: Testes (integração com PostgreSQL é pulada)
-        run: .venv\Scripts\python -m pytest -q
+        run: .venv\Scripts\python -m pytest -q -rs
 
   imagem-servidor:
     name: Imagem do servidor de licenças (Docker)
