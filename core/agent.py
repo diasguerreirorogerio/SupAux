@@ -32,7 +32,8 @@ from core.config import APP_VERSION, AppSettings
 from core import license as licensing
 from core import license_client
 from core.db_profiles import find_profile, load_profiles, password_env_var, store_profiles
-from core.feedback import feedback_report
+from core import knowledge_gaps
+from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
 from core import templates
@@ -238,6 +239,9 @@ class HybridAgent:
         if status.state in ("vencendo", "tolerancia", "teste", "expirada", "invalida",
                             "teste_expirado", "sem_licenca") or "⚠" in status.message:
             notices.append(f"🔑 **Licença:** {status.message}")
+        gaps = knowledge_gaps.notice(load_feedback())
+        if gaps:
+            notices.append(gaps)
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
@@ -468,6 +472,8 @@ class HybridAgent:
             "/relatorio": (None, self._cmd_monthly_report),
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
+            "/lacunas": (None, lambda arg: knowledge_gaps.command(
+                arg, load_feedback(), self.settings.knowledge_base_dir)),
             # sistema
             "/status": (None, lambda arg: self._status_report()),
             "/diagnostico": ("Verificando o SupAux", lambda arg: self._diagnostics_report()),

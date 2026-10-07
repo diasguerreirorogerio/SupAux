@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.51.0
+- Base de conhecimento viva: `/lacunas` junta as perguntas parecidas que receberam 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois) e mostra o que falta na base.
+- `/lacunas criar <nº> [título]` monta um rascunho de documento (problema, variações da pergunta e as respostas que falharam) em `data/lacunas`, fora da busca, para você completar e mover para a base. `/lacunas ignorar <nº>` encerra o caso.
+- O SupAux avisa ao abrir quando surge uma lacuna nova (sem repetir o aviso). Uma 👍 posterior para a mesma pergunta encerra a lacuna sozinha.
+
 ## 0.50.1
 - Corrigido o autoteste do `.exe` nos builds comerciais com servidor de licenças: sem licença, o próprio bloqueio de licença barrava o `/sql` que o teste usa, e o build ficaria vermelho sem publicar nada. Agora o autoteste confere o bloqueio de escrita no banco direto no comando, sem passar pela licença (e sem liberar nada).
 - Testes cobrem o autoteste nos três tipos de build: livre, comercial sem servidor e comercial com servidor.

@@ -301,6 +301,12 @@ artigo em `data/knowledge_base/solucoes/` (com o problema e a solução) e já e
 nas próximas buscas, com ou sem IA. Com o tempo, a base passa a ter as soluções
 reais da equipe, não só os manuais.
 
+**Base viva (`/lacunas`).** O 👎 numa resposta é o sinal de que falta conhecimento. Quando perguntas
+parecidas recebem 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois), o SupAux
+avisa ao abrir e `/lacunas` lista os casos. `/lacunas criar <nº>` monta um rascunho com o problema, as
+variações da pergunta e as respostas que falharam; você escreve a solução, move o arquivo para a base e usa
+`/reindexar`. `/lacunas ignorar <nº>` encerra um caso. A semelhança vem das palavras da pergunta (sem IA).
+
 ## Retomar um atendimento
 
 O cliente voltou no dia seguinte? `/continuar` lista as últimas conversas e

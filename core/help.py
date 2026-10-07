@@ -66,6 +66,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/frequentes", "Perguntas que mais se repetem (30 dias): candidatas a documento na base"),
         ("/painel-equipe [hoje|semana|mes|N]", "Painel do gestor: consultas ao banco e notas por analista (pasta da equipe)"),
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
+        ("/lacunas [criar <nº> [título]|ignorar <nº>]", "Perguntas que receberam 👎 várias vezes: monta o rascunho do documento que falta na base"),
     ]),
     ("sistema", "⚙ Sistema", [
         ("/manual", "Abre o manual do usuário, com as telas e o passo a passo"),
