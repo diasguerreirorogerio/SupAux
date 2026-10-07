@@ -1,7 +1,8 @@
 """Gravação da tela em vídeo (MP4), com o módulo de multimídia do próprio Qt (sem programa extra).
 
 Grava a tela onde está o mouse, a 10 quadros por segundo e cerca de 1,2 Mbit/s (uns 5 MB por minuto),
-sem áudio. Para sozinha depois de `max_seconds`. O estado do gravador do Qt é consultado de tempos em
+sem áudio. Pode ser pausada (para digitar uma senha ou abrir uma tela com dados de cliente) e
+retomada no mesmo arquivo. Para sozinha depois de `max_seconds` gravados (o tempo pausado não conta). O estado do gravador do Qt é consultado de tempos em
 tempos (no PyQt6 os sinais do QMediaRecorder não conectam), e o que importa sai pelos sinais desta classe.
 """
 from __future__ import annotations
@@ -51,6 +52,7 @@ def availability() -> tuple[bool, str]:
 
 class ScreenRecorder(QObject):
     started = pyqtSignal(str)             # caminho do arquivo
+    paused_changed = pyqtSignal(bool)     # True = pausada
     elapsed = pyqtSignal(int)             # segundos gravados
     finished = pyqtSignal(str, int, int, bool)  # caminho, segundos, bytes, parou sozinha (limite)?
     failed = pyqtSignal(str)
@@ -68,7 +70,10 @@ class ScreenRecorder(QObject):
     def _reset(self) -> None:
         self._capture = self._session = self._recorder = None
         self._path: Path | None = None
-        self._began = 0.0
+        self._began = 0.0      # início do trecho que está sendo gravado agora
+        self._banked = 0.0     # segundos gravados nos trechos anteriores às pausas
+        self._paused = False
+        self.pauses = 0
         self._seconds = 0
         self._stop_requested_at = 0.0
         self._auto_stopped = False
@@ -76,6 +81,12 @@ class ScreenRecorder(QObject):
     @property
     def recording(self) -> bool:
         return self._recorder is not None
+
+    last_pauses = 0  # quantas pausas teve a última gravação concluída
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
 
     @property
     def seconds(self) -> int:
@@ -116,6 +127,29 @@ class ScreenRecorder(QObject):
         self.started.emit(str(path))
         return path
 
+    def _recorded(self) -> float:
+        return self._banked + (0.0 if self._paused else time.monotonic() - self._began)
+
+    def pause(self) -> None:
+        if not self.recording or self._paused or self._stop_requested_at:
+            return
+        self._banked = self._recorded()
+        self._paused = True
+        self.pauses += 1
+        self._recorder.pause()
+        self.paused_changed.emit(True)
+
+    def resume(self) -> None:
+        if not self.recording or not self._paused or self._stop_requested_at:
+            return
+        self._began = time.monotonic()
+        self._paused = False
+        self._recorder.record()
+        self.paused_changed.emit(False)
+
+    def toggle_pause(self) -> None:
+        self.resume() if self._paused else self.pause()
+
     def stop(self) -> None:
         if not self.recording or self._stop_requested_at:
             return
@@ -143,7 +177,7 @@ class ScreenRecorder(QObject):
                 self._abort(f"A gravação falhou: {source.errorString() or source.error().name}.")
                 return
         if not self._stop_requested_at:
-            self._seconds = int(time.monotonic() - self._began)
+            self._seconds = int(self._recorded())
             self.elapsed.emit(self._seconds)
             if self._seconds >= self.max_seconds:
                 self._auto_stopped = True
@@ -158,6 +192,7 @@ class ScreenRecorder(QObject):
         self._timer.stop()
         location = self._recorder.actualLocation().toLocalFile() or str(self._path)
         seconds, auto = max(self._seconds, 1), self._auto_stopped
+        self.last_pauses = self.pauses
         self._capture.setActive(False)
         self._reset()
         path = Path(location)

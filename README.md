@@ -230,7 +230,10 @@ PG_PASSWORD=...        # usada pelos perfis sem senha própria
   frente e a tela onde está o mouse é gravada em vídeo MP4, sem som, a 10 quadros
   por segundo (uns 5 MB por minuto). O botão vira **⏹ m:ss**; clique nele, ou em
   **Parar gravação da tela** no menu da bandeja, para terminar. A gravação para
-  sozinha em 10 minutos. O vídeo fica em `data/gravacoes/` (menu **Abrir pasta →
+  sozinha em 10 minutos de gravação. Para digitar uma senha ou abrir uma tela com
+  dados de cliente, use **⏸** (ou **Pausar gravação** no menu da bandeja) e depois
+  **▶ / Continuar gravação**: o trecho pausado fica fora do vídeo, que continua no
+  mesmo arquivo. O vídeo fica em `data/gravacoes/` (menu **Abrir pasta →
   Gravações da tela**) e o chat mostra o link do arquivo, a duração e o tamanho.
   Nada é enviado para fora do computador; o vídeo mostra tudo o que estava na tela,
   então confira se não aparecem dados de clientes antes de mandar a alguém. As
