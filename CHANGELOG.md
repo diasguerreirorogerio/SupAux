@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.50.1
+- Corrigido o autoteste do `.exe` nos builds comerciais com servidor de licenças: sem licença, o próprio bloqueio de licença barrava o `/sql` que o teste usa, e o build ficaria vermelho sem publicar nada. Agora o autoteste confere o bloqueio de escrita no banco direto no comando, sem passar pela licença (e sem liberar nada).
+- Testes cobrem o autoteste nos três tipos de build: livre, comercial sem servidor e comercial com servidor.
+
 ## 0.50.0
 - Backup do banco de licenças: `python -m servidor_licencas backup [pasta] [--manter N]` gera uma cópia consistente com o servidor no ar, confere a integridade antes de valer e apaga as mais antigas.
 - Restauração: `python -m servidor_licencas restaurar <arquivo> [--forcar]` recusa arquivo que não seja um backup íntegro e, ao substituir um banco existente, guarda o atual antes.
