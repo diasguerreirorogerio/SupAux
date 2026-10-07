@@ -167,6 +167,10 @@ ok, detail = availability()
 if not ok:
     print("INDISPONIVEL", detail); sys.exit(3)
 w = QLabel("SupAux gravando"); w.resize(320, 120); w.show()
+# No Windows a captura só entrega quadro quando algo muda na tela (como o mouse e as janelas no uso
+# real); com a tela parada o vídeo teria 2 quadros. Um contador mantém a tela "viva" no teste.
+tick = QTimer(); tick.timeout.connect(lambda: w.setText(f"SupAux gravando {time.monotonic():.2f}"))
+tick.start(100)
 rec = ScreenRecorder(Path(sys.argv[1]), max_seconds=2)
 result = []
 rec.finished.connect(lambda p, s, b, auto: (result.append((p, s, b, auto)), app.quit()))
