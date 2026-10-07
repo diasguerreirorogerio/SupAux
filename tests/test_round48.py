@@ -37,11 +37,22 @@ def good_env(tmp_path):
 
 
 @pytest.fixture
-def site(tmp_path):
+def site(tmp_path, monkeypatch):
+    """Site e textos jurídicos prontos para vender (os do projeto ainda têm pendências de propósito)."""
     folder = tmp_path / "site"
     folder.mkdir()
-    (folder / "config.js").write_text('window.SUPAUX_SITE = {downloadUrl: "https://x.com/a.zip", contato: "v@x.com"};',
-                                      encoding="utf-8")
+    (folder / "config.js").write_text(
+        'window.SUPAUX_SITE = {downloadUrl: "https://x.com/a.zip", contato: "v@x.com", '
+        'empresa: {razaoSocial: "Acme Ltda", cnpj: "00.000.000/0001-00", encarregado: "dpo@acme.com"}};',
+        encoding="utf-8")
+    legal = tmp_path / "legal"
+    legal.mkdir()
+    for name in ("termos", "privacidade"):
+        (legal / f"{name}.md").write_text("# Texto revisado\n\nSem pendências.\n", encoding="utf-8")
+        (folder / name).mkdir()
+        (folder / name / "index.html").write_text("<h1>Texto revisado</h1>", encoding="utf-8")
+    monkeypatch.setattr(vv, "SITE_DIR", folder)
+    monkeypatch.setattr(vv, "LEGAL_DIR", legal)
     return folder
 
 
@@ -150,7 +161,7 @@ def test_get_reports_unreachable_server():
     assert status == 0 and message
 
 
-def test_main_exit_codes(good_env, monkeypatch, capsys):
+def test_main_exit_codes(good_env, site, monkeypatch, capsys):
     for name in list(os.environ):
         if name.startswith(("LICENCAS_", "MERCADOPAGO_", "SUPAUX_PUBLIC_KEY", "SUPAUX_LICENSE_SERVER")):
             monkeypatch.delenv(name)

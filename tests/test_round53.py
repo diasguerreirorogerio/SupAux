@@ -7,6 +7,7 @@ import pytest
 import core.agent as agent_mod
 from core import knowledge_gaps as kg
 from core.config import AppSettings
+from rag.glossary import Glossary
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 10, 7, 10, 0)
@@ -172,3 +173,61 @@ def test_agent_command_notice_and_license_group(tmp_path, monkeypatch):
 def test_docs_mention_the_feature():
     for doc in ("README.md", "docs/manual/index.html", "CHANGELOG.md"):
         assert "/lacunas" in (ROOT / doc).read_text(encoding="utf-8"), doc
+
+
+# ------------------------------------ glossário ------------------------------------ #
+SHORT, LONG = "NF travada 539", "a nota fiscal do cliente está travada com erro 539 duplicidade"
+
+
+def nf_glossary(tmp_path, text="nf = nota fiscal = nfe\n"):
+    path = tmp_path / "glossario.txt"
+    path.write_text(text, encoding="utf-8")
+    return Glossary([path])
+
+
+def alternating():
+    return [fb(SHORT, 1), fb(LONG, 2), fb(SHORT, 3)]
+
+
+def test_without_the_glossary_nf_and_nota_fiscal_do_not_meet():
+    assert kg.similarity(kg.tokens(SHORT), kg.tokens(LONG)) < kg.THRESHOLD
+    assert kg.find_gaps(alternating()) == []  # só 2 + 1: nenhuma chega a 3
+
+
+def test_glossary_synonyms_join_the_questions(tmp_path):
+    glossary = nf_glossary(tmp_path)
+    assert kg.similarity(kg.tokens(SHORT, glossary), kg.tokens(LONG, glossary)) >= kg.THRESHOLD
+    gaps = kg.find_gaps(alternating(), glossary=glossary)
+    assert len(gaps) == 1 and gaps[0].count == 3
+
+
+def test_glossary_never_merges_unrelated_questions(tmp_path):
+    glossary = nf_glossary(tmp_path)
+    entries = [fb("NF travada 539", 1), fb("impressora fiscal travou no caixa", 2), fb("backup falhou ontem", 3)]
+    assert kg.find_gaps(entries, glossary=glossary) == []
+
+
+def test_glossary_also_closes_a_gap_with_a_positive_in_other_words(tmp_path):
+    glossary = nf_glossary(tmp_path)
+    entries = alternating() + [fb("nota fiscal travada 539", 20, positive=True)]
+    assert kg.find_gaps(entries, glossary=glossary) == []
+
+
+def test_tokens_with_glossary_are_a_superset_and_handle_missing_files(tmp_path):
+    glossary = nf_glossary(tmp_path)
+    assert kg.tokens(SHORT) <= kg.tokens(SHORT, glossary) and "fiscal" in kg.tokens(SHORT, glossary)
+    empty = Glossary([tmp_path / "nao_existe.txt"])
+    assert kg.tokens(SHORT, empty) == kg.tokens(SHORT)
+
+
+def test_agent_uses_its_glossary_for_gaps(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "glossario.txt").write_text("nf = nota fiscal = nfe\n", encoding="utf-8")
+    (tmp_path / "data" / "feedback.jsonl").write_text(
+        "\n".join(json.dumps(e, ensure_ascii=False) for e in alternating()) + "\n", encoding="utf-8")
+    agent = agent_mod.build_agent(AppSettings(save_history=False))
+    assert "Lacunas na base (1)" in agent.invoke("/lacunas")

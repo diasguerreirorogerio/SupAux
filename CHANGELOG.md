@@ -1,8 +1,14 @@
 # Novidades do SupAux
 
+## 0.52.0
+- Termos de uso e Política de privacidade no site (`/termos/` e `/privacidade/`, com link no rodapé): um modelo editável em `docs/legal/`, escrito a partir do que o sistema realmente coleta e faz (licença, teste grátis, pagamento pelo Mercado Pago, painel do cliente). As decisões que cabem à empresa e ao advogado vêm marcadas com `[DEFINIR: …]`.
+- O verificador de vendas passa a **reprovar** enquanto houver marca `[DEFINIR]`, o aviso de modelo ou a identificação da empresa (razão social, CNPJ, encarregado em `site/config.js`) por preencher, ou se o site estiver desatualizado em relação aos textos.
+- Testes ligam o texto jurídico ao código (sessão de 2 horas, janela de 30 dias, teste de 14 dias, tolerância de 15 dias), para o texto não ficar diferente do que o sistema faz.
+
 ## 0.51.0
 - Base de conhecimento viva: `/lacunas` junta as perguntas parecidas que receberam 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois) e mostra o que falta na base.
 - `/lacunas criar <nº> [título]` monta um rascunho de documento (problema, variações da pergunta e as respostas que falharam) em `data/lacunas`, fora da busca, para você completar e mover para a base. `/lacunas ignorar <nº>` encerra o caso.
+- A semelhança entre as perguntas usa o glossário da base: com `nf = nota fiscal = nfe`, “NF travada” e “nota fiscal travada” contam como o mesmo problema.
 - O SupAux avisa ao abrir quando surge uma lacuna nova (sem repetir o aviso). Uma 👍 posterior para a mesma pergunta encerra a lacuna sozinha.
 
 ## 0.50.1

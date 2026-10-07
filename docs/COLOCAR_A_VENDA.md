@@ -74,7 +74,8 @@ Mostra `ok`, `AVISO` ou `FALHA` por item (chave privada × pública, token, Merc
 
 ## 9. Antes do primeiro cliente
 
-- Termos de uso e política de privacidade (link no site), nota fiscal e atendimento: com o seu contador e advogado.
+- **Termos de uso e política de privacidade:** o projeto traz um **modelo** em `docs/legal/termos.md` e `docs/legal/privacidade.md`, escrito a partir do que o sistema realmente coleta e faz. As decisões que são da empresa ou do advogado estão marcadas com `[DEFINIR: …]` (base legal, prazos de guarda, reembolso, foro, responsabilidade). Leve os dois arquivos ao seu advogado, resolva todas as marcas, apague o aviso de modelo do topo, preencha `empresa` (razão social, CNPJ, encarregado) em `site/config.js` e rode `python scripts/gerar_site.py`. Enquanto houver pendência, `scripts/verificar_venda.py` reprova. As páginas ficam em `/termos/` e `/privacidade/`, com link no rodapé de todas as páginas.
+- Nota fiscal e atendimento: com o seu contador.
 - Defina como o cliente recebe o `.zip` (campo `downloadUrl` do `site/config.js`). Se o repositório for privado, use outro local de download.
 - Backups: o `docker-compose.yml` já gera uma cópia por dia em `dados/backups`, mas no mesmo disco. Leve essa pasta para fora da máquina (nuvem, outro servidor) e guarde a chave privada à parte. Teste uma vez a restauração: `python -m servidor_licencas restaurar <arquivo> --forcar` (veja `servidor_licencas/README.md`).
 - Quando alguém pedir ajuda: `GET /admin/licencas/{chave}` mostra analistas e computadores; `suspender`/`reativar`/`renovar`/`vagas` resolvem o resto (veja `servidor_licencas/README.md`).

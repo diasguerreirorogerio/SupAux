@@ -1,4 +1,4 @@
-"""Confere se tudo está pronto para vender o SupAux (chaves, servidor, pagamento, preços, site).
+"""Confere se tudo está pronto para vender o SupAux (chaves, servidor, pagamento, preços, site, termos e privacidade).
 
     python scripts/verificar_venda.py                       # confere as variáveis do servidor
     python scripts/verificar_venda.py --servidor https://licencas.exemplo.com.br
@@ -22,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+SITE_DIR = ROOT / "site"
+LEGAL_DIR = ROOT / "docs" / "legal"
 
 from core import license as licensing  # noqa: E402
 
@@ -126,7 +128,7 @@ def check_prices(env) -> list[tuple[str, str, str]]:
     return [(OK, "preços", summary + " (por analista)")]
 
 
-def check_site(site_dir: Path = ROOT / "site") -> list[tuple[str, str, str]]:
+def check_site(site_dir: Path = SITE_DIR) -> list[tuple[str, str, str]]:
     js = (site_dir / "config.js").read_text(encoding="utf-8") if (site_dir / "config.js").exists() else ""
     results = []
     for key, label in (("downloadUrl", "endereço do download"), ("contato", "e-mail de contato")):
@@ -135,6 +137,37 @@ def check_site(site_dir: Path = ROOT / "site") -> list[tuple[str, str, str]]:
             results.append((OK, label, match.group(1)))
         else:
             results.append((WARN, label, f"{key} vazio em site/config.js"))
+    return results
+
+
+PENDING = re.compile(r"\[DEFINIR|MODELO para revisão")
+
+
+def check_legal(site_dir: Path | None = None, legal_dir: Path | None = None) -> list[tuple[str, str, str]]:
+    """Termos de uso e Política de privacidade: sem pendências, com a empresa identificada e já gerados no site."""
+    site_dir, legal_dir = Path(site_dir or SITE_DIR), Path(legal_dir or LEGAL_DIR)
+    results = []
+    for name, label in (("termos", "termos de uso"), ("privacidade", "política de privacidade")):
+        source = legal_dir / f"{name}.md"
+        if not source.is_file():
+            results.append((FAIL, label, f"arquivo ausente: {source}"))
+            continue
+        pending = len(PENDING.findall(source.read_text(encoding="utf-8")))
+        page = site_dir / name / "index.html"
+        page_html = page.read_text(encoding="utf-8") if page.is_file() else ""
+        if pending:
+            results.append((FAIL, label, f"{pending} pendência(s) em docs/legal/{name}.md "
+                            "([DEFINIR: …] e o aviso de modelo): revise com o advogado e apague"))
+        elif 'class="definir"' in page_html or not page_html:
+            results.append((FAIL, label, f"o site está desatualizado em relação a docs/legal/{name}.md: "
+                            "rode python scripts/gerar_site.py"))
+        else:
+            results.append((OK, label, "revisado e publicado no site"))
+    js = (site_dir / "config.js").read_text(encoding="utf-8") if (site_dir / "config.js").exists() else ""
+    missing = [key for key in ("razaoSocial", "cnpj", "encarregado")
+               if not re.search(rf'{key}:\s*"[^"]+"', js)]
+    results.append((FAIL, "identificação da empresa", "faltam em site/config.js (empresa): " + ", ".join(missing))
+                   if missing else (OK, "identificação da empresa", "razão social, CNPJ e encarregado preenchidos"))
     return results
 
 
@@ -174,8 +207,11 @@ def check_live(url: str) -> list[tuple[str, str, str]]:
     return results
 
 
-def run(env, live: str = "", site_dir: Path = ROOT / "site") -> list[tuple[str, str, str]]:
-    results = check_keys(env) + check_server_config(env) + check_prices(env) + check_site(site_dir)
+def run(env, live: str = "", site_dir: Path | None = None,
+        legal_dir: Path | None = None) -> list[tuple[str, str, str]]:
+    site_dir = Path(site_dir or SITE_DIR)
+    results = (check_keys(env) + check_server_config(env) + check_prices(env) + check_site(site_dir)
+               + check_legal(site_dir, legal_dir))
     if live:
         results += check_live(live)
     return results

@@ -239,7 +239,7 @@ class HybridAgent:
         if status.state in ("vencendo", "tolerancia", "teste", "expirada", "invalida",
                             "teste_expirado", "sem_licenca") or "⚠" in status.message:
             notices.append(f"🔑 **Licença:** {status.message}")
-        gaps = knowledge_gaps.notice(load_feedback())
+        gaps = knowledge_gaps.notice(load_feedback(), glossary=self.glossary)
         if gaps:
             notices.append(gaps)
         news = whatsnew.check_update(APP_VERSION)
@@ -473,7 +473,7 @@ class HybridAgent:
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
             "/lacunas": (None, lambda arg: knowledge_gaps.command(
-                arg, load_feedback(), self.settings.knowledge_base_dir)),
+                arg, load_feedback(), self.settings.knowledge_base_dir, glossary=self.glossary)),
             # sistema
             "/status": (None, lambda arg: self._status_report()),
             "/diagnostico": ("Verificando o SupAux", lambda arg: self._diagnostics_report()),

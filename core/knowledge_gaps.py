@@ -31,14 +31,28 @@ cliente clientes erro problema duvida ajuda
 """.split())
 
 
-def tokens(text: str) -> frozenset[str]:
-    """Palavras que importam da pergunta: sem acento, sem palavras comuns, no singular."""
+def _clean(text: str) -> list[str]:
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     words = []
     for word in re.findall(r"[a-z0-9]{3,}", plain):
         if word in STOPWORDS:
             continue
         words.append(word[:-1] if len(word) > 4 and word.endswith("s") else word)
+    return words
+
+
+def tokens(text: str, glossary=None) -> frozenset[str]:
+    """Palavras que importam da pergunta: sem acento, sem palavras comuns, no singular.
+
+    Com o glossário da base (`nf = nota fiscal = nfe`), os sinônimos entram juntos: "erro na NF" e
+    "problema na nota fiscal" passam a ter palavras em comum."""
+    words = set(_clean(text))
+    if glossary is not None:
+        from rag.retrieval import tokenize
+
+        raw = tokenize(text)
+        extra = [w for w in glossary.expand(raw) if w not in raw]
+        words |= set(_clean(" ".join(extra)))
     return frozenset(words)
 
 
@@ -104,7 +118,7 @@ class GapState:
 
 
 def find_gaps(entries: list[dict], state: GapState | None = None, min_count: int = MIN_COUNT,
-              threshold: float = THRESHOLD) -> list[Gap]:
+              threshold: float = THRESHOLD, glossary=None) -> list[Gap]:
     """Grupos de perguntas parecidas com 👎 repetido, as mais pedidas primeiro."""
     entries = sorted((e for e in entries if e.get("pergunta") and e.get("quando")),
                      key=lambda e: str(e["quando"]))
@@ -112,17 +126,17 @@ def find_gaps(entries: list[dict], state: GapState | None = None, min_count: int
     for entry in entries:
         if entry.get("avaliacao") != "negativa":
             continue
-        words = tokens(entry["pergunta"])
+        words = tokens(entry["pergunta"], glossary)
         if not words:
             continue
-        home = next((g for g in groups if any(similarity(words, tokens(m["pergunta"])) >= threshold
+        home = next((g for g in groups if any(similarity(words, tokens(m["pergunta"], glossary)) >= threshold
                                               for m in g.members)), None)
         if home is None:
             home = Gap(question="", tokens=frozenset())
             groups.append(home)
         home.members.append(entry)
         home.tokens |= words
-    positives = [(tokens(e["pergunta"]), str(e["quando"])) for e in entries if e.get("avaliacao") == "positiva"]
+    positives = [(tokens(e["pergunta"], glossary), str(e["quando"])) for e in entries if e.get("avaliacao") == "positiva"]
     gaps = []
     for group in groups:
         group.question = " ".join(str(group.members[-1]["pergunta"]).split())
@@ -189,10 +203,10 @@ def create_draft(gap: Gap, kb_dir: str | Path, title: str = "", drafts_dir: Path
 
 
 def command(arg: str, entries: list[dict], kb_dir: str | Path, state: GapState | None = None,
-            drafts_dir: Path = DRAFTS_DIR, now: datetime | None = None) -> str:
+            drafts_dir: Path = DRAFTS_DIR, now: datetime | None = None, glossary=None) -> str:
     """`/lacunas`, `/lacunas criar <nº> [título]`, `/lacunas ignorar <nº>`."""
     state = state or GapState()
-    gaps = find_gaps(entries, state)
+    gaps = find_gaps(entries, state, glossary=glossary)
     verb, _, rest = arg.strip().partition(" ")
     verb = verb.lower()
     if verb not in ("criar", "ignorar"):
@@ -211,10 +225,10 @@ def command(arg: str, entries: list[dict], kb_dir: str | Path, state: GapState |
             "`/reindexar`. Esta lacuna sai da lista.")
 
 
-def notice(entries: list[dict], state: GapState | None = None) -> str:
+def notice(entries: list[dict], state: GapState | None = None, glossary=None) -> str:
     """Aviso de abertura: só quando surgiu lacuna nova desde a última vez (sem insistir)."""
     state = state or GapState()
-    gaps = find_gaps(entries, state)
+    gaps = find_gaps(entries, state, glossary=glossary)
     fresh = len(gaps) > state.notified
     if len(gaps) != state.notified:
         state.notified = len(gaps)

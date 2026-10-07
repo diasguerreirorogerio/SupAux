@@ -90,6 +90,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Manual do usuário com telas (`docs/manual/index.html`, `/manual`, menu da bandeja)
 - [x] Controle de licença offline (arquivo assinado Ed25519, `/licenca`, teste de 14 dias, vagas por analista)
 - [x] Kit de implantação do servidor (Docker + HTTPS), `scripts/verificar_venda.py` e guia `docs/COLOCAR_A_VENDA.md`
+- [x] Modelo de Termos de uso e Política de privacidade (`docs/legal/`), publicado no site e exigido pelo verificador de vendas
 - [x] Site e painel do cliente (`site/`, `scripts/gerar_site.py`): planos, contratação, renovação e pagamento, arquivo da licença
 - [x] Pagamento da licença pelo Mercado Pago (`/licenca renovar`, webhook assinado, renovação e estorno)
 - [x] Servidor de licenças (`servidor_licencas/`): ativação por chave `SUPX-…`, renovação automática, vagas por analista e administração; o pagamento é a fase seguinte
@@ -305,7 +306,8 @@ reais da equipe, não só os manuais.
 parecidas recebem 👎 três vezes ou mais (em ocasiões diferentes, sem uma boa resposta depois), o SupAux
 avisa ao abrir e `/lacunas` lista os casos. `/lacunas criar <nº>` monta um rascunho com o problema, as
 variações da pergunta e as respostas que falharam; você escreve a solução, move o arquivo para a base e usa
-`/reindexar`. `/lacunas ignorar <nº>` encerra um caso. A semelhança vem das palavras da pergunta (sem IA).
+`/reindexar`. `/lacunas ignorar <nº>` encerra um caso. A semelhança vem das palavras da pergunta (sem IA) e usa o
+glossário de sinônimos (`/glossario`), então “NF” e “nota fiscal” contam como a mesma coisa.
 
 ## Retomar um atendimento
 

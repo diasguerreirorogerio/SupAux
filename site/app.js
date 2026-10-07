@@ -51,6 +51,12 @@
       contact.appendChild(mail);
     }
   }
+  // Dados da empresa (config.js) nos textos jurídicos: entram como texto puro.
+  var company = cfg.empresa || {};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-empresa]"), function (node) {
+    var value = company[node.getAttribute("data-empresa")];
+    if (value) { node.textContent = value; }
+  });
   var download = $("download");
   if (download && cfg.downloadUrl) download.href = cfg.downloadUrl;
 
