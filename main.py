@@ -18,7 +18,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from dotenv import load_dotenv
-from PyQt6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
+from PyQt6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTimer, QTranslator
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
@@ -119,8 +119,11 @@ def start_instance_server(tray: TrayApp) -> QLocalServer:
         conn = server.nextPendingConnection()
         if conn is not None:
             conn.waitForReadyRead(300)
-            if bytes(conn.readAll().data()).strip() == b"show":
+            message = bytes(conn.readAll().data()).strip()
+            if message == b"show":
                 tray.chat.show_and_raise()
+            elif message == b"quit":  # atualizar.bat: fecha para trocar os arquivos
+                QTimer.singleShot(0, tray.quit)
             conn.disconnectFromServer()
 
     server.newConnection.connect(on_new_connection)

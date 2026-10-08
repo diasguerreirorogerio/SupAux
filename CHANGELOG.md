@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.61.0
+- `atualizar.bat`: atualiza com um duplo clique a instalação feita pelo código-fonte. O SupAux aberto é fechado sozinho, a versão nova é baixada do GitHub (ou de um ZIP com `--zip`), a atual fica guardada em `data\atualizacoes\fonte-anterior-*` e as dependências são atualizadas.
+- Nada de pasta `SupAux-main` sobrando: o ZIP do GitHub é encaixado no lugar certo. `.env`, `.venv` e os seus dados em `data\` nunca são tocados; dos exemplos, só entram os que ainda não existem.
+- Se já estiver na versão mais nova, não faz nada (`--forcar` reinstala). Em pasta com git, orienta a usar `git pull`.
+
 ## 0.60.0
 - `/relatorio-base [mês]`: relatório mensal da base de conhecimento. Mostra os documentos que mais entraram nas respostas, com os 👍/👎 delas, e alerta para os que têm mais 👎 que 👍. Mostra também os documentos que nunca foram usados, as perguntas para as quais a base não tinha nada e as lacunas abertas.
 - `/relatorio-base [mês] xlsx` (ou `csv`) salva a planilha com uma linha por documento.
