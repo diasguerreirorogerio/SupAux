@@ -92,6 +92,29 @@ jobs:
         run: .venv\Scripts\python -m pip install pytest pyflakes
       - name: Testes (integração com PostgreSQL é pulada)
         run: .venv\Scripts\python -m pytest -q -rs
+      - name: atualizar.bat de verdade (o .bat é substituído enquanto roda)
+        shell: pwsh
+        run: |
+          $inst = Join-Path $env:RUNNER_TEMP "instalacao"
+          $novo = Join-Path $env:RUNNER_TEMP "pacote\SupAux-main"
+          # instalação "antiga": cópia sem .git, com o .venv do CI ligado por junção e dados do usuário
+          robocopy . $inst /E /XD .git .venv /NFL /NDL /NJH /NJS | Out-Null
+          cmd /c mklink /J "$inst\.venv" "$PWD\.venv" | Out-Null
+          Set-Content "$inst\.env" "SEGREDO=1"
+          Set-Content "$inst\data\consultas\bloqueios.sql" "-- editada pelo usuario"
+          # pacote "novo": a mesma árvore com a versão 99.0.0, como o ZIP do GitHub (pasta SupAux-main dentro)
+          robocopy . $novo /E /XD .git .venv /NFL /NDL /NJH /NJS | Out-Null
+          (Get-Content "$novo\core\config.py") -replace 'APP_VERSION = ".*"', 'APP_VERSION = "99.0.0"' | Set-Content "$novo\core\config.py"
+          Compress-Archive -Path $novo -DestinationPath "$env:RUNNER_TEMP\SupAux-main.zip"
+          Push-Location $inst
+          cmd /c "echo.| atualizar.bat --zip `"$env:RUNNER_TEMP\SupAux-main.zip`" --sem-dependencias"
+          Pop-Location
+          if (-not (Select-String "$inst\core\config.py" -Pattern 'APP_VERSION = "99.0.0"' -Quiet)) { throw "versão não atualizada" }
+          if ((Get-Content "$inst\.env") -ne "SEGREDO=1") { throw ".env alterado" }
+          if ((Get-Content "$inst\data\consultas\bloqueios.sql") -ne "-- editada pelo usuario") { throw "dados do usuário alterados" }
+          if (Test-Path "$inst\SupAux-main") { throw "sobrou a pasta SupAux-main" }
+          if (-not (Get-ChildItem "$inst\data\atualizacoes" -Directory -Filter "fonte-anterior-*")) { throw "sem cópia da versão anterior" }
+          Write-Host "atualizar.bat OK"
 
   imagem-servidor:
     name: Imagem do servidor de licenças (Docker)

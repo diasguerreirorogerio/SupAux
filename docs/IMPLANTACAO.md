@@ -139,6 +139,10 @@ configuração padrão e versão) e `/diagnostico` (testa IA, banco, e-mail e pa
    Nova versão disponível em \\servidor\SupAux\instalador. Rode instalar.bat de novo.
    ```
 
+Em cada computador instalado pelo código-fonte, a atualização é um duplo clique em
+`atualizar.bat`: baixa a versão nova (ou `atualizar.bat --zip \\servidor\SupAux\SupAux-main.zip`
+sem internet), guarda a anterior e mantém `data\`, `.env` e `.venv`.
+
 Quem estiver com versão anterior vê o aviso ao abrir e também com o SupAux aberto
 (conferido a cada 4 horas). Configurações, notas e histórico são mantidos na
 atualização.

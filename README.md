@@ -222,6 +222,19 @@ PG_PASSWORD_HOMOLOGACAO=...
 PG_PASSWORD=...        # usada pelos perfis sem senha própria
 ```
 
+## Atualizar (instalação pelo código-fonte)
+
+Dê duplo clique em **`atualizar.bat`**, na pasta do SupAux. Ele:
+1. pede ao SupAux aberto que feche;
+2. baixa a versão nova do GitHub (ou use `atualizar.bat --zip arquivo.zip` com um ZIP
+   já baixado);
+3. guarda a versão atual em `data\atualizacoes\fonte-anterior-*`;
+4. troca os arquivos do programa e atualiza as dependências.
+
+Configurações, `.env`, `.venv` e tudo em `data\` ficam como estão: dos exemplos de
+`data\`, só entram os que ainda não existem. Se for a mesma versão, não faz nada
+(`--forcar` reinstala). Pastas clonadas com git usam `git pull` e depois `instalar.bat`.
+
 ## Prints de tela e modelos de resposta
 
 - **📷 Capturar área da tela** (botão ao lado do campo ou menu da bandeja): o chat
