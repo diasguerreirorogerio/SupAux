@@ -231,6 +231,9 @@ Dê duplo clique em **`atualizar.bat`**, na pasta do SupAux. Ele:
 3. guarda a versão atual em `data\atualizacoes\fonte-anterior-*`;
 4. troca os arquivos do programa e atualiza as dependências.
 
+O SupAux avisa ao abrir quando há versão nova no GitHub (uma consulta por dia;
+desliga em Configurações → Geral).
+
 Configurações, `.env`, `.venv` e tudo em `data\` ficam como estão: dos exemplos de
 `data\`, só entram os que ainda não existem. Se for a mesma versão, não faz nada
 (`--forcar` reinstala). Pastas clonadas com git usam `git pull` e depois `instalar.bat`.

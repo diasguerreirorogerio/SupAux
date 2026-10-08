@@ -278,3 +278,50 @@ def startup_notice(current: str, url: str, public_key: str, frozen: bool,
         return ""
     return (f"⬆ Há uma versão nova do SupAux: {update.describe()}\n\nDigite `/atualizar` para baixar "
             "(o arquivo é conferido pela assinatura antes de instalar).")
+
+
+# ------------------- instalação pelo código-fonte (atualizar.bat) ------------------- #
+SOURCE_VERSION_URL = "https://raw.githubusercontent.com/diasguerreirorogerio/SupAux/main/core/config.py"
+SOURCE_CHECKED_FILE = "verificada_fonte.txt"
+
+
+def latest_source_version(url: str = SOURCE_VERSION_URL, timeout: float = 5.0) -> str:
+    """A versão da branch main no GitHub ('' se não deu para saber)."""
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            text = response.read(200_000).decode("utf-8", "replace")
+    except (urllib.error.URLError, OSError, ValueError):
+        return ""
+    found = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', text)
+    return found[1] if found and version_tuple(found[1]) else ""
+
+
+def source_notice(current: str, install_dir: Path, frozen: bool, enabled: bool = True,
+                  url: str = SOURCE_VERSION_URL, folder: Path = UPDATES_DIR, today: str | None = None) -> str:
+    """Aviso de versão nova para quem instalou pelo código-fonte (uma consulta por dia, sem barulho)."""
+    from datetime import date
+
+    install_dir = Path(install_dir)
+    if frozen or not enabled or not (install_dir / "atualizar.bat").exists() or (install_dir / ".git").exists():
+        return ""  # .exe tem /atualizar; clone git atualiza com git pull
+    folder = Path(folder)
+    today = today or date.today().isoformat()
+    marker = folder / SOURCE_CHECKED_FILE
+    try:
+        if marker.read_text(encoding="utf-8").strip() == today:
+            return ""
+    except OSError:
+        pass
+    latest = latest_source_version(url)
+    if not latest:
+        return ""  # sem rede: tenta de novo na próxima abertura
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        marker.write_text(today, encoding="utf-8")
+    except OSError:
+        pass
+    if version_tuple(latest) <= version_tuple(current):
+        return ""
+    return (f"⬆ Há uma versão nova do SupAux: **{latest}** (você usa a {current}). Para atualizar, dê "
+            "duplo clique em **atualizar.bat** na pasta do SupAux (ele fecha o programa sozinho). "
+            "Suas configurações e dados ficam como estão. Veja o que muda com `/novidades` depois de atualizar.")

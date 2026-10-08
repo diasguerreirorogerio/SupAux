@@ -97,6 +97,10 @@ class SettingsDialog(QDialog):
         form.addRow("Pausar/continuar a gravação:", self.record_pause_hotkey)
         form.addRow(_hint("Formato: <ctrl>+<shift>+<space>, <ctrl>+<alt>+s, <cmd>+j …"))
         form.addRow(self.notifications)
+        self.check_source_updates = QCheckBox("Avisar quando houver versão nova no GitHub "
+                                              "(instalação pelo código-fonte)",
+                                              checked=s.check_source_updates)
+        form.addRow(self.check_source_updates)
         self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
                                       checked=s.save_history)
         form.addRow(self.save_history)
@@ -435,6 +439,7 @@ class SettingsDialog(QDialog):
             hotkey_enabled=self.hotkey_enabled.isChecked(),
             clipboard_hotkey=self.clipboard_hotkey.text().strip(),
             record_pause_hotkey=self.record_pause_hotkey.text().strip(),
+            check_source_updates=self.check_source_updates.isChecked(),
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),

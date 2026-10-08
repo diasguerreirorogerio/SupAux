@@ -250,6 +250,10 @@ class HybridAgent:
         available = updater.startup_notice(APP_VERSION, url, key, frozen)
         if available:
             notices.append(available)
+        source = updater.source_notice(APP_VERSION, Path(__file__).resolve().parents[1], frozen,
+                                       self.settings.check_source_updates)
+        if source:
+            notices.append(source)
         news = whatsnew.check_update(APP_VERSION)
         if news:
             notices.append(news)
