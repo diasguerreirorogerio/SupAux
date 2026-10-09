@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.63.0
+- Tempo de atendimento no `/relatorio` (total do mês, média, mediana e o atendimento mais longo) e no `/hoje`.
+- O tempo é medido pelos horários das mensagens de cada conversa. Pausas de mais de 30 minutos não contam, então um chat esquecido aberto não vira horas de atendimento.
+
 ## 0.62.0
 - Quem instalou pelo código-fonte passa a ser avisado ao abrir o SupAux quando sai versão nova no GitHub, com a orientação de dar duplo clique no `atualizar.bat`. A consulta é feita uma vez por dia e, sem internet, não aparece aviso nenhum.
 - Dá para desligar em Configurações → Geral → "Avisar quando houver versão nova no GitHub".
