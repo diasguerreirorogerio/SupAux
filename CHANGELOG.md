@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.62.0
+- Quem instalou pelo código-fonte passa a ser avisado ao abrir o SupAux quando sai versão nova no GitHub, com a orientação de dar duplo clique no `atualizar.bat`. A consulta é feita uma vez por dia e, sem internet, não aparece aviso nenhum.
+- Dá para desligar em Configurações → Geral → "Avisar quando houver versão nova no GitHub".
+
 ## 0.61.0
 - `atualizar.bat`: atualiza com um duplo clique a instalação feita pelo código-fonte. O SupAux aberto é fechado sozinho, a versão nova é baixada do GitHub (ou de um ZIP com `--zip`), a atual fica guardada em `data\atualizacoes\fonte-anterior-*` e as dependências são atualizadas.
 - Nada de pasta `SupAux-main` sobrando: o ZIP do GitHub é encaixado no lugar certo. `.env`, `.venv` e os seus dados em `data\` nunca são tocados; dos exemplos, só entram os que ainda não existem.
