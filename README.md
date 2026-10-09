@@ -497,8 +497,11 @@ bloqueios` desliga. Ficam em `data/monitores.json` (até 10 monitores).
 
 `/relatorio` resume o mês atual (`/relatorio anterior`, `/relatorio 09/2026` ou
 `/relatorio setembro` para outros): atendimentos, perguntas, comandos e
-consultas mais usados, avaliações 👍/👎, soluções salvas na base e tokens
-consumidos. Usa só os dados locais (histórico, avaliações e uso da IA).
+consultas mais usados, avaliações 👍/👎, soluções salvas na base,
+tempo de atendimento (total, média, mediana e o mais longo) e tokens consumidos. O tempo
+soma os intervalos entre as mensagens de cada conversa; pausas de mais de 30
+minutos não contam, então um chat esquecido aberto não vira horas. O `/hoje`
+mostra o tempo do dia. Usa só os dados locais (histórico, avaliações e uso da IA).
 
 `/relatorio-base [mês]` mostra como a base de conhecimento foi usada no mês:
 - os documentos que mais entraram nas respostas, com os 👍/👎 dessas respostas

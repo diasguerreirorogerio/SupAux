@@ -18,6 +18,8 @@ HISTORY_DIR = Path("data/conversas")
 MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
           "setembro", "outubro", "novembro", "dezembro"]
 _USER_MSG = re.compile(r"### Usuário — [^\n]*\n\n(.*?)(?=\n\n### |\Z)", re.S)
+_STAMP = re.compile(r"^### [^\n]*? — (\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2})$", re.M)
+IDLE_GAP = timedelta(minutes=30)  # pausa maior que isso não conta como atendimento
 _MONTH_ARG = re.compile(r"^(?:(\d{1,2})[/-](\d{4})|(\d{4})-(\d{1,2}))$")
 
 
@@ -44,6 +46,53 @@ def parse_month(arg: str, now: datetime | None = None) -> str:
 def _label(key: str) -> str:
     year, month = key.split("-")
     return f"{MONTHS[int(month) - 1]} de {year}"
+
+
+def active_seconds(text: str, gap: timedelta = IDLE_GAP) -> int:
+    """Tempo de atendimento de uma conversa: soma os trechos entre mensagens, sem as pausas longas.
+
+    Uma conversa esquecida aberta (pergunta às 9h, outra às 15h) não vira 6 horas de atendimento."""
+    stamps = []
+    for raw in _STAMP.findall(text):
+        try:
+            stamps.append(datetime.strptime(raw, "%d/%m/%Y %H:%M:%S"))
+        except ValueError:
+            continue
+    total = timedelta()
+    for before, after in zip(stamps, stamps[1:]):
+        step = after - before
+        if timedelta() <= step <= gap:
+            total += step
+    return int(total.total_seconds())
+
+
+def describe_time(seconds: int) -> str:
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h {minutes % 60:02d} min"
+
+
+def _durations(paths: list[Path]) -> list[int]:
+    out = []
+    for path in paths:
+        try:
+            seconds = active_seconds(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        if seconds > 0:  # conversa de uma mensagem só não tem duração
+            out.append(seconds)
+    return out
+
+
+def time_line(paths: list[Path]) -> str:
+    durations = _durations(paths)
+    if not durations:
+        return "nenhum medido"
+    ordered = sorted(durations)
+    median = ordered[len(ordered) // 2] if len(ordered) % 2 else (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) // 2
+    return (f"{describe_time(sum(durations))} no total · média {describe_time(sum(durations) // len(durations))} · "
+            f"mediana {describe_time(median)} · mais longo {describe_time(ordered[-1])}")
 
 
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
@@ -86,6 +135,7 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
              "| Indicador | Valor |", "|---|---|",
              f"| Atendimentos (conversas) | {len(conversations)} em {len(days)} dia(s) |",
              f"| Perguntas à IA/base | {questions} |",
+             f"| Tempo de atendimento | {time_line(conversations)} |",
              f"| Comandos usados | {sum(commands.values())} |"]
     if feedback:
         lines.append(f"| Avaliações | 👍 {good} · 👎 {bad} ({good * 100 // len(feedback)}% positivas) |")
@@ -122,6 +172,7 @@ def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
 
     lines = [f"## Hoje, {now:%d/%m/%Y}", "",
              f"- **Atendimentos:** {len(conversations)} conversa(s), {questions} pergunta(s)",
+             f"- **Tempo de atendimento:** {time_line(conversations)}",
              f"- **Avaliações:** 👍 {good} · 👎 {len(feedback) - good}" if feedback
              else "- **Avaliações:** nenhuma ainda"]
 
