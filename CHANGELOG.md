@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.64.0
+- `/relatorio [mês] xlsx` (ou `csv`) salva o relatório do mês em planilha, com um atendimento por linha: data, início, minutos, número de perguntas, 👍/👎, primeira pergunta e o arquivo da conversa. Exemplo: `/relatorio anterior xlsx`.
+- O relatório em texto passa a lembrar como gerar a planilha.
+
 ## 0.63.0
 - Tempo de atendimento no `/relatorio` (total do mês, média, mediana e o atendimento mais longo) e no `/hoje`.
 - O tempo é medido pelos horários das mensagens de cada conversa. Pausas de mais de 30 minutos não contam, então um chat esquecido aberto não vira horas de atendimento.

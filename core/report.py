@@ -95,6 +95,38 @@ def time_line(paths: list[Path]) -> str:
             f"mediana {describe_time(median)} · mais longo {describe_time(ordered[-1])}")
 
 
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").lower().split())
+
+
+def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE):
+    """Uma linha por atendimento do mês (para planilha): data, início, duração, perguntas, 👍/👎."""
+    from tools.database_tools import QueryResult
+
+    votes: dict[tuple[str, str], list[str]] = {}
+    for entry in load_feedback(feedback_file):
+        when = str(entry.get("quando", ""))
+        if when.startswith(key):
+            votes.setdefault((when[:10], _norm(entry.get("pergunta"))), []).append(entry.get("avaliacao", ""))
+    rows = []
+    paths = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        stamps = _STAMP.findall(text)
+        start = stamps[0][11:16] if stamps else ""
+        asked = [m.strip() for m in _USER_MSG.findall(text) if m.strip() and not m.strip().startswith("/")]
+        day = path.name[:10]
+        rated = [v for q in asked for v in votes.get((day, _norm(q)), [])]
+        first = asked[0].splitlines()[0][:200] if asked else ""
+        rows.append((f"{day[8:10]}/{day[5:7]}/{day[:4]}", start, round(active_seconds(text) / 60, 1), len(asked),
+                     rated.count("positiva"), rated.count("negativa"), first, path.name))
+    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Primeira pergunta", "Arquivo"],
+                       rows, False)
+
+
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
                    kb_dir: Path | None = None) -> str:
