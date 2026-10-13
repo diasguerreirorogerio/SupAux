@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.65.0
+- `/historico` mostra a duração de cada conversa.
+- `/cliente <nome>` e `/historico <termo>` mostram também o tempo total de atendimento com aquele cliente ou assunto, somando todas as conversas encontradas, mesmo as que não cabem na lista. Pausas de mais de 30 minutos não contam.
+
 ## 0.64.0
 - `/relatorio [mês] xlsx` (ou `csv`) salva o relatório do mês em planilha, com um atendimento por linha: data, início, minutos, número de perguntas, 👍/👎, primeira pergunta e o arquivo da conversa. Exemplo: `/relatorio anterior xlsx`.
 - O relatório em texto passa a lembrar como gerar a planilha.
