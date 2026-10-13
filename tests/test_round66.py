@@ -28,8 +28,8 @@ def test_table_rows_and_votes(tmp_path):
     table = report.conversations_table("2026-10", folder, feedback)
     assert table.columns[:4] == ["Data", "Início", "Minutos", "Perguntas"]
     assert table.rows == [
-        ("07/10/2026", "09:00", 18.0, 2, 1, 1, "mensagem 0", "2026-10-07_090000.md"),
-        ("08/10/2026", "14:00", 1.0, 1, 0, 0, "mensagem 0", "2026-10-08_140000.md"),
+        ("07/10/2026", "09:00", 18.0, 2, 1, 1, "", "mensagem 0", "2026-10-07_090000.md"),
+        ("08/10/2026", "14:00", 1.0, 1, 0, 0, "", "mensagem 0", "2026-10-08_140000.md"),
     ]
     assert report.conversations_table("2026-11", folder, feedback).rows == []
 

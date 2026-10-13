@@ -99,7 +99,36 @@ def _norm(text: str) -> str:
     return " ".join(str(text or "").lower().split())
 
 
-def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE):
+def client_of(text: str, names: list[str] | None) -> str:
+    """O cliente citado pelo atendente na conversa (o nome mais específico), ou ''."""
+    if not names:
+        return ""
+    from core.notes import find_clients
+
+    asked = " ".join(m for m in _USER_MSG.findall(text) if not m.strip().startswith("/"))
+    found = find_clients(asked, names, limit=1)
+    return found[0] if found else ""
+
+
+def top_clients(paths: list[Path], names: list[str] | None, limit: int = 5) -> list[tuple[str, int, int]]:
+    """(cliente, segundos, atendimentos) dos que mais tomaram tempo."""
+    totals: dict[str, list[int]] = {}
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        client = client_of(text, names)
+        if client:
+            row = totals.setdefault(client, [0, 0])
+            row[0] += active_seconds(text)
+            row[1] += 1
+    ranked = sorted(totals.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0]))
+    return [(name, secs, count) for name, (secs, count) in ranked[:limit]]
+
+
+def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
+                        client_names: list[str] | None = None):
     """Uma linha por atendimento do mês (para planilha): data, início, duração, perguntas, 👍/👎."""
     from tools.database_tools import QueryResult
 
@@ -122,14 +151,15 @@ def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file
         rated = [v for q in asked for v in votes.get((day, _norm(q)), [])]
         first = asked[0].splitlines()[0][:200] if asked else ""
         rows.append((f"{day[8:10]}/{day[5:7]}/{day[:4]}", start, round(active_seconds(text) / 60, 1), len(asked),
-                     rated.count("positiva"), rated.count("negativa"), first, path.name))
-    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Primeira pergunta", "Arquivo"],
-                       rows, False)
+                     rated.count("positiva"), rated.count("negativa"), client_of(text, client_names), first,
+                     path.name))
+    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Cliente", "Primeira pergunta",
+                        "Arquivo"], rows, False)
 
 
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
-                   kb_dir: Path | None = None) -> str:
+                   kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     questions = 0
     commands: Counter[str] = Counter()
@@ -175,6 +205,10 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
         lines.append("| Avaliações | nenhuma |")
     lines.append(f"| Soluções salvas na base | {len(solutions)} |")
     lines.append(f"| Uso da IA | {tokens.describe()} |")
+    clients = top_clients(conversations, client_names)
+    if clients:
+        top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)
+        lines += ["", f"**Clientes com mais tempo de atendimento:** {top}"]
     if commands:
         top = ", ".join(f"`{c}` ({n})" for c, n in commands.most_common(5))
         lines += ["", f"**Comandos mais usados:** {top}"]
