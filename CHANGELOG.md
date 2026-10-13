@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.66.0
+- O `/relatorio` mostra os clientes com mais tempo de atendimento no mês. São os clientes das suas notas (`/nota`) citados pelo atendente na conversa: um nome que aparece só na resposta da IA não conta. Vale o nome mais específico ("Padaria Sol Filial" antes de "Padaria Sol").
+- A planilha do `/relatorio [mês] xlsx` ganha a coluna "Cliente".
+
 ## 0.65.0
 - `/historico` mostra a duração de cada conversa.
 - `/cliente <nome>` e `/historico <termo>` mostram também o tempo total de atendimento com aquele cliente ou assunto, somando todas as conversas encontradas, mesmo as que não cabem na lista. Pausas de mais de 30 minutos não contam.

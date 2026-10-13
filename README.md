@@ -506,8 +506,11 @@ soma os intervalos entre as mensagens de cada conversa; pausas de mais de 30
 minutos não contam, então um chat esquecido aberto não vira horas. O `/hoje`
 mostra o tempo do dia.
 
+O relatório lista também os clientes com mais tempo de atendimento no mês (os
+clientes das notas, `/nota`, citados pelo atendente na conversa).
+
 `/relatorio anterior xlsx` (ou `csv`) salva também uma planilha com um atendimento
-por linha (data, início, minutos, perguntas, 👍/👎, primeira pergunta e o arquivo
+por linha (data, início, minutos, perguntas, 👍/👎, cliente, primeira pergunta e o arquivo
 da conversa) em `data/exportacoes`. Usa só os dados locais (histórico, avaliações e uso da IA).
 
 `/relatorio-base [mês]` mostra como a base de conhecimento foi usada no mês:

@@ -803,10 +803,12 @@ class HybridAgent:
             key = report.parse_month(" ".join(words))
         except ValueError as exc:
             return f"⚠ {exc}"
-        text = report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir))
+        names = self._notebook().names()
+        text = report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir),
+                                     client_names=names)
         if not fmt:
             return text + "\n\nPara planilha com um atendimento por linha: `/relatorio [mês] xlsx` (ou `csv`)."
-        table = report.conversations_table(key, HISTORY_DIR)
+        table = report.conversations_table(key, HISTORY_DIR, client_names=names)
         if not table.rows:
             return text + "\n\n*Sem atendimentos no histórico deste mês para pôr na planilha.*"
         path = export.export_result(table, fmt, label=f"atendimentos {key}")
