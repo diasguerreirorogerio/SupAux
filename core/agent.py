@@ -799,16 +799,25 @@ class HybridAgent:
     def _cmd_monthly_report(self, arg: str) -> str:
         words = arg.split()
         fmt = words.pop().lower() if words and words[-1].lower() in export.FORMATS else ""
-        try:
-            key = report.parse_month(" ".join(words))
-        except ValueError as exc:
-            return f"⚠ {exc}"
         names = self._notebook().names()
-        text = report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir),
-                                     client_names=names)
+        kb_dir = Path(self.settings.knowledge_base_dir)
+        if words and words[0].lower() in ("semana", "semanal"):
+            back = 1 if any(w.lower() in ("anterior", "passada") for w in words[1:]) else 0
+            days = report.week_days(datetime.now(), back)
+            key, paths = f"semana {days[0]}", report.period_paths(HISTORY_DIR, days)
+            text = report.weekly_report(days, HISTORY_DIR, kb_dir=kb_dir, client_names=names)
+            hint = "`/relatorio semana xlsx`"
+        else:
+            try:
+                key = report.parse_month(" ".join(words))
+            except ValueError as exc:
+                return f"⚠ {exc} — ou `semana` para os últimos 7 dias"
+            paths = None
+            text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names)
+            hint = "`/relatorio [mês] xlsx`"
         if not fmt:
-            return text + "\n\nPara planilha com um atendimento por linha: `/relatorio [mês] xlsx` (ou `csv`)."
-        table = report.conversations_table(key, HISTORY_DIR, client_names=names)
+            return text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`)."
+        table = report.conversations_table(key, HISTORY_DIR, client_names=names, paths=paths)
         if not table.rows:
             return text + "\n\n*Sem atendimentos no histórico deste mês para pôr na planilha.*"
         path = export.export_result(table, fmt, label=f"atendimentos {key}")
