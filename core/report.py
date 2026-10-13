@@ -128,17 +128,18 @@ def top_clients(paths: list[Path], names: list[str] | None, limit: int = 5) -> l
 
 
 def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
-                        client_names: list[str] | None = None):
+                        client_names: list[str] | None = None, paths: list[Path] | None = None):
     """Uma linha por atendimento do mês (para planilha): data, início, duração, perguntas, 👍/👎."""
     from tools.database_tools import QueryResult
 
     votes: dict[tuple[str, str], list[str]] = {}
     for entry in load_feedback(feedback_file):
         when = str(entry.get("quando", ""))
-        if when.startswith(key):
+        if paths is not None or when.startswith(key):
             votes.setdefault((when[:10], _norm(entry.get("pergunta"))), []).append(entry.get("avaliacao", ""))
     rows = []
-    paths = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
+    if paths is None:
+        paths = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     for path in paths:
         try:
             text = path.read_text(encoding="utf-8")
@@ -157,10 +158,48 @@ def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file
                         "Arquivo"], rows, False)
 
 
+def week_days(now: datetime, weeks_back: int = 0) -> list[str]:
+    """Os 7 dias (AAAA-MM-DD) que terminam hoje (0) ou uma semana antes (1)."""
+    last = now.date() - timedelta(days=7 * weeks_back)
+    return [(last - timedelta(days=n)).isoformat() for n in range(6, -1, -1)]
+
+
+def _week_label(days: list[str]) -> str:
+    first, last = days[0], days[-1]
+    return f"{first[8:10]}/{first[5:7]} a {last[8:10]}/{last[5:7]}/{last[:4]}"
+
+
+def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
+    wanted = set(days)
+    return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
+
+
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
                    kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
+    feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
+    solutions = []
+    if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
+        solutions = sorted((Path(kb_dir) / "solucoes").glob(f"{key}-*.md"))
+    return _period_report(_label(key), conversations, feedback, solutions,
+                          UsageTracker(usage_file).month(key), client_names)
+
+
+def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
+                  kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
+    """`/relatorio semana`: os mesmos números do mês, para 7 dias (sem o uso da IA, contado por mês)."""
+    wanted = set(days)
+    feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in wanted]
+    solutions = []
+    if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
+        solutions = sorted(p for p in (Path(kb_dir) / "solucoes").glob("*.md") if p.name[:10] in wanted)
+    return _period_report(f"semana de {_week_label(days)}", period_paths(history_dir, days), feedback,
+                          solutions, None, client_names)
+
+
+def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
+                   tokens, client_names: list[str] | None) -> str:
     questions = 0
     commands: Counter[str] = Counter()
     queries: Counter[str] = Counter()
@@ -181,19 +220,13 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
             elif msg:
                 questions += 1
 
-    feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
     good = sum(e.get("avaliacao") == "positiva" for e in feedback)
     bad = len(feedback) - good
-    tokens = UsageTracker(usage_file).month(key)
-    solutions = []
-    if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
-        solutions = sorted((Path(kb_dir) / "solucoes").glob(f"{key}-*.md"))
-
-    if not conversations and not feedback and not tokens.requests and not solutions:
-        return (f"Nada registrado em **{_label(key)}**. O relatório usa o histórico de "
+    if not conversations and not feedback and not (tokens and tokens.requests) and not solutions:
+        return (f"Nada registrado em **{label}**. O relatório usa o histórico de "
                 "conversas (ligado em Configurações → Geral), as avaliações 👍/👎 e o uso da IA.")
 
-    lines = [f"## Relatório de {_label(key)}", "",
+    lines = [f"## Relatório de {label}", "",
              "| Indicador | Valor |", "|---|---|",
              f"| Atendimentos (conversas) | {len(conversations)} em {len(days)} dia(s) |",
              f"| Perguntas à IA/base | {questions} |",
@@ -204,7 +237,8 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
     else:
         lines.append("| Avaliações | nenhuma |")
     lines.append(f"| Soluções salvas na base | {len(solutions)} |")
-    lines.append(f"| Uso da IA | {tokens.describe()} |")
+    if tokens is not None:
+        lines.append(f"| Uso da IA | {tokens.describe()} |")
     clients = top_clients(conversations, client_names)
     if clients:
         top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)

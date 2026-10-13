@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.67.0
+- `/relatorio semana`: o relatório dos últimos 7 dias (atendimentos, tempo, clientes, avaliações, comandos e consultas), bom para a reunião semanal. `/relatorio semana anterior` mostra os 7 dias antes desses, e `/relatorio semana xlsx` salva a planilha. O uso da IA fica de fora, porque é contado por mês.
+
 ## 0.66.0
 - O `/relatorio` mostra os clientes com mais tempo de atendimento no mês. São os clientes das suas notas (`/nota`) citados pelo atendente na conversa: um nome que aparece só na resposta da IA não conta. Vale o nome mais específico ("Padaria Sol Filial" antes de "Padaria Sol").
 - A planilha do `/relatorio [mês] xlsx` ganha a coluna "Cliente".

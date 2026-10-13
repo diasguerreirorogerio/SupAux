@@ -506,6 +506,10 @@ soma os intervalos entre as mensagens de cada conversa; pausas de mais de 30
 minutos não contam, então um chat esquecido aberto não vira horas. O `/hoje`
 mostra o tempo do dia.
 
+`/relatorio semana` faz o mesmo para os últimos 7 dias (`/relatorio semana anterior`
+para os 7 dias antes desses), bom para a reunião semanal. O uso da IA fica de fora,
+porque é contado por mês.
+
 O relatório lista também os clientes com mais tempo de atendimento no mês (os
 clientes das notas, `/nota`, citados pelo atendente na conversa).
 
