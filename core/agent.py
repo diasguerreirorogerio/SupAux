@@ -797,11 +797,20 @@ class HybridAgent:
         return f"⚠ Não foi possível abrir o chamado: {message}.\n\n" + tickets.as_text(draft)
 
     def _cmd_monthly_report(self, arg: str) -> str:
+        words = arg.split()
+        fmt = words.pop().lower() if words and words[-1].lower() in export.FORMATS else ""
         try:
-            key = report.parse_month(arg)
+            key = report.parse_month(" ".join(words))
         except ValueError as exc:
             return f"⚠ {exc}"
-        return report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir))
+        text = report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir))
+        if not fmt:
+            return text + "\n\nPara planilha com um atendimento por linha: `/relatorio [mês] xlsx` (ou `csv`)."
+        table = report.conversations_table(key, HISTORY_DIR)
+        if not table.rows:
+            return text + "\n\n*Sem atendimentos no histórico deste mês para pôr na planilha.*"
+        path = export.export_result(table, fmt, label=f"atendimentos {key}")
+        return text + f"\n\n📊 Planilha com {len(table.rows)} atendimento(s) salva em `{path}`."
 
     def _cmd_kb_report(self, arg: str) -> str:
         words = arg.split()

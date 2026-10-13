@@ -501,7 +501,11 @@ consultas mais usados, avaliações 👍/👎, soluções salvas na base,
 tempo de atendimento (total, média, mediana e o mais longo) e tokens consumidos. O tempo
 soma os intervalos entre as mensagens de cada conversa; pausas de mais de 30
 minutos não contam, então um chat esquecido aberto não vira horas. O `/hoje`
-mostra o tempo do dia. Usa só os dados locais (histórico, avaliações e uso da IA).
+mostra o tempo do dia.
+
+`/relatorio anterior xlsx` (ou `csv`) salva também uma planilha com um atendimento
+por linha (data, início, minutos, perguntas, 👍/👎, primeira pergunta e o arquivo
+da conversa) em `data/exportacoes`. Usa só os dados locais (histórico, avaliações e uso da IA).
 
 `/relatorio-base [mês]` mostra como a base de conhecimento foi usada no mês:
 - os documentos que mais entraram nas respostas, com os 👍/👎 dessas respostas
