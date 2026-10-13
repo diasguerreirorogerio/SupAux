@@ -42,29 +42,39 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
         return ("Nenhuma conversa anterior salva ainda. O histórico fica em "
                 f"`{directory}` (opção em Configurações → Geral).")
 
+    from core.report import active_seconds, describe_time
+
     term = term.strip()
     rows = []
+    matched, total = 0, 0  # com termo: todas as conversas encontradas entram no tempo total
     for path in files:
+        if not term and len(rows) == MAX_RESULTS:
+            break
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
         if term and _normalize(term) not in _normalize(text):
             continue
-        rows.append((path, text))
-        if len(rows) == MAX_RESULTS:
-            break
+        seconds = active_seconds(text)
+        matched, total = matched + 1, total + seconds
+        if len(rows) < MAX_RESULTS:
+            rows.append((path, text, seconds))
 
     if not rows:
         return f"Nenhuma conversa anterior menciona **{term}**."
     title = (f"**Conversas que mencionam “{term}”**" if term
              else f"**Últimas {len(rows)} conversa(s)**")
-    lines = [title + " — clique para abrir:", "", "| Quando | Primeira pergunta |", "|---|---|"]
-    for path, text in rows:
+    lines = [title + " — clique para abrir:", "", "| Quando | Duração | Primeira pergunta |", "|---|---|---|"]
+    for path, text, seconds in rows:
         when = _when(path)
         detail = (_snippet(text, term) if term else _first_question(text)).replace("|", r"\|")
         link = f"[{when}]({path.resolve().as_uri()})"
-        lines.append(f"| {link} | {detail} |")
+        lines.append(f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |")
+    if term:
+        more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
+        lines.append(f"\n⏱ **Tempo de atendimento com “{term}”:** {describe_time(total)} em "
+                     f"{matched} conversa(s){more}. Pausas de mais de 30 min não contam.")
     return "\n".join(lines)
 
 
