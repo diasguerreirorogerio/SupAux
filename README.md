@@ -510,6 +510,9 @@ mostra o tempo do dia.
 para os 7 dias antes desses), bom para a reunião semanal. O uso da IA fica de fora,
 porque é contado por mês.
 
+Os dois relatórios comparam com o período anterior (mês ou semana): atendimentos,
+tempo médio e avaliações positivas, com ▲/▼ e a diferença.
+
 O relatório lista também os clientes com mais tempo de atendimento no mês (os
 clientes das notas, `/nota`, citados pelo atendente na conversa).
 

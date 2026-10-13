@@ -174,6 +174,40 @@ def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
     return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
 
 
+def _previous_month(key: str) -> str:
+    year, month = (int(n) for n in key.split("-"))
+    return f"{year - 1:04d}-12" if month == 1 else f"{year:04d}-{month - 1:02d}"
+
+
+def period_numbers(conversations: list[Path], feedback: list[dict]) -> dict:
+    """Os números que entram na comparação com o período anterior."""
+    durations = _durations(conversations)
+    good = sum(e.get("avaliacao") == "positiva" for e in feedback)
+    return {"atendimentos": len(conversations),
+            "media": sum(durations) // len(durations) if durations else None,
+            "positivas": round(100 * good / len(feedback)) if feedback else None}
+
+
+def _arrow(delta: float, unit: str = "") -> str:
+    if not delta:
+        return "= igual"
+    return f"{'▲' if delta > 0 else '▼'} {abs(delta):g}{unit}"
+
+
+def comparison_line(current: dict, previous: dict, previous_label: str) -> str:
+    """"Comparado com setembro: atendimentos 12 (▲ 3) · tempo médio 14 min (▼ 2 min) · ...", ou ''."""
+    if not previous["atendimentos"] and previous["positivas"] is None:
+        return ""
+    parts = [f"atendimentos {current['atendimentos']} ({_arrow(current['atendimentos'] - previous['atendimentos'])})"]
+    if current["media"] is not None and previous["media"] is not None:
+        delta = round(current["media"] / 60) - round(previous["media"] / 60)
+        parts.append(f"tempo médio {describe_time(current['media'])} ({_arrow(delta, ' min')})")
+    if current["positivas"] is not None and previous["positivas"] is not None:
+        parts.append(f"avaliações positivas {current['positivas']}% "
+                     f"({_arrow(current['positivas'] - previous['positivas'], ' pp')})")
+    return f"**Comparado com {previous_label}:** " + " · ".join(parts)
+
+
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
                    kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
@@ -182,8 +216,11 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
     solutions = []
     if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
         solutions = sorted((Path(kb_dir) / "solucoes").glob(f"{key}-*.md"))
+    before = _previous_month(key)
+    previous = period_numbers(sorted(history_dir.glob(f"{before}-*.md")) if history_dir.exists() else [],
+                              [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(before)])
     return _period_report(_label(key), conversations, feedback, solutions,
-                          UsageTracker(usage_file).month(key), client_names)
+                          UsageTracker(usage_file).month(key), client_names, (previous, _label(before)))
 
 
 def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
@@ -194,12 +231,16 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
     solutions = []
     if kb_dir is not None and (Path(kb_dir) / "solucoes").exists():
         solutions = sorted(p for p in (Path(kb_dir) / "solucoes").glob("*.md") if p.name[:10] in wanted)
+    before_days = [(datetime.fromisoformat(d) - timedelta(days=7)).date().isoformat() for d in days]
+    before = set(before_days)
+    previous = period_numbers(period_paths(history_dir, before_days),
+                              [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in before])
     return _period_report(f"semana de {_week_label(days)}", period_paths(history_dir, days), feedback,
-                          solutions, None, client_names)
+                          solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"))
 
 
 def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
-                   tokens, client_names: list[str] | None) -> str:
+                   tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None) -> str:
     questions = 0
     commands: Counter[str] = Counter()
     queries: Counter[str] = Counter()
@@ -239,6 +280,10 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
     lines.append(f"| Soluções salvas na base | {len(solutions)} |")
     if tokens is not None:
         lines.append(f"| Uso da IA | {tokens.describe()} |")
+    if previous is not None:
+        compared = comparison_line(period_numbers(conversations, feedback), *previous)
+        if compared:
+            lines += ["", compared]
     clients = top_clients(conversations, client_names)
     if clients:
         top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)

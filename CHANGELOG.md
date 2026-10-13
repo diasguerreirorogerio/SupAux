@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.68.0
+- O `/relatorio`, do mês ou da semana, compara com o período anterior: atendimentos, tempo médio e avaliações positivas, com ▲/▼ e a diferença. Exemplo: "atendimentos 12 (▲ 3) · tempo médio 14 min (▼ 2 min) · avaliações positivas 80% (▲ 5 pp)". Quando o período anterior está vazio, a comparação não aparece.
+
 ## 0.67.0
 - `/relatorio semana`: o relatório dos últimos 7 dias (atendimentos, tempo, clientes, avaliações, comandos e consultas), bom para a reunião semanal. `/relatorio semana anterior` mostra os 7 dias antes desses, e `/relatorio semana xlsx` salva a planilha. O uso da IA fica de fora, porque é contado por mês.
 
