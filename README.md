@@ -513,6 +513,9 @@ porque é contado por mês.
 Os dois relatórios comparam com o período anterior (mês ou semana): atendimentos,
 tempo médio e avaliações positivas, com ▲/▼ e a diferença.
 
+Mostram também os horários de mais movimento (as 3 horas em que mais começam
+atendimentos) e os atendimentos por dia da semana, para ajudar a montar a escala.
+
 O relatório lista também os clientes com mais tempo de atendimento no mês (os
 clientes das notas, `/nota`, citados pelo atendente na conversa).
 
