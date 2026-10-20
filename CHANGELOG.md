@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.69.0
+- O `/relatorio`, do mês ou da semana, mostra os horários de mais movimento (as 3 horas em que mais começam atendimentos, por exemplo "9h–10h (5)") e os atendimentos por dia da semana, com o dia mais cheio em destaque. Ajuda a montar a escala da equipe.
+
 ## 0.68.0
 - O `/relatorio`, do mês ou da semana, compara com o período anterior: atendimentos, tempo médio e avaliações positivas, com ▲/▼ e a diferença. Exemplo: "atendimentos 12 (▲ 3) · tempo médio 14 min (▼ 2 min) · avaliações positivas 80% (▲ 5 pp)". Quando o período anterior está vazio, a comparação não aparece.
 

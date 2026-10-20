@@ -174,6 +174,34 @@ def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
     return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
 
 
+WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+_FILE_STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})\d{4}")
+
+
+def busiest_lines(conversations: list[Path]) -> list[str]:
+    """Horários e dias da semana com mais atendimentos (pelo início de cada conversa)."""
+    hours: Counter[int] = Counter()
+    weekdays: Counter[int] = Counter()
+    for path in conversations:
+        found = _FILE_STAMP.match(path.name)
+        if not found:
+            continue
+        try:
+            day = datetime.strptime(found[1], "%Y-%m-%d")
+        except ValueError:
+            continue
+        hours[int(found[2])] += 1
+        weekdays[day.weekday()] += 1
+    if sum(hours.values()) < 3:  # com 1 ou 2 atendimentos não há "pico" para mostrar
+        return []
+    top = sorted(hours.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+    lines = ["**Horários de mais movimento:** " + ", ".join(f"{h}h–{h + 1}h ({n})" for h, n in top)]
+    peak = max(weekdays.values())
+    days = [f"**{WEEKDAYS[d]} {n}**" if n == peak else f"{WEEKDAYS[d]} {n}" for d, n in sorted(weekdays.items())]
+    lines.append("**Atendimentos por dia da semana:** " + " · ".join(days))
+    return lines
+
+
 def _previous_month(key: str) -> str:
     year, month = (int(n) for n in key.split("-"))
     return f"{year - 1:04d}-12" if month == 1 else f"{year:04d}-{month - 1:02d}"
@@ -284,6 +312,9 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
         compared = comparison_line(period_numbers(conversations, feedback), *previous)
         if compared:
             lines += ["", compared]
+    busy = busiest_lines(conversations)
+    if busy:
+        lines += [""] + busy
     clients = top_clients(conversations, client_names)
     if clients:
         top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)
