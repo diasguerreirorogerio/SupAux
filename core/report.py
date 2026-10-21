@@ -85,6 +85,15 @@ def _durations(paths: list[Path]) -> list[int]:
     return out
 
 
+def goal_line(paths: list[Path], goal_minutes: int) -> str:
+    """"14 de 20 (70%) em até 20 min" — atendimentos dentro da meta de tempo ('' sem meta ou sem dados)."""
+    durations = _durations(paths)
+    if goal_minutes <= 0 or not durations:
+        return ""
+    inside = sum(1 for s in durations if s <= goal_minutes * 60)
+    return f"{inside} de {len(durations)} ({round(100 * inside / len(durations))}%) em até {goal_minutes} min"
+
+
 def time_line(paths: list[Path]) -> str:
     durations = _durations(paths)
     if not durations:
@@ -280,7 +289,8 @@ def comparison_line(current: dict, previous: dict, previous_label: str) -> str:
 
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
-                   kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
+                   kb_dir: Path | None = None, client_names: list[str] | None = None,
+                   goal_minutes: int = 0) -> str:
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
     solutions = []
@@ -290,11 +300,13 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
     previous = period_numbers(sorted(history_dir.glob(f"{before}-*.md")) if history_dir.exists() else [],
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(before)])
     return _period_report(_label(key), conversations, feedback, solutions,
-                          UsageTracker(usage_file).month(key), client_names, (previous, _label(before)))
+                          UsageTracker(usage_file).month(key), client_names, (previous, _label(before)),
+                          goal_minutes)
 
 
 def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
-                  kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
+                  kb_dir: Path | None = None, client_names: list[str] | None = None,
+                  goal_minutes: int = 0) -> str:
     """`/relatorio semana`: os mesmos números do mês, para 7 dias (sem o uso da IA, contado por mês)."""
     wanted = set(days)
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in wanted]
@@ -306,11 +318,13 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
     previous = period_numbers(period_paths(history_dir, before_days),
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in before])
     return _period_report(f"semana de {_week_label(days)}", period_paths(history_dir, days), feedback,
-                          solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"))
+                          solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"),
+                          goal_minutes)
 
 
 def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
-                   tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None) -> str:
+                   tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None,
+                   goal_minutes: int = 0) -> str:
     questions = 0
     commands: Counter[str] = Counter()
     queries: Counter[str] = Counter()
@@ -342,6 +356,8 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
              f"| Atendimentos (conversas) | {len(conversations)} em {len(days)} dia(s) |",
              f"| Perguntas à IA/base | {questions} |",
              f"| Tempo de atendimento | {time_line(conversations)} |",
+             *([f"| Dentro da meta | {goal_line(conversations, goal_minutes)} |"]
+               if goal_line(conversations, goal_minutes) else []),
              f"| Comandos usados | {sum(commands.values())} |"]
     if feedback:
         lines.append(f"| Avaliações | 👍 {good} · 👎 {bad} ({good * 100 // len(feedback)}% positivas) |")

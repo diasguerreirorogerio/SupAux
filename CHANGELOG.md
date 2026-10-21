@@ -1,6 +1,7 @@
 # Novidades do SupAux
 
 ## 0.71.0
+- Meta de tempo por atendimento (Configurações → Geral, por exemplo 20 min). O `/relatorio`, do mês ou da semana, mostra quantos atendimentos ficaram dentro dela, por exemplo "14 de 20 (70%) em até 20 min". Sem meta definida, a linha não aparece.
 - `/historico` aceita um período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, sozinho (`/historico semana`) ou com um termo (`/historico padaria sol semana`). O tempo total e o resumo de contato contam só esse período.
 - `/etiqueta urgente nf-e` marca a conversa atual com etiquetas, e `/etiqueta remover urgente` tira uma delas. O `/relatorio`, do mês ou da semana, mostra quantas conversas e quanto tempo teve cada etiqueta, e a planilha ganha a coluna "Etiquetas". As etiquetas ficam no histórico da conversa.
 - `/cliente <nome>` e `/historico <termo>` mostram o resumo de contato: quantas conversas houve, a data da primeira e a do último contato, com há quantos dias ("há 6 dias", "ontem", "hoje").

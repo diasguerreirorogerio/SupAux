@@ -520,6 +520,10 @@ relatório vai no corpo do e-mail e a planilha vai anexada, com a confirmação 
 de sempre. Funciona também com o mês (`/relatorio anterior enviar ...`). Sem
 destinatário, usa o padrão de Configurações → E-mail.
 
+Em Configurações → Geral → **Meta de tempo por atendimento** (ex.: 20 min), o
+relatório mostra quantos atendimentos ficaram dentro da meta ("14 de 20 (70%) em até
+20 min").
+
 Para classificar os atendimentos, marque a conversa com `/etiqueta urgente nf-e`
 (`/etiqueta remover urgente` tira). O relatório conta as conversas e o tempo por
 etiqueta, e a planilha ganha a coluna "Etiquetas". As etiquetas ficam no próprio
