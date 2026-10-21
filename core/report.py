@@ -152,10 +152,10 @@ def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file
         rated = [v for q in asked for v in votes.get((day, _norm(q)), [])]
         first = asked[0].splitlines()[0][:200] if asked else ""
         rows.append((f"{day[8:10]}/{day[5:7]}/{day[:4]}", start, round(active_seconds(text) / 60, 1), len(asked),
-                     rated.count("positiva"), rated.count("negativa"), client_of(text, client_names), first,
-                     path.name))
-    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Cliente", "Primeira pergunta",
-                        "Arquivo"], rows, False)
+                     rated.count("positiva"), rated.count("negativa"), client_of(text, client_names),
+                     ", ".join(tags_of(text)), first, path.name))
+    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Cliente", "Etiquetas",
+                        "Primeira pergunta", "Arquivo"], rows, False)
 
 
 def week_days(now: datetime, weeks_back: int = 0) -> list[str]:
@@ -172,6 +172,48 @@ def _week_label(days: list[str]) -> str:
 def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
     wanted = set(days)
     return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
+
+
+def _tag_words(text: str) -> list[str]:
+    return [w.strip("#,;.").lower() for w in text.split() if w.strip("#,;.")]
+
+
+def tags_from_messages(messages: list[str]) -> list[str]:
+    """Etiquetas de uma conversa a partir dos comandos `/etiqueta` (na ordem; `remover` tira)."""
+    tags: list[str] = []
+    for msg in messages:
+        cmd, _, arg = msg.strip().partition(" ")
+        if cmd.lower() != "/etiqueta":
+            continue
+        words = _tag_words(arg)
+        if words and words[0] in ("remover", "tirar", "-"):
+            tags = [t for t in tags if t not in words[1:]]
+        else:
+            tags += [w for w in words if w not in tags]
+    return tags
+
+
+def tags_of(text: str) -> list[str]:
+    return tags_from_messages(_USER_MSG.findall(text))
+
+
+def tag_line(conversations: list[Path]) -> str:
+    """"Etiquetas: urgente 5 (1 h 10 min), nf-e 3 (40 min)" — as 8 mais usadas."""
+    counts: Counter[str] = Counter()
+    seconds: Counter[str] = Counter()
+    for path in conversations:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for tag in tags_of(text):
+            counts[tag] += 1
+            seconds[tag] += active_seconds(text)
+    if not counts:
+        return ""
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    return "**Etiquetas:** " + ", ".join(
+        f"{tag} {n}" + (f" ({describe_time(seconds[tag])})" if seconds[tag] else "") for tag, n in top)
 
 
 WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -315,6 +357,9 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
     busy = busiest_lines(conversations)
     if busy:
         lines += [""] + busy
+    tagged = tag_line(conversations)
+    if tagged:
+        lines += ["", tagged]
     clients = top_clients(conversations, client_names)
     if clients:
         top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)

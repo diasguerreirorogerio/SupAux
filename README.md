@@ -157,6 +157,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
+| `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
 | `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
@@ -518,6 +519,11 @@ Para mandar ao gestor: `/relatorio semana enviar gestor@empresa.com`. O texto do
 relatório vai no corpo do e-mail e a planilha vai anexada, com a confirmação de envio
 de sempre. Funciona também com o mês (`/relatorio anterior enviar ...`). Sem
 destinatário, usa o padrão de Configurações → E-mail.
+
+Para classificar os atendimentos, marque a conversa com `/etiqueta urgente nf-e`
+(`/etiqueta remover urgente` tira). O relatório conta as conversas e o tempo por
+etiqueta, e a planilha ganha a coluna "Etiquetas". As etiquetas ficam no próprio
+histórico da conversa.
 
 Mostram também os horários de mais movimento (as 3 horas em que mais começam
 atendimentos) e os atendimentos por dia da semana, para ajudar a montar a escala.

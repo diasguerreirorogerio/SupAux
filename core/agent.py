@@ -493,6 +493,7 @@ class HybridAgent:
                 datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
             "/relatorio": (None, self._cmd_monthly_report),
             "/relatorio-base": (None, self._cmd_kb_report),
+            "/etiqueta": (None, self._cmd_tag),
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
             "/gravacoes": (None, lambda arg: recordings.command(
@@ -836,6 +837,17 @@ class HybridAgent:
         if path is None:
             return text + "\n\n*Sem atendimentos no histórico deste período para pôr na planilha.*"
         return text + f"\n\n📊 Planilha com {len(table.rows)} atendimento(s) salva em `{path}`."
+
+    def _cmd_tag(self, arg: str) -> str:
+        """`/etiqueta urgente nf-e` marca a conversa; o comando fica no histórico e o relatório conta."""
+        tags = report.tags_from_messages([t for _, who, t in self.transcript if who == "Usuário"])
+        if not arg.strip():
+            current = ", ".join(tags) if tags else "nenhuma"
+            return (f"🏷 Etiquetas desta conversa: **{current}**. Use `/etiqueta urgente nf-e` para marcar "
+                    "e `/etiqueta remover urgente` para tirar. O `/relatorio` conta as etiquetas.")
+        note = "" if self.settings.save_history else (
+            "\n\n⚠ O histórico está desligado (Configurações → Geral): sem ele as etiquetas não entram no relatório.")
+        return f"🏷 Etiquetas desta conversa: **{', '.join(tags) if tags else 'nenhuma'}**." + note
 
     def _send_report(self, text: str, attachment: Path | None, recipients: str) -> str:
         """Relatório no corpo do e-mail (sem marcação) e a planilha anexada, com a confirmação de sempre."""
