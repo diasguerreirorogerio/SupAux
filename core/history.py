@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 MAX_RESULTS = 15
@@ -34,7 +34,8 @@ def _snippet(text: str, term: str, width: int = 60) -> str:
     return ("…" if start else "") + flat[start:pos + len(term) + width] + "…"
 
 
-def history_report(directory: Path, term: str = "", current: Path | None = None) -> str:
+def history_report(directory: Path, term: str = "", current: Path | None = None,
+                   today: date | None = None) -> str:
     files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
     if current is not None:  # a conversa atual não interessa na lista
         files = [f for f in files if f.resolve() != Path(current).resolve()]
@@ -47,6 +48,7 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
     term = term.strip()
     rows = []
     matched, total = 0, 0  # com termo: todas as conversas encontradas entram no tempo total
+    newest = oldest = None  # datas do primeiro e do último contato (pelo nome do arquivo)
     for path in files:
         if not term and len(rows) == MAX_RESULTS:
             break
@@ -58,6 +60,9 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
             continue
         seconds = active_seconds(text)
         matched, total = matched + 1, total + seconds
+        stamp = _date_of(path)
+        if stamp:
+            newest, oldest = newest or stamp, stamp
         if len(rows) < MAX_RESULTS:
             rows.append((path, text, seconds))
 
@@ -72,10 +77,22 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
         link = f"[{when}]({path.resolve().as_uri()})"
         lines.append(f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |")
     if term:
+        if newest and oldest:
+            ago = ((today or date.today()) - newest).days
+            when = "hoje" if ago == 0 else "ontem" if ago == 1 else f"há {ago} dias"
+            first = f" · primeira em {oldest:%d/%m/%Y}" if matched > 1 else ""
+            lines.append(f"\n📇 **Contato:** {matched} conversa(s){first} · última em {newest:%d/%m/%Y} ({when})")
         more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
         lines.append(f"\n⏱ **Tempo de atendimento com “{term}”:** {describe_time(total)} em "
                      f"{matched} conversa(s){more}. Pausas de mais de 30 min não contam.")
     return "\n".join(lines)
+
+
+def _date_of(path: Path) -> date | None:
+    try:
+        return datetime.strptime(path.stem[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def _when(path: Path) -> str:

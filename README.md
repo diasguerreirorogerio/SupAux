@@ -481,7 +481,8 @@ OpenAI e senhas) nunca vai no backup; o índice da busca é recriado sozinho.
 conversas anteriores que citam o cliente; `/cliente` lista todos. Com a IA
 online, ela consulta as notas quando você cita um cliente (dados pessoais
 mascarados, como sempre).
-Na lista de conversas aparece a duração de cada uma e o tempo total de
+No fim aparece o resumo de contato (quantas conversas, a primeira e o último contato,
+com há quantos dias). Na lista de conversas aparece a duração de cada uma e o tempo total de
 atendimento com o cliente (pausas de mais de 30 minutos não contam). O mesmo vale
 para `/historico <termo>`.
 
