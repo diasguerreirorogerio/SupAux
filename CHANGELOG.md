@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.70.0
+- `/relatorio semana enviar gestor@empresa.com` manda o relatório por e-mail: o texto vai no corpo e a planilha com um atendimento por linha vai anexada, passando pela confirmação de envio de sempre. Funciona com o mês também (`/relatorio anterior enviar ...`, ou `csv` no lugar de xlsx). Sem destinatário, usa o padrão das configurações.
+
 ## 0.69.0
 - O `/relatorio`, do mês ou da semana, mostra os horários de mais movimento (as 3 horas em que mais começam atendimentos, por exemplo "9h–10h (5)") e os atendimentos por dia da semana, com o dia mais cheio em destaque. Ajuda a montar a escala da equipe.
 

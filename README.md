@@ -513,6 +513,11 @@ porque é contado por mês.
 Os dois relatórios comparam com o período anterior (mês ou semana): atendimentos,
 tempo médio e avaliações positivas, com ▲/▼ e a diferença.
 
+Para mandar ao gestor: `/relatorio semana enviar gestor@empresa.com`. O texto do
+relatório vai no corpo do e-mail e a planilha vai anexada, com a confirmação de envio
+de sempre. Funciona também com o mês (`/relatorio anterior enviar ...`). Sem
+destinatário, usa o padrão de Configurações → E-mail.
+
 Mostram também os horários de mais movimento (as 3 horas em que mais começam
 atendimentos) e os atendimentos por dia da semana, para ajudar a montar a escala.
 

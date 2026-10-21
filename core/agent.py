@@ -798,7 +798,18 @@ class HybridAgent:
 
     def _cmd_monthly_report(self, arg: str) -> str:
         words = arg.split()
+        send_to = None  # "/relatorio semana enviar gestor@empresa.com": texto no corpo, planilha anexada
+        lowered = [w.lower() for w in words]
+        if "enviar" in lowered:
+            at = lowered.index("enviar")
+            send_to = " ".join(words[at + 1:]) or self.settings.email_default_to.strip()
+            words = words[:at]
+            if not send_to:
+                return ("Informe o destinatário: `/relatorio semana enviar gestor@empresa.com` "
+                        "(ou defina o destinatário padrão em Configurações → E-mail).")
         fmt = words.pop().lower() if words and words[-1].lower() in export.FORMATS else ""
+        if send_to and not fmt:
+            fmt = "xlsx"
         names = self._notebook().names()
         kb_dir = Path(self.settings.knowledge_base_dir)
         if words and words[0].lower() in ("semana", "semanal"):
@@ -816,12 +827,27 @@ class HybridAgent:
             text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names)
             hint = "`/relatorio [mês] xlsx`"
         if not fmt:
-            return text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`)."
+            return (text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`). "
+                    "Para mandar por e-mail: `/relatorio semana enviar gestor@empresa.com`.")
         table = report.conversations_table(key, HISTORY_DIR, client_names=names, paths=paths)
-        if not table.rows:
-            return text + "\n\n*Sem atendimentos no histórico deste mês para pôr na planilha.*"
-        path = export.export_result(table, fmt, label=f"atendimentos {key}")
+        path = export.export_result(table, fmt, label=f"atendimentos {key}") if table.rows else None
+        if send_to:
+            return self._send_report(text, path, send_to)
+        if path is None:
+            return text + "\n\n*Sem atendimentos no histórico deste período para pôr na planilha.*"
         return text + f"\n\n📊 Planilha com {len(table.rows)} atendimento(s) salva em `{path}`."
+
+    def _send_report(self, text: str, attachment: Path | None, recipients: str) -> str:
+        """Relatório no corpo do e-mail (sem marcação) e a planilha anexada, com a confirmação de sempre."""
+        if text.startswith("Nada registrado"):
+            return text + "\n\n*Nada para enviar.*"
+        title = text.splitlines()[0].lstrip("# ").strip()
+        body = re.sub(r"\*\*(.+?)\*\*", r"\1", text.replace("## ", ""))
+        body += "\n\nGerado pelo SupAux." + (" A planilha com um atendimento por linha vai em anexo."
+                                             if attachment else "")
+        draft = mail.EmailDraft(mail.parse_recipients(recipients), f"{title} — SupAux", body,
+                                attachment_path=str(attachment) if attachment else None)
+        return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
 
     def _cmd_kb_report(self, arg: str) -> str:
         words = arg.split()

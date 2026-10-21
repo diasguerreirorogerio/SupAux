@@ -63,7 +63,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ]),
     ("relatorios", "📊 Relatórios e qualidade", [
         ("/hoje", "Painel do dia: atendimentos, lembretes, monitores e avaliações"),
-        ("/relatorio [mês|semana [anterior]] [xlsx|csv]", "Relatório do mês (ou dos últimos 7 dias): atendimentos, tempo, clientes, avaliações, consultas e uso da IA; com xlsx/csv salva a planilha"),
+        ("/relatorio [mês|semana [anterior]] [xlsx|csv] [enviar <e-mail>]", "Relatório do mês (ou dos últimos 7 dias): atendimentos, tempo, clientes, avaliações, consultas e uso da IA; com xlsx/csv salva a planilha; com enviar manda por e-mail com a planilha anexada"),
         ("/frequentes", "Perguntas que mais se repetem (30 dias): candidatas a documento na base"),
         ("/painel-equipe [hoje|semana|mes|N]", "Painel do gestor: consultas ao banco e notas por analista (pasta da equipe)"),
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
