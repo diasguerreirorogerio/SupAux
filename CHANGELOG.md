@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.71.0
+- Lembretes recorrentes: `/lembrar toda segunda 9:00 enviar o relatório`, `/lembrar todo dia 8:30 conferir a fila`, `/lembrar dias úteis 18:00 fechar os chamados`. Também vale para outros dias da semana (`toda sexta`, `todo sábado`…).
+- Ao tocar, o lembrete volta para a lista com a próxima data. Se o SupAux ficou dias fechado, ele avisa uma vez só. `/lembretes` mostra a repetição, e `/lembretes cancelar <nº>` encerra.
+
 ## 0.70.0
 - `/relatorio semana enviar gestor@empresa.com` manda o relatório por e-mail: o texto vai no corpo e a planilha com um atendimento por linha vai anexada, passando pela confirmação de envio de sempre. Funciona com o mês também (`/relatorio anterior enviar ...`, ou `csv` no lugar de xlsx). Sem destinatário, usa o padrão das configurações.
 

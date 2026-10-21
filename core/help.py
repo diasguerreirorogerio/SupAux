@@ -45,7 +45,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`)"),
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente"),
         ("/cliente [nome]", "Notas e conversas anteriores do cliente (sem nome: lista os clientes)"),
-        ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`)"),
+        ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
         ("/continuar [nº]", "Retoma uma conversa anterior (o mesmo chamado em outro dia)"),
         ("/passar <analista> [recado]", "Passa este atendimento (resumo + recado) para um colega da equipe"),

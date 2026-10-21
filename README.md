@@ -41,7 +41,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Pasta compartilhada da equipe para consultas salvas e modelos de resposta
 - [x] Ícone da bandeja mostra o status: verde = IA online, amarelo = modo offline
 - [x] `/exportar`: último resultado do banco em planilha Excel (.xlsx) ou CSV
-- [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja
+- [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja, também recorrentes (`/lembrar toda segunda 9:00 enviar o relatório`, `todo dia`, `dias úteis`)
 - [x] "Perguntar sobre o texto copiado" no menu da bandeja e no atalho `Ctrl+Alt+Space`
 - [x] Resposta que resolveu vira artigo na base (clique direito → Salvar na base)
 - [x] `/salvar-consulta`: o último `/sql` vira consulta salva da equipe
@@ -162,7 +162,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
-| `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
+| `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`; repetindo: `toda segunda 9:00`, `todo dia 8:30`, `dias úteis 18:00`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
 | `/log <arquivo>` | Analisa um arquivo de log (ou arraste o .log para o chat) |
 | `/roteiros` | Lista os roteiros de diagnóstico da equipe |
