@@ -174,7 +174,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
-| `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
+| `/historico [termo] [período]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos). Período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, como em `/historico padaria sol semana` |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
