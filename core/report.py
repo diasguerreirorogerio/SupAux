@@ -85,6 +85,15 @@ def _durations(paths: list[Path]) -> list[int]:
     return out
 
 
+def goal_line(paths: list[Path], goal_minutes: int) -> str:
+    """"14 de 20 (70%) em até 20 min" — atendimentos dentro da meta de tempo ('' sem meta ou sem dados)."""
+    durations = _durations(paths)
+    if goal_minutes <= 0 or not durations:
+        return ""
+    inside = sum(1 for s in durations if s <= goal_minutes * 60)
+    return f"{inside} de {len(durations)} ({round(100 * inside / len(durations))}%) em até {goal_minutes} min"
+
+
 def time_line(paths: list[Path]) -> str:
     durations = _durations(paths)
     if not durations:
@@ -152,10 +161,10 @@ def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file
         rated = [v for q in asked for v in votes.get((day, _norm(q)), [])]
         first = asked[0].splitlines()[0][:200] if asked else ""
         rows.append((f"{day[8:10]}/{day[5:7]}/{day[:4]}", start, round(active_seconds(text) / 60, 1), len(asked),
-                     rated.count("positiva"), rated.count("negativa"), client_of(text, client_names), first,
-                     path.name))
-    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Cliente", "Primeira pergunta",
-                        "Arquivo"], rows, False)
+                     rated.count("positiva"), rated.count("negativa"), client_of(text, client_names),
+                     ", ".join(tags_of(text)), first, path.name))
+    return QueryResult(["Data", "Início", "Minutos", "Perguntas", "👍", "👎", "Cliente", "Etiquetas",
+                        "Primeira pergunta", "Arquivo"], rows, False)
 
 
 def week_days(now: datetime, weeks_back: int = 0) -> list[str]:
@@ -172,6 +181,48 @@ def _week_label(days: list[str]) -> str:
 def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
     wanted = set(days)
     return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
+
+
+def _tag_words(text: str) -> list[str]:
+    return [w.strip("#,;.").lower() for w in text.split() if w.strip("#,;.")]
+
+
+def tags_from_messages(messages: list[str]) -> list[str]:
+    """Etiquetas de uma conversa a partir dos comandos `/etiqueta` (na ordem; `remover` tira)."""
+    tags: list[str] = []
+    for msg in messages:
+        cmd, _, arg = msg.strip().partition(" ")
+        if cmd.lower() != "/etiqueta":
+            continue
+        words = _tag_words(arg)
+        if words and words[0] in ("remover", "tirar", "-"):
+            tags = [t for t in tags if t not in words[1:]]
+        else:
+            tags += [w for w in words if w not in tags]
+    return tags
+
+
+def tags_of(text: str) -> list[str]:
+    return tags_from_messages(_USER_MSG.findall(text))
+
+
+def tag_line(conversations: list[Path]) -> str:
+    """"Etiquetas: urgente 5 (1 h 10 min), nf-e 3 (40 min)" — as 8 mais usadas."""
+    counts: Counter[str] = Counter()
+    seconds: Counter[str] = Counter()
+    for path in conversations:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for tag in tags_of(text):
+            counts[tag] += 1
+            seconds[tag] += active_seconds(text)
+    if not counts:
+        return ""
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+    return "**Etiquetas:** " + ", ".join(
+        f"{tag} {n}" + (f" ({describe_time(seconds[tag])})" if seconds[tag] else "") for tag, n in top)
 
 
 WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -238,7 +289,8 @@ def comparison_line(current: dict, previous: dict, previous_label: str) -> str:
 
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
-                   kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
+                   kb_dir: Path | None = None, client_names: list[str] | None = None,
+                   goal_minutes: int = 0) -> str:
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
     solutions = []
@@ -248,11 +300,13 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
     previous = period_numbers(sorted(history_dir.glob(f"{before}-*.md")) if history_dir.exists() else [],
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(before)])
     return _period_report(_label(key), conversations, feedback, solutions,
-                          UsageTracker(usage_file).month(key), client_names, (previous, _label(before)))
+                          UsageTracker(usage_file).month(key), client_names, (previous, _label(before)),
+                          goal_minutes)
 
 
 def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
-                  kb_dir: Path | None = None, client_names: list[str] | None = None) -> str:
+                  kb_dir: Path | None = None, client_names: list[str] | None = None,
+                  goal_minutes: int = 0) -> str:
     """`/relatorio semana`: os mesmos números do mês, para 7 dias (sem o uso da IA, contado por mês)."""
     wanted = set(days)
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in wanted]
@@ -264,11 +318,13 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
     previous = period_numbers(period_paths(history_dir, before_days),
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in before])
     return _period_report(f"semana de {_week_label(days)}", period_paths(history_dir, days), feedback,
-                          solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"))
+                          solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"),
+                          goal_minutes)
 
 
 def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
-                   tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None) -> str:
+                   tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None,
+                   goal_minutes: int = 0) -> str:
     questions = 0
     commands: Counter[str] = Counter()
     queries: Counter[str] = Counter()
@@ -300,6 +356,8 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
              f"| Atendimentos (conversas) | {len(conversations)} em {len(days)} dia(s) |",
              f"| Perguntas à IA/base | {questions} |",
              f"| Tempo de atendimento | {time_line(conversations)} |",
+             *([f"| Dentro da meta | {goal_line(conversations, goal_minutes)} |"]
+               if goal_line(conversations, goal_minutes) else []),
              f"| Comandos usados | {sum(commands.values())} |"]
     if feedback:
         lines.append(f"| Avaliações | 👍 {good} · 👎 {bad} ({good * 100 // len(feedback)}% positivas) |")
@@ -315,6 +373,9 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
     busy = busiest_lines(conversations)
     if busy:
         lines += [""] + busy
+    tagged = tag_line(conversations)
+    if tagged:
+        lines += ["", tagged]
     clients = top_clients(conversations, client_names)
     if clients:
         top = ", ".join(f"{name} ({describe_time(secs)} em {count} atendimento(s))" for name, secs, count in clients)

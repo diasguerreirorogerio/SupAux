@@ -41,7 +41,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Pasta compartilhada da equipe para consultas salvas e modelos de resposta
 - [x] Ícone da bandeja mostra o status: verde = IA online, amarelo = modo offline
 - [x] `/exportar`: último resultado do banco em planilha Excel (.xlsx) ou CSV
-- [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja
+- [x] Lembretes de acompanhamento (`/lembrar 30m retornar ao cliente`) com aviso na bandeja, também recorrentes (`/lembrar toda segunda 9:00 enviar o relatório`, `todo dia`, `dias úteis`)
 - [x] "Perguntar sobre o texto copiado" no menu da bandeja e no atalho `Ctrl+Alt+Space`
 - [x] Resposta que resolveu vira artigo na base (clique direito → Salvar na base)
 - [x] `/salvar-consulta`: o último `/sql` vira consulta salva da equipe
@@ -157,12 +157,13 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
+| `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`) |
 | `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
-| `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`) |
+| `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`; repetindo: `toda segunda 9:00`, `todo dia 8:30`, `dias úteis 18:00`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
 | `/log <arquivo>` | Analisa um arquivo de log (ou arraste o .log para o chat) |
 | `/roteiros` | Lista os roteiros de diagnóstico da equipe |
@@ -173,7 +174,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
 | `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
-| `/historico [termo]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos) |
+| `/historico [termo] [período]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos). Período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, como em `/historico padaria sol semana` |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
@@ -481,7 +482,8 @@ OpenAI e senhas) nunca vai no backup; o índice da busca é recriado sozinho.
 conversas anteriores que citam o cliente; `/cliente` lista todos. Com a IA
 online, ela consulta as notas quando você cita um cliente (dados pessoais
 mascarados, como sempre).
-Na lista de conversas aparece a duração de cada uma e o tempo total de
+No fim aparece o resumo de contato (quantas conversas, a primeira e o último contato,
+com há quantos dias). Na lista de conversas aparece a duração de cada uma e o tempo total de
 atendimento com o cliente (pausas de mais de 30 minutos não contam). O mesmo vale
 para `/historico <termo>`.
 
@@ -517,6 +519,15 @@ Para mandar ao gestor: `/relatorio semana enviar gestor@empresa.com`. O texto do
 relatório vai no corpo do e-mail e a planilha vai anexada, com a confirmação de envio
 de sempre. Funciona também com o mês (`/relatorio anterior enviar ...`). Sem
 destinatário, usa o padrão de Configurações → E-mail.
+
+Em Configurações → Geral → **Meta de tempo por atendimento** (ex.: 20 min), o
+relatório mostra quantos atendimentos ficaram dentro da meta ("14 de 20 (70%) em até
+20 min").
+
+Para classificar os atendimentos, marque a conversa com `/etiqueta urgente nf-e`
+(`/etiqueta remover urgente` tira). O relatório conta as conversas e o tempo por
+etiqueta, e a planilha ganha a coluna "Etiquetas". As etiquetas ficam no próprio
+histórico da conversa.
 
 Mostram também os horários de mais movimento (as 3 horas em que mais começam
 atendimentos) e os atendimentos por dia da semana, para ajudar a montar a escala.

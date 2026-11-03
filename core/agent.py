@@ -493,6 +493,7 @@ class HybridAgent:
                 datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
             "/relatorio": (None, self._cmd_monthly_report),
             "/relatorio-base": (None, self._cmd_kb_report),
+            "/etiqueta": (None, self._cmd_tag),
             "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
             "/feedback": (None, lambda arg: feedback_report()),
             "/gravacoes": (None, lambda arg: recordings.command(
@@ -816,7 +817,8 @@ class HybridAgent:
             back = 1 if any(w.lower() in ("anterior", "passada") for w in words[1:]) else 0
             days = report.week_days(datetime.now(), back)
             key, paths = f"semana {days[0]}", report.period_paths(HISTORY_DIR, days)
-            text = report.weekly_report(days, HISTORY_DIR, kb_dir=kb_dir, client_names=names)
+            text = report.weekly_report(days, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
+                                        goal_minutes=self.settings.attendance_goal_minutes)
             hint = "`/relatorio semana xlsx`"
         else:
             try:
@@ -824,7 +826,8 @@ class HybridAgent:
             except ValueError as exc:
                 return f"⚠ {exc} — ou `semana` para os últimos 7 dias"
             paths = None
-            text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names)
+            text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
+                                         goal_minutes=self.settings.attendance_goal_minutes)
             hint = "`/relatorio [mês] xlsx`"
         if not fmt:
             return (text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`). "
@@ -836,6 +839,17 @@ class HybridAgent:
         if path is None:
             return text + "\n\n*Sem atendimentos no histórico deste período para pôr na planilha.*"
         return text + f"\n\n📊 Planilha com {len(table.rows)} atendimento(s) salva em `{path}`."
+
+    def _cmd_tag(self, arg: str) -> str:
+        """`/etiqueta urgente nf-e` marca a conversa; o comando fica no histórico e o relatório conta."""
+        tags = report.tags_from_messages([t for _, who, t in self.transcript if who == "Usuário"])
+        if not arg.strip():
+            current = ", ".join(tags) if tags else "nenhuma"
+            return (f"🏷 Etiquetas desta conversa: **{current}**. Use `/etiqueta urgente nf-e` para marcar "
+                    "e `/etiqueta remover urgente` para tirar. O `/relatorio` conta as etiquetas.")
+        note = "" if self.settings.save_history else (
+            "\n\n⚠ O histórico está desligado (Configurações → Geral): sem ele as etiquetas não entram no relatório.")
+        return f"🏷 Etiquetas desta conversa: **{', '.join(tags) if tags else 'nenhuma'}**." + note
 
     def _send_report(self, text: str, attachment: Path | None, recipients: str) -> str:
         """Relatório no corpo do e-mail (sem marcação) e a planilha anexada, com a confirmação de sempre."""

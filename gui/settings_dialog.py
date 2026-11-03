@@ -109,6 +109,10 @@ class SettingsDialog(QDialog):
         self.retention.setToolTip("LGPD: conversas mais antigas que isso são apagadas ao "
                                   "abrir o SupAux. 0 = nunca apagar.")
         form.addRow("Apagar conversas com mais de:", self.retention)
+        self.goal = QSpinBox(minimum=0, maximum=480, value=s.attendance_goal_minutes, suffix=" min",
+                             specialValueText="sem meta")
+        self.goal.setToolTip("O /relatorio mostra quantos atendimentos ficaram dentro deste tempo")
+        form.addRow("Meta de tempo por atendimento:", self.goal)
         self.team_retention = QSpinBox(minimum=0, maximum=3650, value=s.team_retention_days,
                                        suffix=" dias", specialValueText="nunca")
         self.team_retention.setToolTip("Pasta da equipe: a auditoria das suas consultas e os "
@@ -443,6 +447,7 @@ class SettingsDialog(QDialog):
             show_tray_notifications=self.notifications.isChecked(),
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),
+            attendance_goal_minutes=self.goal.value(),
             team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),
             theme=self.theme_combo.currentData(),

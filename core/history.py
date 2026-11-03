@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 MAX_RESULTS = 15
@@ -34,7 +34,40 @@ def _snippet(text: str, term: str, width: int = 60) -> str:
     return ("…" if start else "") + flat[start:pos + len(term) + width] + "…"
 
 
-def history_report(directory: Path, term: str = "", current: Path | None = None) -> str:
+_SINCE = re.compile(r"\s*\bdesde\s+(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\s*$", re.IGNORECASE)
+_PERIOD_WORD = re.compile(r"\s*\b(hoje|ontem|semana|m[eê]s)\s*$", re.IGNORECASE)
+
+
+def parse_period(term: str, today: date) -> tuple[str, date | None, date | None, str]:
+    """Separa o período do fim do termo: (termo, de, até, rótulo). Sem período: (termo, None, None, '')."""
+    since = _SINCE.search(term)
+    if since:
+        day, month = int(since.group(1)), int(since.group(2))
+        year = int(since.group(3)) if since.group(3) else today.year
+        try:
+            start = date(year, month, day)
+        except ValueError:
+            return term, None, None, ""
+        if not since.group(3) and start > today:  # "desde 20/12" em janeiro = ano passado
+            start = start.replace(year=year - 1)
+        return term[:since.start()].strip(), start, today, f"desde {start:%d/%m/%Y}"
+    word = _PERIOD_WORD.search(term)
+    if not word:
+        return term, None, None, ""
+    kind = word.group(1).lower().replace("ê", "e")
+    rest = term[:word.start()].strip()
+    if kind == "hoje":
+        return rest, today, today, "hoje"
+    if kind == "ontem":
+        day = today - timedelta(days=1)
+        return rest, day, day, "ontem"
+    if kind == "semana":
+        return rest, today - timedelta(days=6), today, "últimos 7 dias"
+    return rest, today.replace(day=1), today, "este mês"
+
+
+def history_report(directory: Path, term: str = "", current: Path | None = None,
+                   today: date | None = None) -> str:
     files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
     if current is not None:  # a conversa atual não interessa na lista
         files = [f for f in files if f.resolve() != Path(current).resolve()]
@@ -44,12 +77,17 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
 
     from core.report import active_seconds, describe_time
 
-    term = term.strip()
+    today = today or date.today()
+    term, start, end, period = parse_period(term.strip(), today)
     rows = []
     matched, total = 0, 0  # com termo: todas as conversas encontradas entram no tempo total
+    newest = oldest = None  # datas do primeiro e do último contato (pelo nome do arquivo)
     for path in files:
-        if not term and len(rows) == MAX_RESULTS:
+        if not term and not period and len(rows) == MAX_RESULTS:
             break
+        stamp = _date_of(path)
+        if period and (stamp is None or not start <= stamp <= end):
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
@@ -58,12 +96,18 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
             continue
         seconds = active_seconds(text)
         matched, total = matched + 1, total + seconds
+        if stamp:
+            newest, oldest = newest or stamp, stamp
         if len(rows) < MAX_RESULTS:
             rows.append((path, text, seconds))
 
     if not rows:
-        return f"Nenhuma conversa anterior menciona **{term}**."
-    title = (f"**Conversas que mencionam “{term}”**" if term
+        if period and not term:
+            return f"Nenhuma conversa em **{period}**."
+        return f"Nenhuma conversa anterior menciona **{term}**" + (f" em **{period}**." if period else ".")
+    when_label = f" ({period})" if period else ""
+    title = (f"**Conversas que mencionam “{term}”{when_label}**" if term
+             else f"**Conversas de {period}**" if period
              else f"**Últimas {len(rows)} conversa(s)**")
     lines = [title + " — clique para abrir:", "", "| Quando | Duração | Primeira pergunta |", "|---|---|---|"]
     for path, text, seconds in rows:
@@ -71,11 +115,27 @@ def history_report(directory: Path, term: str = "", current: Path | None = None)
         detail = (_snippet(text, term) if term else _first_question(text)).replace("|", r"\|")
         link = f"[{when}]({path.resolve().as_uri()})"
         lines.append(f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |")
+    if period and not term:
+        more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
+        lines.append(f"\n⏱ **Tempo de atendimento em {period}:** {describe_time(total)} em "
+                     f"{matched} conversa(s){more}. Pausas de mais de 30 min não contam.")
     if term:
+        if newest and oldest:
+            ago = (today - newest).days
+            when = "hoje" if ago == 0 else "ontem" if ago == 1 else f"há {ago} dias"
+            first = f" · primeira em {oldest:%d/%m/%Y}" if matched > 1 else ""
+            lines.append(f"\n📇 **Contato:** {matched} conversa(s){first} · última em {newest:%d/%m/%Y} ({when})")
         more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
         lines.append(f"\n⏱ **Tempo de atendimento com “{term}”:** {describe_time(total)} em "
                      f"{matched} conversa(s){more}. Pausas de mais de 30 min não contam.")
     return "\n".join(lines)
+
+
+def _date_of(path: Path) -> date | None:
+    try:
+        return datetime.strptime(path.stem[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def _when(path: Path) -> str:

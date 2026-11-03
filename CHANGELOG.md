@@ -1,5 +1,13 @@
 # Novidades do SupAux
 
+## 0.71.0
+- Meta de tempo por atendimento (Configurações → Geral, por exemplo 20 min). O `/relatorio`, do mês ou da semana, mostra quantos atendimentos ficaram dentro dela, por exemplo "14 de 20 (70%) em até 20 min". Sem meta definida, a linha não aparece.
+- `/historico` aceita um período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, sozinho (`/historico semana`) ou com um termo (`/historico padaria sol semana`). O tempo total e o resumo de contato contam só esse período.
+- `/etiqueta urgente nf-e` marca a conversa atual com etiquetas, e `/etiqueta remover urgente` tira uma delas. O `/relatorio`, do mês ou da semana, mostra quantas conversas e quanto tempo teve cada etiqueta, e a planilha ganha a coluna "Etiquetas". As etiquetas ficam no histórico da conversa.
+- `/cliente <nome>` e `/historico <termo>` mostram o resumo de contato: quantas conversas houve, a data da primeira e a do último contato, com há quantos dias ("há 6 dias", "ontem", "hoje").
+- Lembretes recorrentes: `/lembrar toda segunda 9:00 enviar o relatório`, `/lembrar todo dia 8:30 conferir a fila`, `/lembrar dias úteis 18:00 fechar os chamados`. Também vale para outros dias da semana (`toda sexta`, `todo sábado`…).
+- Ao tocar, o lembrete volta para a lista com a próxima data. Se o SupAux ficou dias fechado, ele avisa uma vez só. `/lembretes` mostra a repetição, e `/lembretes cancelar <nº>` encerra.
+
 ## 0.70.0
 - `/relatorio semana enviar gestor@empresa.com` manda o relatório por e-mail: o texto vai no corpo e a planilha com um atendimento por linha vai anexada, passando pela confirmação de envio de sempre. Funciona com o mês também (`/relatorio anterior enviar ...`, ou `csv` no lugar de xlsx). Sem destinatário, usa o padrão das configurações.
 
