@@ -1,5 +1,12 @@
 # Novidades do SupAux
 
+## 0.72.0
+- Os dados do próprio SupAux podem ficar em um banco PostgreSQL (o servidor central da equipe) em vez de arquivos. Configure em **Configurações → Banco do SupAux** (host, porta, banco, usuário, schema) e ponha a senha em `SUPAUX_APP_DB_PASSWORD` no `.env`. É um banco à parte do banco do cliente: a IA e os comandos `/sql` e `/rodar` nunca chegam nele.
+- O SupAux cria o schema e as tabelas sozinho e as atualiza nas versões novas (migrações numeradas, seguras mesmo com vários analistas abrindo ao mesmo tempo). O passo a passo para o administrador está em `docs/BANCO_DE_DADOS.md`.
+- `/armazenamento` mostra onde os dados estão e quantas linhas há em cada tabela; `/armazenamento testar` confere a conexão e `/armazenamento migrar` importa os arquivos antigos de `data\` sem repetir o que já entrou.
+- Se o banco estiver fora do ar na abertura, o SupAux avisa e segue com os arquivos, sem travar o atendimento.
+- Documentos da base de conhecimento, modelos de resposta, roteiros, consultas `.sql`, gravações de tela e planilhas continuam sendo arquivos.
+
 ## 0.71.0
 - Meta de tempo por atendimento (Configurações → Geral, por exemplo 20 min). O `/relatorio`, do mês ou da semana, mostra quantos atendimentos ficaram dentro dela, por exemplo "14 de 20 (70%) em até 20 min". Sem meta definida, a linha não aparece.
 - `/historico` aceita um período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, sozinho (`/historico semana`) ou com um termo (`/historico padaria sol semana`). O tempo total e o resumo de contato contam só esse período.

@@ -49,6 +49,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._general_tab(), "Geral")
         tabs.addTab(self._llm_tab(), "IA / RAG")
         tabs.addTab(self._db_tab(), "Banco de dados")
+        tabs.addTab(self._appdb_tab(), "Banco do SupAux")
         tabs.addTab(self._email_tab(), "E-mail / Chamados")
 
         buttons = QDialogButtonBox(
@@ -250,6 +251,38 @@ class SettingsDialog(QDialog):
                           "No chat: /banco lista e /banco <nome> troca o ativo."))
         form.addRow(self._check_row(diagnostics.check_postgres, "Testar conexão"))
         self._show_profile(self._profiles[self._profile_index])
+        return w
+
+    def _appdb_tab(self) -> QWidget:
+        """PostgreSQL onde o SupAux guarda os próprios dados (separado do banco do cliente, acima)."""
+        s = self._settings
+        w = QWidget()
+        form = QFormLayout(w)
+        self.app_db_host = QLineEdit(s.app_db_host)
+        self.app_db_host.setPlaceholderText("vazio = guardar em arquivos (pasta data)")
+        self.app_db_port = QSpinBox(minimum=1, maximum=65535)
+        self.app_db_port.setValue(s.app_db_port)
+        self.app_db_name = QLineEdit(s.app_db_name)
+        self.app_db_user = QLineEdit(s.app_db_user)
+        self.app_db_schema = QLineEdit(s.app_db_schema)
+        self.app_db_sslmode = QComboBox()
+        for mode in ("disable", "prefer", "require", "verify-full"):
+            self.app_db_sslmode.addItem(mode, mode)
+        index = self.app_db_sslmode.findData(s.app_db_sslmode)
+        self.app_db_sslmode.setCurrentIndex(index if index >= 0 else 1)
+        form.addRow(_hint("Onde o SupAux guarda conversas, lembretes, notas, avaliações e uso. "
+                          "Pode ser o servidor central da equipe. É um banco à parte do banco do cliente: "
+                          "aqui o usuário precisa poder escrever, e a IA nunca tem acesso."))
+        form.addRow("Host:", self.app_db_host)
+        form.addRow("Porta:", self.app_db_port)
+        form.addRow("Database:", self.app_db_name)
+        form.addRow("Usuário:", self.app_db_user)
+        form.addRow("Schema:", self.app_db_schema)
+        form.addRow("SSL:", self.app_db_sslmode)
+        form.addRow(_hint("Senha no .env: SUPAUX_APP_DB_PASSWORD. Os arquivos que já existem em data\\ "
+                          "entram no banco sozinhos na primeira abertura (ou com /banco migrar). "
+                          "Os documentos da base, modelos e roteiros continuam em arquivos."))
+        form.addRow(self._check_row(diagnostics.check_appdb, "Testar conexão"))
         return w
 
     def _folder_row(self, line_edit: QLineEdit) -> QWidget:
@@ -474,4 +507,10 @@ class SettingsDialog(QDialog):
             email_default_to=self.email_to.text().strip(),
             ticket_webhook_url=self.ticket_url.text().strip(),
             email_allowed_domains=self.email_domains.text().strip(),
+            app_db_host=self.app_db_host.text().strip(),
+            app_db_port=self.app_db_port.value(),
+            app_db_name=self.app_db_name.text().strip() or AppSettings.app_db_name,
+            app_db_user=self.app_db_user.text().strip() or AppSettings.app_db_user,
+            app_db_schema=self.app_db_schema.text().strip().lower() or AppSettings.app_db_schema,
+            app_db_sslmode=self.app_db_sslmode.currentData(),
         )

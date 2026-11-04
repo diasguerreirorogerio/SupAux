@@ -35,7 +35,8 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import kb_usage
+from core import kb_usage, storage
+from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
@@ -165,6 +166,7 @@ class HybridAgent:
         self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
+        self.appdb, self.appdb_problem = appdb_module.open_from_settings(settings)
         self.usage = UsageTracker()
         self._history_file: Path | None = None
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
@@ -237,6 +239,9 @@ class HybridAgent:
         if renewed:
             self._license_cache = None
             notices.append(renewed)
+        if self.appdb is None and self.appdb_problem:
+            notices.append(f"⚠ **Banco do SupAux fora do ar** — {self.appdb_problem}. Usando os arquivos em "
+                           "`data\\` até ele voltar (`/armazenamento` mostra a situação).")
         status = self._license()
         if status.state != "livre":
             licensing.register_seat(self._team_dir(""), team.user_name(), team.machine_name())
@@ -466,6 +471,8 @@ class HybridAgent:
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
+            "/armazenamento": (None, lambda arg: storage.command(self.appdb, self.appdb_problem,
+                                                                 self.settings, arg)),
             "/monitorar": (None, lambda arg: monitors.create(self.monitors, arg, self._queries())),
             "/monitores": (None, lambda arg: monitors.report(self.monitors, arg)),
             # atendimento

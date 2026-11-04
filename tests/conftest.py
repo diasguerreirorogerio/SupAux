@@ -98,3 +98,38 @@ def ticket_server():
     yield f"http://127.0.0.1:{server.server_port}/api/chamados"
     server.shutdown()
     server.server_close()
+
+
+# ---- banco do próprio SupAux (PostgreSQL real; pulado sem SUPAUX_TEST_PG_HOST) ---- #
+@pytest.fixture
+def app_settings(monkeypatch):
+    """AppSettings apontando para um schema novo no PostgreSQL de teste; apaga o schema no fim."""
+    import uuid
+
+    import psycopg
+    from core.config import AppSettings
+
+    pg = pg_settings()
+    if pg is None:
+        pytest.skip("SUPAUX_TEST_PG_HOST não definido")
+    password = os.environ.get("PG_PASSWORD", "")
+    if password:
+        monkeypatch.setenv("SUPAUX_APP_DB_PASSWORD", password)
+    monkeypatch.delenv("SUPAUX_APP_DB_DSN", raising=False)
+    schema = f"t_{uuid.uuid4().hex[:12]}"
+    settings = AppSettings(app_db_host=pg["host"], app_db_port=pg["port"], app_db_name=pg["database"],
+                           app_db_user=pg["admin_user"], app_db_schema=schema, app_db_sslmode="disable")
+    yield settings
+    with psycopg.connect(host=pg["host"], port=pg["port"], dbname=pg["database"], user=pg["admin_user"],
+                         password=password or None, autocommit=True) as conn:
+        conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+
+
+@pytest.fixture
+def app_db(app_settings):
+    from core import appdb as module
+
+    db, problem = module.open_from_settings(app_settings, analyst="maria", machine="PC-01")
+    assert db is not None, problem
+    yield db
+    db.close()

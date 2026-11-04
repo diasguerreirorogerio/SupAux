@@ -135,6 +135,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
 | `/modelos` / `/modelo <nome> campo=valor` | Lista ou preenche modelos de resposta ao cliente |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
+| `/armazenamento [testar\|migrar]` | Situação do banco do próprio SupAux (conversas, lembretes, notas…) e importação dos arquivos antigos de `data\` |
 | `/comparar <perfil A> [perfil B] <SELECT… \| consulta>` | Roda a mesma consulta em dois bancos e mostra só as diferenças |
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
 | `/consultas-executadas [ia\|equipe\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
