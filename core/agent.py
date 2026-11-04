@@ -180,7 +180,7 @@ class HybridAgent:
         self.query_log = query_log.QueryLog(
             enabled=settings.save_history,
             team_file=team.audit_file(Path(team_folder)) if team_folder else None,
-            user=team.user_name(), machine=team.machine_name())
+            user=team.user_name(), machine=team.machine_name(), db=self.appdb)
         db.audit_hook = self.query_log.record  # /consultas-executadas
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
@@ -275,6 +275,8 @@ class HybridAgent:
         inbox = handoff.notice(handoff.pending(self._team_dir(""), team.user_name()))
         if inbox:
             notices.append(inbox)
+        if self.appdb is not None:
+            query_log.purge_database(self.appdb, self.settings.team_retention_days)
         purged = team.purge_own(self._team_dir(""), self.settings.team_retention_days)
         if purged["auditoria"] or purged["caixa"]:
             notices.append(f"🧹 Pasta da equipe: {purged['auditoria']} consulta(s) da auditoria e "

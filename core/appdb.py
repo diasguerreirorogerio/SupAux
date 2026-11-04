@@ -125,6 +125,50 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             PRIMARY KEY (analista, mes)
         );
     """),
+    (3, "notas_monitores_atalhos_consultas", """
+        CREATE TABLE notas (
+            id       bigserial PRIMARY KEY,
+            chave    text NOT NULL,
+            cliente  text NOT NULL,
+            analista text NOT NULL,
+            quando   timestamp NOT NULL,
+            texto    text NOT NULL
+        );
+        CREATE INDEX notas_chave ON notas (chave, quando);
+        CREATE TABLE monitores (
+            analista        text NOT NULL,
+            nome            text NOT NULL,
+            intervalo_min   int  NOT NULL,
+            params          jsonb NOT NULL DEFAULT '{}',
+            ultima_execucao text NOT NULL DEFAULT '',
+            ultimas_linhas  int  NOT NULL DEFAULT 0,
+            assinatura      text NOT NULL DEFAULT '',
+            ultimo_erro     text NOT NULL DEFAULT '',
+            PRIMARY KEY (analista, nome)
+        );
+        CREATE TABLE atalhos (
+            analista text NOT NULL,
+            nome     text NOT NULL,
+            comando  text NOT NULL,
+            PRIMARY KEY (analista, nome)
+        );
+        CREATE TABLE consultas_executadas (
+            id         bigserial PRIMARY KEY,
+            analista   text NOT NULL,
+            maquina    text NOT NULL DEFAULT '',
+            quando     timestamp NOT NULL,
+            origem     text NOT NULL,
+            banco      text NOT NULL DEFAULT '',
+            sql        text NOT NULL,
+            parametros jsonb NOT NULL DEFAULT '{}',
+            linhas     int,
+            truncado   boolean NOT NULL DEFAULT false,
+            ms         int NOT NULL DEFAULT 0,
+            erro       text NOT NULL DEFAULT '',
+            pessoal    boolean NOT NULL DEFAULT true
+        );
+        CREATE INDEX consultas_analista ON consultas_executadas (analista, quando);
+    """),
 ]
 
 

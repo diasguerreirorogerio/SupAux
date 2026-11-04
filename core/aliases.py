@@ -12,8 +12,13 @@ e nunca substituem um comando do SupAux.
 """
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
+
+from core import appdb, storage
+
+log = logging.getLogger(__name__)
 
 ALIASES_FILE = Path("data/atalhos.txt")
 _NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,19}$")
@@ -50,8 +55,22 @@ def load(local: Path = ALIASES_FILE, team: Path | None = None) -> dict[str, tupl
     found: dict[str, tuple[str, str]] = {}
     if team is not None:
         found.update({f"/{n}": (t, "equipe") for n, t in _read(team).items()})
-    found.update({f"/{n}": (t, "local") for n, t in _read(local).items()})
+    own = _db_read(local)
+    found.update({f"/{n}": (t, "local") for n, t in (own if own is not None else _read(local)).items()})
     return found
+
+
+def _db_read(path: Path, db=None) -> dict[str, str] | None:
+    """Atalhos do analista no banco; None se não há banco (ou ele caiu): vale o arquivo."""
+    db = db or appdb.backend(path, ALIASES_FILE)
+    if db is None:
+        return None
+    try:
+        return {r["nome"]: r["comando"] for r in db.query(
+            "SELECT nome, comando FROM atalhos WHERE analista = %s ORDER BY nome", (db.analyst,))}
+    except appdb.AppDbError as exc:
+        log.warning("Atalhos do banco indisponíveis: %s", exc)
+        return None
 
 
 def expand(target: str, extra: str) -> str:
@@ -64,6 +83,13 @@ def add(arg: str, builtins: set[str], path: Path = ALIASES_FILE) -> str:
         if len(words) < 2:
             return USAGE
         name = words[1].lstrip("/").lower()
+        db = appdb.backend(path, ALIASES_FILE)
+        if db is not None:
+            try:
+                if db.execute("DELETE FROM atalhos WHERE analista = %s AND nome = %s", (db.analyst, name)):
+                    return f"🗑 Atalho `/{name}` removido."
+            except appdb.AppDbError as exc:
+                log.warning("Atalho não removido do banco: %s", exc)
         current = _read(path)
         if name not in current:
             return f"Não há atalho local `/{name}` (atalhos da equipe ficam no arquivo da equipe)."
@@ -78,6 +104,15 @@ def add(arg: str, builtins: set[str], path: Path = ALIASES_FILE) -> str:
         return f"⚠ `/{name}` já é um comando do SupAux. Escolha outro nome."
     if target.split()[0].lower().lstrip("/") == name:
         return "⚠ O atalho não pode chamar a si mesmo."
+    db = appdb.backend(path, ALIASES_FILE)
+    if db is not None:
+        try:
+            db.execute("INSERT INTO atalhos (analista, nome, comando) VALUES (%s, %s, %s) "
+                       "ON CONFLICT (analista, nome) DO UPDATE SET comando = excluded.comando",
+                       (db.analyst, name, target))
+            return f"⚡ Atalho criado: `/{name}` → `{target}`"
+        except appdb.AppDbError as exc:
+            log.warning("Atalho gravado em arquivo (banco indisponível): %s", exc)
     lines = [line for line in _raw_lines(path) if (parse_line(line) or ("",))[0] != name]
     lines.append(f"{name} = {target}")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,3 +136,17 @@ def catalog(aliases: dict[str, tuple[str, str]], builtins: set[str]) -> str:
         shadow = " *(ignorado: já é um comando)*" if name in builtins else ""
         lines.append(f"| `{name}`{mark} | `{target}`{shadow} |")
     return "\n".join(lines) + "\n\n" + USAGE
+
+
+@storage.importer("atalhos")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / ALIASES_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    items = _read(path)
+    with db.transaction() as tx:
+        for name, target in items.items():
+            tx.execute("INSERT INTO atalhos (analista, nome, comando) VALUES (%s, %s, %s) "
+                       "ON CONFLICT (analista, nome) DO NOTHING", (db.analyst, name, target))
+    storage.finish(db, path)
+    return len(items)

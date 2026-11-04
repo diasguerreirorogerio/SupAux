@@ -22,6 +22,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from core import appdb, storage
 from tools import database_tools as db
 from tools import saved_queries as saved
 
@@ -68,10 +69,45 @@ def parse_interval(spec: str) -> int:
 
 
 class MonitorStore:
-    def __init__(self, path: Path = MONITORS_FILE) -> None:
-        self.path = path
+    """Monitores do analista: no banco do SupAux (quando há) ou em `data/monitores.json`."""
+
+    def __init__(self, path: Path | None = None, db=None) -> None:
+        self.path = path or MONITORS_FILE
+        self._db_fixed = db
+        self._use_default_db = path is None or path == MONITORS_FILE
+
+    @property
+    def db(self):
+        if self._db_fixed is not None:
+            return self._db_fixed
+        return appdb.current() if self._use_default_db else None
+
+    @staticmethod
+    def _from_row(r: dict) -> Monitor:
+        return Monitor(r["nome"], int(r["intervalo_min"]), dict(r["params"]), r["ultima_execucao"],
+                       int(r["ultimas_linhas"]), r["assinatura"], r["ultimo_erro"])
+
+    def _db_save(self, db, m: Monitor, tx=None) -> None:
+        from psycopg.types.json import Jsonb
+
+        run = (tx or db).execute
+        run("INSERT INTO monitores (analista, nome, intervalo_min, params, ultima_execucao, ultimas_linhas, "
+            "assinatura, ultimo_erro) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (analista, nome) DO UPDATE SET intervalo_min = excluded.intervalo_min, "
+            "params = excluded.params, ultima_execucao = excluded.ultima_execucao, "
+            "ultimas_linhas = excluded.ultimas_linhas, assinatura = excluded.assinatura, "
+            "ultimo_erro = excluded.ultimo_erro",
+            (db.analyst, m.name, m.interval_min, Jsonb(m.params), m.last_run, m.last_rows,
+             m.last_signature, m.last_error))
 
     def load(self) -> list[Monitor]:
+        db = self.db
+        if db is not None:
+            try:
+                return [self._from_row(r) for r in db.query(
+                    "SELECT * FROM monitores WHERE analista = %s ORDER BY nome", (db.analyst,))]
+            except appdb.AppDbError as exc:
+                log.warning("Monitores do banco indisponíveis: %s", exc)
         with _LOCK:
             return self._read()
 
@@ -94,6 +130,16 @@ class MonitorStore:
 
     def upsert(self, monitor: Monitor) -> bool:
         """Grava; devolve False se já havia um monitor com esse nome (foi substituído)."""
+        db = self.db
+        if db is not None:
+            try:
+                with db.transaction() as tx:
+                    existed = tx.one("SELECT 1 AS x FROM monitores WHERE analista = %s AND nome = %s",
+                                     (db.analyst, monitor.name)) is not None
+                    self._db_save(db, monitor, tx)
+                return not existed
+            except appdb.AppDbError as exc:
+                log.warning("Monitor gravado em arquivo (banco indisponível): %s", exc)
         with _LOCK:
             items = self._read()
             existed = any(m.name == monitor.name for m in items)
@@ -102,6 +148,13 @@ class MonitorStore:
             return not existed
 
     def remove(self, name: str) -> bool:
+        db = self.db
+        if db is not None:
+            try:
+                return db.execute("DELETE FROM monitores WHERE analista = %s AND nome = %s",
+                                  (db.analyst, name)) > 0
+            except appdb.AppDbError as exc:
+                log.warning("Não foi possível remover no banco: %s", exc)
         with _LOCK:
             items = self._read()
             kept = [m for m in items if m.name != name]
@@ -111,10 +164,34 @@ class MonitorStore:
 
     def update(self, monitor: Monitor) -> None:
         """Atualiza o estado sem ressuscitar um monitor removido nesse meio-tempo."""
+        db = self.db
+        if db is not None:
+            try:
+                db.execute("UPDATE monitores SET intervalo_min = %s, ultima_execucao = %s, ultimas_linhas = %s, "
+                           "assinatura = %s, ultimo_erro = %s WHERE analista = %s AND nome = %s",
+                           (monitor.interval_min, monitor.last_run, monitor.last_rows, monitor.last_signature,
+                            monitor.last_error, db.analyst, monitor.name))
+                return
+            except appdb.AppDbError as exc:
+                log.warning("Monitor atualizado em arquivo (banco indisponível): %s", exc)
         with _LOCK:
             items = self._read()
             if any(m.name == monitor.name for m in items):
                 self._write([monitor if m.name == monitor.name else m for m in items])
+
+
+@storage.importer("monitores")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / MONITORS_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    items = MonitorStore(path)._read()
+    store = MonitorStore(db=db)
+    with db.transaction() as tx:
+        for m in items:
+            store._db_save(db, m, tx)
+    storage.finish(db, path)
+    return len(items)
 
 
 def _signature(result: db.QueryResult) -> str:
