@@ -62,17 +62,31 @@ def _read_changelog() -> str:
 
 def check_update(current: str, seen_file: Path = SEEN_FILE) -> str | None:
     """Aviso de novidades se a versão mudou desde a última execução (e grava a atual)."""
+    from core import appdb
+
     try:
         seen = seen_file.read_text(encoding="utf-8").strip()
     except OSError:
         seen = ""
+    db = appdb.backend(seen_file, SEEN_FILE)
+    saved = False
+    if db is not None:  # a versão vista é de cada analista, guardada no banco do SupAux
+        try:
+            seen = str(db.get_state("versao_vista", "") or "") or seen  # sem registro: vale o arquivo antigo
+            if seen != current:
+                db.set_state("versao_vista", current)
+            saved = True
+            seen_file.unlink(missing_ok=True)
+        except (appdb.AppDbError, OSError):
+            pass
     if seen == current:
         return None
-    try:
-        seen_file.parent.mkdir(parents=True, exist_ok=True)
-        seen_file.write_text(current, encoding="utf-8")
-    except OSError:
-        return None  # sem onde gravar: melhor não repetir o aviso a cada abertura
+    if not saved:
+        try:
+            seen_file.parent.mkdir(parents=True, exist_ok=True)
+            seen_file.write_text(current, encoding="utf-8")
+        except OSError:
+            return None  # sem onde gravar: melhor não repetir o aviso a cada abertura
     if not seen:
         return None  # primeira instalação: tudo é novidade, não há o que destacar
     notes = notes_since(_read_changelog(), seen, current)

@@ -169,6 +169,17 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         CREATE INDEX consultas_analista ON consultas_executadas (analista, quando);
     """),
+    (4, "conversas", """
+        CREATE TABLE conversas (
+            analista   text NOT NULL,
+            stem       text NOT NULL,
+            iniciada   timestamp NOT NULL,
+            atualizada timestamptz NOT NULL DEFAULT now(),
+            texto      text NOT NULL DEFAULT '',
+            PRIMARY KEY (analista, stem)
+        );
+        CREATE INDEX conversas_iniciada ON conversas (analista, iniciada);
+    """),
 ]
 
 

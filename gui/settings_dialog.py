@@ -102,7 +102,7 @@ class SettingsDialog(QDialog):
                                               "(instalação pelo código-fonte)",
                                               checked=s.check_source_updates)
         form.addRow(self.check_source_updates)
-        self.save_history = QCheckBox("Salvar histórico das conversas (data/conversas)",
+        self.save_history = QCheckBox("Salvar histórico das conversas (banco do SupAux ou data/conversas)",
                                       checked=s.save_history)
         form.addRow(self.save_history)
         self.retention = QSpinBox(minimum=0, maximum=3650, value=s.history_retention_days,

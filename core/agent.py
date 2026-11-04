@@ -35,7 +35,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import kb_usage, storage
+from core import conversations, kb_usage, storage
 from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -976,7 +976,7 @@ class HybridAgent:
         if self._history_file is not None and only_continue:
             try:
                 self._history_file.unlink()
-            except OSError:
+            except (OSError, appdb_module.AppDbError):
                 pass
         self.transcript = list(entries)
         self._history_file = path  # as próximas mensagens continuam no mesmo arquivo
@@ -1469,19 +1469,9 @@ class HybridAgent:
             self._append_history(stamp, who, text)
 
     def _append_history(self, stamp: str, who: str, text: str) -> None:
-        """Grava a conversa em data/conversas/AAAA-MM-DD_HHMMSS.md (uma por conversa)."""
+        """Grava a conversa no banco do SupAux (uma por conversa) ou em data/conversas/AAAA-MM-DD_HHMMSS.md."""
         try:
-            if self._history_file is None:
-                HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-                stem = f"{datetime.now():%Y-%m-%d_%H%M%S}"
-                path, n = HISTORY_DIR / f"{stem}.md", 2
-                while path.exists():  # duas conversas no mesmo segundo não se misturam
-                    path, n = HISTORY_DIR / f"{stem}_{n}.md", n + 1
-                self._history_file = path
-                self._history_file.write_text(
-                    f"# Atendimento SupAux — {datetime.now():%d/%m/%Y %H:%M}\n\n", encoding="utf-8")
-            with self._history_file.open("a", encoding="utf-8") as fh:
-                fh.write(f"### {who} — {stamp}\n\n{text}\n\n")
+            self._history_file = conversations.append_message(self._history_file, who, stamp, text, HISTORY_DIR)
         except OSError as exc:  # histórico é um extra: nunca atrapalha o atendimento
             log.warning("Não foi possível salvar o histórico: %s", exc)
 

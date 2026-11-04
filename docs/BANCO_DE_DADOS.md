@@ -8,6 +8,20 @@ Sem esse banco o SupAux guarda tudo em arquivos na pasta `data\` (modo de sempre
 compartilham o mesmo servidor, cada um com os seus dados (identificados pelo usuário do Windows ou por
 `SUPAUX_USUARIO`) e com o que for de equipe (como as notas de clientes) visível para todos.
 
+## O que fica em cada tabela
+
+| Tabela | Conteúdo | Quem enxerga |
+|---|---|---|
+| `conversas` | histórico de cada atendimento (texto Markdown, como no arquivo) | só o analista |
+| `lembretes` | lembretes e recorrentes, numerados por analista | só o analista |
+| `avaliacoes` | 👍/👎 das respostas | só o analista |
+| `uso_base`, `uso_ia` | documentos usados nas respostas; tokens por mês | só o analista |
+| `monitores`, `atalhos` | monitores de consulta e atalhos de comando | só o analista |
+| `notas` | notas de clientes (aparece o nome de quem anotou) | **toda a equipe** |
+| `consultas_executadas` | o que rodou no banco do cliente, inclusive pela IA | o analista vê as dele; `/consultas-executadas equipe` mostra a auditoria de todos |
+| `estado` | pequenos registros (lacunas encerradas, versão vista) | só o analista |
+| `schema_version`, `arquivos_importados` | controle das migrações e das importações | — |
+
 O que **continua em arquivos**: documentos da base de conhecimento, modelos de resposta, roteiros, consultas
 `.sql`, gravações de tela e planilhas exportadas.
 
@@ -37,10 +51,23 @@ Na primeira abertura o SupAux cria o schema e as tabelas e atualiza o que mudar 
 arquivos antigos de `data\` entram no banco com `/armazenamento migrar` (pode rodar mais de uma vez: o que já
 entrou não é repetido).
 
+## Importação dos arquivos antigos
+
+Ao abrir com o banco no ar, o SupAux importa sozinho os arquivos que ainda existem em `data\\` (conversas,
+lembretes, avaliações, uso, monitores, atalhos, notas, consultas executadas, lacunas). Cada arquivo importado
+é **movido** (não apagado) para uma pasta `importados` ao lado dele, e o conteúdo é registrado para não entrar
+duas vezes. As notas que você tinha na pasta da equipe entram junto; as dos colegas ficam para eles importarem.
+
+Se o banco cair no meio do uso, o SupAux continua gravando em arquivo (nada se perde) e importa na abertura
+seguinte. Depois de uma queda ele espera uns segundos antes de tentar de novo, para a janela não travar.
+
 ## Dia a dia
 
 - `/armazenamento` mostra a situação: servidor, versão do esquema e linhas por tabela.
 - Banco fora do ar na abertura: o SupAux avisa e usa os arquivos até você reabrir com o banco no ar.
+- Os links do histórico abrem uma cópia de leitura em `data\\cache\\conversas` (pode apagar essa pasta).
+- Retenção (LGPD): a opção "Apagar conversas com mais de N dias" apaga também do banco; os dias da pasta da
+  equipe valem para as suas linhas da auditoria de consultas.
 - Cópia de segurança: é a do próprio PostgreSQL (`pg_dump -n supaux supaux > supaux.sql`).
 
 ## Segurança

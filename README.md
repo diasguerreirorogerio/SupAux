@@ -224,6 +224,18 @@ PG_PASSWORD_HOMOLOGACAO=...
 PG_PASSWORD=...        # usada pelos perfis sem senha própria
 ```
 
+## Banco de dados do próprio SupAux
+
+Os dados do SupAux (conversas, lembretes, notas de clientes, avaliações, etiquetas, uso da base e da IA,
+lacunas, monitores, atalhos e consultas executadas) podem ficar em um **PostgreSQL central** em vez de arquivos
+na pasta `data\`. Preencha **Configurações → Banco do SupAux** (host, porta, banco, usuário, schema), ponha a
+senha em `SUPAUX_APP_DB_PASSWORD` no `.env` e reabra. O SupAux cria as tabelas sozinho e importa os arquivos
+antigos (que ficam guardados em `importados\`). É um banco separado do banco do cliente: a IA e o `/sql` nunca
+chegam nele. Se o banco cair, o SupAux avisa e segue gravando em arquivo. `/armazenamento` mostra a situação,
+`/armazenamento testar` confere a conexão e `/armazenamento migrar` importa de novo. Passo a passo para o
+administrador, tabelas e segurança: [`docs/BANCO_DE_DADOS.md`](docs/BANCO_DE_DADOS.md). Documentos da base de
+conhecimento, modelos, roteiros, consultas `.sql` e gravações continuam em arquivos.
+
 ## Atualizar (instalação pelo código-fonte)
 
 Dê duplo clique em **`atualizar.bat`**, na pasta do SupAux. Ele:
