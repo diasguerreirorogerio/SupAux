@@ -135,6 +135,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/tabelas [schema]` / `/tabela <nome>` | Explora o schema |
 | `/modelos` / `/modelo <nome> campo=valor` | Lista ou preenche modelos de resposta ao cliente |
 | `/banco [perfil]` | Lista os bancos configurados ou troca o ativo (ex.: `/banco homologacao`) |
+| `/armazenamento [testar\|migrar]` | Situação do banco do próprio SupAux (conversas, lembretes, notas…) e importação dos arquivos antigos de `data\` |
 | `/comparar <perfil A> [perfil B] <SELECT… \| consulta>` | Roda a mesma consulta em dois bancos e mostra só as diferenças |
 | `/onde-esta <valor> [schema=nome]` | Descobre em que tabelas e colunas um valor aparece (código de cliente, pedido, e-mail…) |
 | `/consultas-executadas [ia\|equipe\|nº]` | O que rodou no banco (inclusive pela IA), com banco, linhas, tempo e erro |
@@ -222,6 +223,18 @@ PG_PASSWORD_PRODUCAO=...
 PG_PASSWORD_HOMOLOGACAO=...
 PG_PASSWORD=...        # usada pelos perfis sem senha própria
 ```
+
+## Banco de dados do próprio SupAux
+
+Os dados do SupAux (conversas, lembretes, notas de clientes, avaliações, etiquetas, uso da base e da IA,
+lacunas, monitores, atalhos e consultas executadas) podem ficar em um **PostgreSQL central** em vez de arquivos
+na pasta `data\`. Preencha **Configurações → Banco do SupAux** (host, porta, banco, usuário, schema), ponha a
+senha em `SUPAUX_APP_DB_PASSWORD` no `.env` e reabra. O SupAux cria as tabelas sozinho e importa os arquivos
+antigos (que ficam guardados em `importados\`). É um banco separado do banco do cliente: a IA e o `/sql` nunca
+chegam nele. Se o banco cair, o SupAux avisa e segue gravando em arquivo. `/armazenamento` mostra a situação,
+`/armazenamento testar` confere a conexão e `/armazenamento migrar` importa de novo. Passo a passo para o
+administrador, tabelas e segurança: [`docs/BANCO_DE_DADOS.md`](docs/BANCO_DE_DADOS.md). Documentos da base de
+conhecimento, modelos, roteiros, consultas `.sql` e gravações continuam em arquivos.
 
 ## Atualizar (instalação pelo código-fonte)
 

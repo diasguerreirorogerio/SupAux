@@ -15,6 +15,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from core import appdb, storage
+
 log = logging.getLogger(__name__)
 
 REMINDERS_FILE = Path("data/lembretes.json")
@@ -117,9 +119,23 @@ def parse_when(spec: str, now: datetime | None = None) -> datetime:
 
 
 class ReminderStore:
-    def __init__(self, path: Path = REMINDERS_FILE) -> None:
-        self.path = path
+    """Lembretes do analista: no banco do SupAux quando há um (e o caminho não foi escolhido), senão no arquivo.
 
+    Se o banco cair no meio do uso, os lembretes novos vão para o arquivo (nada se perde) e entram no banco
+    com `/armazenamento migrar`."""
+
+    def __init__(self, path: Path | None = None, db=None) -> None:
+        self.path = path or REMINDERS_FILE
+        self._db_fixed = db
+        self._use_default_db = path is None or path == REMINDERS_FILE
+
+    @property
+    def db(self):
+        if self._db_fixed is not None:
+            return self._db_fixed
+        return appdb.current() if self._use_default_db else None
+
+    # ------------------------------- arquivo ------------------------------- #
     def _read(self) -> list[Reminder]:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
@@ -138,7 +154,43 @@ class ReminderStore:
                        encoding="utf-8")
         tmp.replace(self.path)
 
+    # -------------------------------- banco -------------------------------- #
+    @staticmethod
+    def _row(row: dict) -> Reminder:
+        return Reminder(int(row["numero"]), row["quando"].isoformat(timespec="seconds"),
+                        row["texto"], row["repeticao"])
+
+    def _db_add(self, db, when: datetime, text: str, repeat: str) -> Reminder:
+        with db.transaction() as tx:
+            tx.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("lembretes:" + db.analyst,))
+            row = tx.one("INSERT INTO lembretes (analista, numero, quando, texto, repeticao) "
+                         "SELECT %(a)s, coalesce(max(numero), 0) + 1, %(q)s, %(t)s, %(r)s "
+                         "FROM lembretes WHERE analista = %(a)s RETURNING *",
+                         {"a": db.analyst, "q": when.replace(microsecond=0), "t": text.strip(), "r": repeat})
+        return self._row(row)
+
+    def _db_pop_due(self, db, now: datetime) -> list[Reminder]:
+        with db.transaction() as tx:
+            rows = tx.query("SELECT * FROM lembretes WHERE analista = %s AND quando <= %s "
+                            "ORDER BY quando FOR UPDATE", (db.analyst, now))
+            due = [self._row(r) for r in rows]
+            for r in due:
+                if r.repeat:
+                    nxt = next_occurrence(r.repeat, r.due.hour, r.due.minute, now)
+                    tx.execute("UPDATE lembretes SET quando = %s WHERE analista = %s AND numero = %s",
+                               (nxt, db.analyst, r.id))
+                else:
+                    tx.execute("DELETE FROM lembretes WHERE analista = %s AND numero = %s", (db.analyst, r.id))
+        return due
+
+    # ------------------------------ operações ------------------------------ #
     def add(self, when: datetime, text: str, repeat: str = "") -> Reminder:
+        db = self.db
+        if db is not None:
+            try:
+                return self._db_add(db, when, text, repeat)
+            except appdb.AppDbError as exc:
+                log.warning("Lembrete gravado em arquivo (banco indisponível): %s", exc)
         with _LOCK:
             items = self._read()
             reminder = Reminder(max((r.id for r in items), default=0) + 1,
@@ -148,10 +200,26 @@ class ReminderStore:
             return reminder
 
     def pending(self) -> list[Reminder]:
+        db = self.db
+        if db is not None:
+            try:
+                rows = db.query("SELECT * FROM lembretes WHERE analista = %s ORDER BY quando, numero",
+                                (db.analyst,))
+                return [self._row(r) for r in rows]
+            except appdb.AppDbError as exc:
+                log.warning("Lembretes do banco indisponíveis: %s", exc)
         with _LOCK:
             return sorted(self._read(), key=lambda r: r.due)
 
     def cancel(self, reminder_id: int) -> Reminder | None:
+        db = self.db
+        if db is not None:
+            try:
+                row = db.one("DELETE FROM lembretes WHERE analista = %s AND numero = %s RETURNING *",
+                             (db.analyst, reminder_id))
+                return self._row(row) if row else None
+            except appdb.AppDbError as exc:
+                log.warning("Não foi possível cancelar no banco: %s", exc)
         with _LOCK:
             items = self._read()
             found = next((r for r in items if r.id == reminder_id), None)
@@ -165,17 +233,43 @@ class ReminderStore:
         Os recorrentes tocam uma vez (mesmo que o app tenha ficado dias fechado) e voltam
         para a lista com a próxima ocorrência."""
         now = now or datetime.now()
-        with _LOCK:
+        db = self.db
+        due: list[Reminder] = []
+        if db is not None:
+            try:
+                due = self._db_pop_due(db, now)
+            except appdb.AppDbError as exc:
+                log.warning("Lembretes do banco indisponíveis: %s", exc)
+        with _LOCK:  # os que ficaram em arquivo (banco fora do ar) também tocam
             items = self._read()
-            due = [r for r in items if r.due <= now]
-            if due:
+            late = [r for r in items if r.due <= now]
+            if late:
                 keep = [r for r in items if r.due > now]
-                for r in due:
+                for r in late:
                     if r.repeat:
                         nxt = next_occurrence(r.repeat, r.due.hour, r.due.minute, now)
                         keep.append(Reminder(r.id, nxt.isoformat(timespec="seconds"), r.text, r.repeat))
                 self._write(keep)
-            return sorted(due, key=lambda r: r.due)
+        return sorted(due + late, key=lambda r: r.due)
+
+
+@storage.importer("lembretes")
+def import_file(db, data_dir: Path) -> int:
+    """data/lembretes.json -> tabela lembretes (o arquivo importado vai para data/importados/)."""
+    path = data_dir / REMINDERS_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    items = ReminderStore(path)._read()
+    with db.transaction() as tx:
+        tx.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("lembretes:" + db.analyst,))
+        number = tx.one("SELECT coalesce(max(numero), 0) AS n FROM lembretes WHERE analista = %s",
+                        (db.analyst,))["n"]
+        for r in items:
+            number += 1
+            tx.execute("INSERT INTO lembretes (analista, numero, quando, texto, repeticao) "
+                       "VALUES (%s, %s, %s, %s, %s)", (db.analyst, number, r.due, r.text, r.repeat))
+    storage.finish(db, path)
+    return len(items)
 
 
 def _fmt(when: datetime, now: datetime) -> str:

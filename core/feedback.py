@@ -11,19 +11,33 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
+from core import appdb, storage
+
 log = logging.getLogger(__name__)
 
 FEEDBACK_FILE = Path("data/feedback.jsonl")
 
 
 def record_feedback(question: str, answer: str, positive: bool,
-                    path: Path = FEEDBACK_FILE) -> bool:
+                    path: Path | None = None, db=None) -> bool:
+    """Grava a avaliação no banco do SupAux (se houver e o caminho não foi escolhido) ou no arquivo."""
     entry = {
         "quando": datetime.now().isoformat(timespec="seconds"),
         "avaliacao": "positiva" if positive else "negativa",
         "pergunta": question[:2000],
         "resposta": answer[:4000],
     }
+    db = db or appdb.backend(path, FEEDBACK_FILE)
+    if db is not None:
+        try:
+            db.execute("INSERT INTO avaliacoes (analista, maquina, quando, avaliacao, pergunta, resposta) "
+                       "VALUES (%s, %s, %s, %s, %s, %s)",
+                       (db.analyst, db.machine, entry["quando"], entry["avaliacao"],
+                        entry["pergunta"], entry["resposta"]))
+            return True
+        except appdb.AppDbError as exc:
+            log.warning("Avaliação gravada em arquivo (banco indisponível): %s", exc)
+    path = path or FEEDBACK_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as fh:
@@ -34,7 +48,21 @@ def record_feedback(question: str, answer: str, positive: bool,
     return True
 
 
-def load_feedback(path: Path = FEEDBACK_FILE) -> list[dict]:
+def load_feedback(path: Path | None = None, db=None) -> list[dict]:
+    db = db or appdb.backend(path, FEEDBACK_FILE)
+    entries: list[dict] = []
+    if db is not None:
+        try:
+            rows = db.query("SELECT quando, avaliacao, pergunta, resposta FROM avaliacoes "
+                            "WHERE analista = %s ORDER BY quando, id", (db.analyst,))
+            entries = [{"quando": r["quando"].isoformat(timespec="seconds"), "avaliacao": r["avaliacao"],
+                        "pergunta": r["pergunta"], "resposta": r["resposta"]} for r in rows]
+        except appdb.AppDbError as exc:
+            log.warning("Avaliações do banco indisponíveis: %s", exc)
+    return entries + _load_file(path or FEEDBACK_FILE)
+
+
+def _load_file(path: Path) -> list[dict]:
     entries = []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -48,7 +76,24 @@ def load_feedback(path: Path = FEEDBACK_FILE) -> list[dict]:
     return entries
 
 
-def feedback_report(path: Path = FEEDBACK_FILE, last: int = 10) -> str:
+@storage.importer("avaliações")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / FEEDBACK_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    entries = _load_file(path)
+    with db.transaction() as tx:
+        for e in entries:
+            tx.execute("INSERT INTO avaliacoes (analista, maquina, quando, avaliacao, pergunta, resposta) "
+                       "VALUES (%s, %s, %s, %s, %s, %s)",
+                       (db.analyst, db.machine, e.get("quando") or datetime.now().isoformat(timespec="seconds"),
+                        e.get("avaliacao", "negativa"), str(e.get("pergunta", ""))[:2000],
+                        str(e.get("resposta", ""))[:4000]))
+    storage.finish(db, path)
+    return len(entries)
+
+
+def feedback_report(path: Path | None = None, last: int = 10) -> str:
     entries = load_feedback(path)
     if not entries:
         return "Nenhuma avaliação registrada ainda. Use 👍/👎 abaixo das respostas."

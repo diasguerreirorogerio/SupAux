@@ -11,6 +11,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from core import conversations as conv_store
 from core.feedback import FEEDBACK_FILE, load_feedback
 from core.usage import USAGE_FILE, UsageTracker
 
@@ -139,6 +140,7 @@ def top_clients(paths: list[Path], names: list[str] | None, limit: int = 5) -> l
 def conversations_table(key: str, history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
                         client_names: list[str] | None = None, paths: list[Path] | None = None):
     """Uma linha por atendimento do mês (para planilha): data, início, duração, perguntas, 👍/👎."""
+    history_dir = conv_store.resolve(history_dir)
     from tools.database_tools import QueryResult
 
     votes: dict[tuple[str, str], list[str]] = {}
@@ -179,6 +181,7 @@ def _week_label(days: list[str]) -> str:
 
 
 def period_paths(history_dir: Path, days: list[str]) -> list[Path]:
+    history_dir = conv_store.resolve(history_dir)
     wanted = set(days)
     return sorted(p for p in history_dir.glob("*.md") if p.name[:10] in wanted) if history_dir.exists() else []
 
@@ -291,6 +294,7 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
                    kb_dir: Path | None = None, client_names: list[str] | None = None,
                    goal_minutes: int = 0) -> str:
+    history_dir = conv_store.resolve(history_dir)
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
     solutions = []
@@ -308,6 +312,7 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
                   kb_dir: Path | None = None, client_names: list[str] | None = None,
                   goal_minutes: int = 0) -> str:
     """`/relatorio semana`: os mesmos números do mês, para 7 dias (sem o uso da IA, contado por mês)."""
+    history_dir = conv_store.resolve(history_dir)
     wanted = set(days)
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in wanted]
     solutions = []
@@ -395,6 +400,7 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
 def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
                  feedback_file: Path = FEEDBACK_FILE, reminders=None, monitors=None) -> str:
     """Painel do dia (`/hoje`): atendimentos, lembretes, monitores e avaliações."""
+    history_dir = conv_store.resolve(history_dir)
     day = f"{now:%Y-%m-%d}"
     conversations = sorted(history_dir.glob(f"{day}_*.md")) if history_dir.exists() else []
     questions = 0
@@ -449,6 +455,7 @@ def _question_tokens(question: str) -> frozenset:
 def frequent_questions(history_dir: Path, now: datetime, days: int = 30,
                        feedback_file: Path = FEEDBACK_FILE, top: int = 10) -> str:
     """Agrupa perguntas parecidas dos últimos `days` dias (`/frequentes`)."""
+    history_dir = conv_store.resolve(history_dir)
     since = (now - timedelta(days=days)).strftime("%Y-%m-%d")
     files = sorted(history_dir.glob("*.md")) if history_dir.exists() else []
     questions: list[tuple[str, frozenset]] = []

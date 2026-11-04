@@ -84,6 +84,43 @@ def check_postgres(settings: AppSettings) -> Result:
     return True, msg
 
 
+def check_appdb(settings: AppSettings) -> Result:
+    """Testa o banco do próprio SupAux: conecta, confere o schema e as permissões (sem criar nada)."""
+    from core import appdb
+
+    cfg = appdb.AppDbConfig.from_settings(settings)
+    problem = cfg.problem()
+    if problem:
+        return False, ("Informe o host do banco do SupAux." if not cfg.enabled
+                       else problem[0].upper() + problem[1:] + ".")
+    from core import team
+
+    db_ = appdb.AppDB(cfg, team.user_name(), team.machine_name())
+    try:
+        db_.connect()
+        info = db_.one("SELECT version() AS v, current_user AS u, "
+                       "has_database_privilege(current_user, current_database(), 'CREATE') AS can_create, "
+                       "EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = %s) AS has_schema",
+                       (cfg.schema,))
+        version = db_.scalar("SELECT coalesce(max(versao), 0) FROM schema_version") if info["has_schema"] else None
+    except appdb.AppDbError as exc:
+        if "schema_version" in str(exc):  # schema existe mas ainda sem tabelas
+            version = 0
+        else:
+            return False, str(exc)
+    finally:
+        db_.close()
+    short = " ".join(str(info["v"]).split()[:2])
+    if not info["has_schema"]:
+        if not info["can_create"]:
+            return False, (f"Conectado como {info['u']} ({short}), mas o schema `{cfg.schema}` não existe e este "
+                           "usuário não pode criá-lo: peça ao administrador (veja docs/BANCO_DE_DADOS.md).")
+        return True, (f"Conectado como {info['u']} ({short}). O schema `{cfg.schema}` ainda não existe: "
+                      "será criado quando você salvar e reabrir o SupAux.")
+    return True, (f"Conectado como {info['u']} ({short}). Schema `{cfg.schema}` na versão {version or 0} "
+                  f"(a mais nova é {appdb.MIGRATIONS[-1][0]}).")
+
+
 def check_smtp(settings: AppSettings) -> Result:
     if not settings.smtp_host:
         return False, "Informe o servidor SMTP."

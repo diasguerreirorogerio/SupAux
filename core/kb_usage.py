@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from core import appdb, storage
 from rag.retrieval import display_source
 
 log = logging.getLogger(__name__)
@@ -21,13 +22,23 @@ USAGE_FILE = Path("data/uso_base.jsonl")
 MAX_QUESTION = 300
 
 
-def record(question: str, sources: list[str], path: Path = USAGE_FILE, now: datetime | None = None) -> None:
+def record(question: str, sources: list[str], path: Path | None = None, now: datetime | None = None,
+           db=None) -> None:
     question = " ".join((question or "").split())
     if not question:
         return
     unique = list(dict.fromkeys(s for s in sources if s))
     entry = {"quando": (now or datetime.now()).isoformat(timespec="seconds"),
              "pergunta": question[:MAX_QUESTION], "fontes": unique}
+    db = db or appdb.backend(path, USAGE_FILE)
+    if db is not None:
+        try:
+            db.execute("INSERT INTO uso_base (analista, quando, pergunta, fontes) VALUES (%s, %s, %s, %s)",
+                       (db.analyst, entry["quando"], entry["pergunta"], unique))
+            return
+        except appdb.AppDbError as exc:
+            log.warning("Uso da base gravado em arquivo (banco indisponível): %s", exc)
+    path = path or USAGE_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as fh:
@@ -36,7 +47,21 @@ def record(question: str, sources: list[str], path: Path = USAGE_FILE, now: date
         log.warning("Não foi possível registrar o uso da base: %s", exc)
 
 
-def load(path: Path = USAGE_FILE) -> list[dict]:
+def load(path: Path | None = None, db=None) -> list[dict]:
+    db = db or appdb.backend(path, USAGE_FILE)
+    entries: list[dict] = []
+    if db is not None:
+        try:
+            rows = db.query("SELECT quando, pergunta, fontes FROM uso_base WHERE analista = %s "
+                            "ORDER BY quando, id", (db.analyst,))
+            entries = [{"quando": r["quando"].isoformat(timespec="seconds"), "pergunta": r["pergunta"],
+                        "fontes": list(r["fontes"])} for r in rows]
+        except appdb.AppDbError as exc:
+            log.warning("Uso da base do banco indisponível: %s", exc)
+    return entries + _load_file(path or USAGE_FILE)
+
+
+def _load_file(path: Path) -> list[dict]:
     entries = []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -52,19 +77,44 @@ def load(path: Path = USAGE_FILE) -> list[dict]:
     return entries
 
 
-def purge_old(days: int, path: Path = USAGE_FILE, now: datetime | None = None) -> int:
+def purge_old(days: int, path: Path | None = None, now: datetime | None = None, db=None) -> int:
     """Retenção: apaga registros com mais de `days` dias (0 = nunca)."""
-    if days <= 0 or not path.exists():
+    if days <= 0:
         return 0
     limit = ((now or datetime.now()) - timedelta(days=days)).isoformat()
-    entries = load(path)
+    removed = 0
+    db = db or appdb.backend(path, USAGE_FILE)
+    if db is not None:
+        try:
+            removed += db.execute("DELETE FROM uso_base WHERE analista = %s AND quando < %s", (db.analyst, limit))
+        except appdb.AppDbError as exc:
+            log.warning("Retenção do uso da base não rodou: %s", exc)
+    path = path or USAGE_FILE
+    if not path.exists():
+        return removed
+    entries = _load_file(path)
     keep = [e for e in entries if str(e.get("quando", "")) >= limit]
     if len(keep) == len(entries):
-        return 0
+        return removed
     tmp = path.with_suffix(".tmp")
     tmp.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in keep), encoding="utf-8")
     tmp.replace(path)
-    return len(entries) - len(keep)
+    return removed + len(entries) - len(keep)
+
+
+@storage.importer("uso da base")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / USAGE_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    entries = _load_file(path)
+    with db.transaction() as tx:
+        for e in entries:
+            tx.execute("INSERT INTO uso_base (analista, quando, pergunta, fontes) VALUES (%s, %s, %s, %s)",
+                       (db.analyst, e.get("quando") or datetime.now().isoformat(timespec="seconds"),
+                        str(e.get("pergunta", ""))[:MAX_QUESTION], [str(x) for x in e["fontes"]]))
+    storage.finish(db, path)
+    return len(entries)
 
 
 def _norm(text: str) -> str:

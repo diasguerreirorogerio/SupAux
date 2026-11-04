@@ -11,6 +11,8 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from core import conversations
+
 MAX_RESULTS = 15
 
 
@@ -66,11 +68,19 @@ def parse_period(term: str, today: date) -> tuple[str, date | None, date | None,
     return rest, today.replace(day=1), today, "este mês"
 
 
+def _others(files: list, current) -> list:
+    """Tira a conversa atual da lista (comparando pelo nome, que vale para arquivo e banco)."""
+    if current is None:
+        return files
+    stem = getattr(current, "stem", None) or Path(current).stem
+    return [f for f in files if f.stem != stem]
+
+
 def history_report(directory: Path, term: str = "", current: Path | None = None,
                    today: date | None = None) -> str:
+    directory = conversations.resolve(directory)
     files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
-    if current is not None:  # a conversa atual não interessa na lista
-        files = [f for f in files if f.resolve() != Path(current).resolve()]
+    files = _others(files, current)  # a conversa atual não interessa na lista
     if not files:
         return ("Nenhuma conversa anterior salva ainda. O histórico fica em "
                 f"`{directory}` (opção em Configurações → Geral).")
@@ -160,10 +170,9 @@ def parse_conversation(path: Path) -> list[tuple[str, str, str]]:
 
 def recent_conversations(directory: Path, current: Path | None = None,
                          limit: int = 10) -> list[Path]:
+    directory = conversations.resolve(directory)
     files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
-    if current is not None:
-        files = [f for f in files if f.resolve() != Path(current).resolve()]
-    return files[:limit]
+    return _others(files, current)[:limit]
 
 
 def continue_menu(directory: Path, current: Path | None = None) -> str:
@@ -183,6 +192,7 @@ def continue_menu(directory: Path, current: Path | None = None) -> str:
 
 def purge_old(directory: Path, days: int, now: datetime | None = None) -> int:
     """Apaga conversas com mais de `days` dias (retenção/LGPD). 0 = nunca apaga."""
+    directory = conversations.resolve(directory)
     if days <= 0 or not directory.exists():
         return 0
     limit = (now or datetime.now()).timestamp() - days * 86400

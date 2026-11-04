@@ -18,6 +18,8 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from core import appdb, storage
+
 log = logging.getLogger(__name__)
 
 LOG_FILE = Path("data/consultas_executadas.jsonl")
@@ -29,8 +31,9 @@ SOURCES = {"ia": "IA", "sql": "/sql", "rodar": "/rodar"}
 
 class QueryLog:
     def __init__(self, path: Path = LOG_FILE, enabled: bool = True,
-                 team_file: Path | None = None, user: str = "", machine: str = ""):
+                 team_file: Path | None = None, user: str = "", machine: str = "", db=None):
         self.path = Path(path)
+        self.db = db  # banco do SupAux: guarda tudo (pessoal + auditoria central)
         self.enabled = enabled
         self.team_file = Path(team_file) if team_file else None
         self.user, self.machine = user, machine
@@ -46,6 +49,8 @@ class QueryLog:
             "truncado": bool(getattr(result, "truncated", False)),
             "ms": elapsed_ms, "erro": error or "",
         }
+        if self.db is not None and self._record_db(entry, now or datetime.now()):
+            return
         if self.enabled:
             _append_bounded(self.path, entry, MAX_ENTRIES)
         if self.team_file is not None:
@@ -53,14 +58,54 @@ class QueryLog:
                             dict(entry, usuario=self.user, maquina=self.machine),
                             MAX_TEAM_ENTRIES)
 
+    def _record_db(self, entry: dict, when: datetime) -> bool:
+        from psycopg.types.json import Jsonb
+
+        db = self.db
+        try:
+            db.execute("INSERT INTO consultas_executadas (analista, maquina, quando, origem, banco, sql, parametros, "
+                       "linhas, truncado, ms, erro, pessoal) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                       (db.analyst, db.machine, when.replace(microsecond=0), entry["origem"], entry["banco"],
+                        entry["sql"], Jsonb(entry["parametros"]), entry["linhas"], entry["truncado"], entry["ms"],
+                        entry["erro"], self.enabled))
+            if self.enabled:  # histórico pessoal limitado; a auditoria (todas as linhas) não perde nada
+                db.execute("UPDATE consultas_executadas SET pessoal = false WHERE pessoal AND analista = %s AND id NOT IN "
+                           "(SELECT id FROM consultas_executadas WHERE pessoal AND analista = %s "
+                           "ORDER BY id DESC LIMIT %s)", (db.analyst, db.analyst, MAX_ENTRIES))
+            return True
+        except appdb.AppDbError as exc:
+            log.warning("Consulta registrada em arquivo (banco indisponível): %s", exc)
+            return False
+
+    @staticmethod
+    def _from_row(r: dict) -> dict:
+        return {"quando": r["quando"].strftime("%d/%m/%Y %H:%M:%S"), "origem": r["origem"], "banco": r["banco"],
+                "sql": r["sql"], "parametros": dict(r["parametros"]), "linhas": r["linhas"],
+                "truncado": r["truncado"], "ms": r["ms"], "erro": r["erro"],
+                "usuario": r["analista"], "maquina": r["maquina"]}
+
     def _lines(self) -> list[str]:
         return _read_lines(self.path)
 
     def entries(self) -> list[dict]:
+        if self.db is not None:
+            try:
+                rows = self.db.query("SELECT * FROM consultas_executadas WHERE analista = %s AND pessoal "
+                                     "ORDER BY id DESC LIMIT %s", (self.db.analyst, MAX_ENTRIES))
+                return [self._from_row(r) for r in reversed(rows)] + _parse(self._lines())
+            except appdb.AppDbError as exc:
+                log.warning("Consultas do banco indisponíveis: %s", exc)
         return _parse(self._lines())
 
     def team_entries(self) -> list[dict]:
         """Auditoria de toda a equipe, da mais antiga para a mais recente."""
+        if self.db is not None:
+            try:
+                rows = self.db.query("SELECT * FROM consultas_executadas ORDER BY id DESC LIMIT %s",
+                                     (MAX_TEAM_ENTRIES,))
+                return [self._from_row(r) for r in reversed(rows)]
+            except appdb.AppDbError as exc:
+                log.warning("Auditoria do banco indisponível: %s", exc)
         if self.team_file is None:
             return []
         try:
@@ -140,7 +185,7 @@ def purge_file(path: Path, days: int, now: datetime | None = None) -> int:
 
 def team_report(qlog: QueryLog, term: str = "") -> str:
     """`/consultas-executadas equipe [analista]`: auditoria central (pasta da equipe)."""
-    if qlog.team_file is None:
+    if qlog.team_file is None and qlog.db is None:
         return ("A auditoria da equipe usa a pasta compartilhada, que não está configurada "
                 "(Configurações → IA / RAG → Pasta da equipe).")
     entries = qlog.team_entries()[::-1]
@@ -159,8 +204,8 @@ def team_report(qlog: QueryLog, term: str = "") -> str:
                      f"{SOURCES.get(e['origem'], e['origem'])} | {e.get('banco') or '—'} | "
                      f"{_result_text(e)} | `{sql.replace('|', '¦')}` |")
     if len(entries) > SHOWN * 2:
-        lines.append(f"\n*Mostrando {SHOWN * 2} de {len(entries)}. Os arquivos completos "
-                     f"ficam em `{qlog.team_file.parent}`.*")
+        where = "no banco do SupAux" if qlog.db is not None else f"em `{qlog.team_file.parent}`"
+        lines.append(f"\n*Mostrando {SHOWN * 2} de {len(entries)}. O registro completo fica {where}.*")
     return "\n".join(lines)
 
 
@@ -209,3 +254,36 @@ def report(qlog: QueryLog, arg: str = "") -> str:
     if len(numbered) > SHOWN:
         lines.append(f"\n*Mostrando {SHOWN} de {len(numbered)}.*")
     return "\n".join(lines)
+
+
+def purge_database(db, days: int, now: datetime | None = None) -> int:
+    """Retenção (LGPD): apaga da auditoria as consultas DESTE analista com mais de `days` dias."""
+    if days <= 0:
+        return 0
+    limit = (now or datetime.now()) - timedelta(days=days)
+    try:
+        return db.execute("DELETE FROM consultas_executadas WHERE analista = %s AND quando < %s",
+                          (db.analyst, limit))
+    except appdb.AppDbError as exc:
+        log.warning("Retenção da auditoria não rodou: %s", exc)
+        return 0
+
+
+@storage.importer("consultas executadas")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / LOG_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    from psycopg.types.json import Jsonb
+
+    entries = _parse(_read_lines(path))
+    with db.transaction() as tx:
+        for e in entries:
+            tx.execute("INSERT INTO consultas_executadas (analista, maquina, quando, origem, banco, sql, parametros, "
+                       "linhas, truncado, ms, erro, pessoal) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true)",
+                       (db.analyst, db.machine, _when(e.get("quando", "")) if e.get("quando") else datetime.now(),
+                        e.get("origem", "sql"), e.get("banco", ""), e.get("sql", ""),
+                        Jsonb(e.get("parametros") or {}), e.get("linhas"), bool(e.get("truncado")),
+                        int(e.get("ms") or 0), e.get("erro", "")))
+    storage.finish(db, path)
+    return len(entries)

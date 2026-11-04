@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.71.0"
+APP_VERSION = "0.72.0"
 
 
 @dataclass
@@ -64,6 +64,13 @@ class AppSettings:
     email_default_to: str = ""
     ticket_webhook_url: str = ""  # sistema de chamados (POST JSON); token em TICKET_TOKEN (.env)
     email_allowed_domains: str = ""  # ex.: "empresa.com, cliente.com.br"; vazio = qualquer
+    # Banco do próprio SupAux (PostgreSQL central: conversas, lembretes, notas...); senha em SUPAUX_APP_DB_PASSWORD (.env)
+    app_db_host: str = ""            # vazio = sem banco: usa os arquivos em data\\
+    app_db_port: int = 5432
+    app_db_name: str = "supaux"
+    app_db_user: str = "supaux_app"
+    app_db_schema: str = "supaux"
+    app_db_sslmode: str = "prefer"
 
     @classmethod
     def load(cls) -> "AppSettings":

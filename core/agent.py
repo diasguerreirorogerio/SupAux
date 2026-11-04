@@ -35,7 +35,8 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import kb_usage
+from core import conversations, kb_usage, storage
+from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
 from core.privacy import mask_sensitive
@@ -165,6 +166,8 @@ class HybridAgent:
         self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
+        self.appdb, self.appdb_problem = appdb_module.open_from_settings(settings)
+        appdb_module.set_current(self.appdb)  # reminders, feedback etc. usam o banco em uso
         self.usage = UsageTracker()
         self._history_file: Path | None = None
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
@@ -177,7 +180,7 @@ class HybridAgent:
         self.query_log = query_log.QueryLog(
             enabled=settings.save_history,
             team_file=team.audit_file(Path(team_folder)) if team_folder else None,
-            user=team.user_name(), machine=team.machine_name())
+            user=team.user_name(), machine=team.machine_name(), db=self.appdb)
         db.audit_hook = self.query_log.record  # /consultas-executadas
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
@@ -237,6 +240,15 @@ class HybridAgent:
         if renewed:
             self._license_cache = None
             notices.append(renewed)
+        if self.appdb is not None:
+            imported = storage.migrate_all(self.appdb)
+            moved = sum(n for n in imported.values() if n > 0)
+            if moved:
+                notices.append(f"📥 {moved} registro(s) dos arquivos antigos de `data\\` foram importados "
+                               "para o banco do SupAux (os arquivos ficaram em `data\\importados\\`).")
+        if self.appdb is None and self.appdb_problem:
+            notices.append(f"⚠ **Banco do SupAux fora do ar** — {self.appdb_problem}. Usando os arquivos em "
+                           "`data\\` até ele voltar (`/armazenamento` mostra a situação).")
         status = self._license()
         if status.state != "livre":
             licensing.register_seat(self._team_dir(""), team.user_name(), team.machine_name())
@@ -263,6 +275,8 @@ class HybridAgent:
         inbox = handoff.notice(handoff.pending(self._team_dir(""), team.user_name()))
         if inbox:
             notices.append(inbox)
+        if self.appdb is not None:
+            query_log.purge_database(self.appdb, self.settings.team_retention_days)
         purged = team.purge_own(self._team_dir(""), self.settings.team_retention_days)
         if purged["auditoria"] or purged["caixa"]:
             notices.append(f"🧹 Pasta da equipe: {purged['auditoria']} consulta(s) da auditoria e "
@@ -466,6 +480,8 @@ class HybridAgent:
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
+            "/armazenamento": (None, lambda arg: storage.command(self.appdb, self.appdb_problem,
+                                                                 self.settings, arg)),
             "/monitorar": (None, lambda arg: monitors.create(self.monitors, arg, self._queries())),
             "/monitores": (None, lambda arg: monitors.report(self.monitors, arg)),
             # atendimento
@@ -960,7 +976,7 @@ class HybridAgent:
         if self._history_file is not None and only_continue:
             try:
                 self._history_file.unlink()
-            except OSError:
+            except (OSError, appdb_module.AppDbError):
                 pass
         self.transcript = list(entries)
         self._history_file = path  # as próximas mensagens continuam no mesmo arquivo
@@ -1453,19 +1469,9 @@ class HybridAgent:
             self._append_history(stamp, who, text)
 
     def _append_history(self, stamp: str, who: str, text: str) -> None:
-        """Grava a conversa em data/conversas/AAAA-MM-DD_HHMMSS.md (uma por conversa)."""
+        """Grava a conversa no banco do SupAux (uma por conversa) ou em data/conversas/AAAA-MM-DD_HHMMSS.md."""
         try:
-            if self._history_file is None:
-                HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-                stem = f"{datetime.now():%Y-%m-%d_%H%M%S}"
-                path, n = HISTORY_DIR / f"{stem}.md", 2
-                while path.exists():  # duas conversas no mesmo segundo não se misturam
-                    path, n = HISTORY_DIR / f"{stem}_{n}.md", n + 1
-                self._history_file = path
-                self._history_file.write_text(
-                    f"# Atendimento SupAux — {datetime.now():%d/%m/%Y %H:%M}\n\n", encoding="utf-8")
-            with self._history_file.open("a", encoding="utf-8") as fh:
-                fh.write(f"### {who} — {stamp}\n\n{text}\n\n")
+            self._history_file = conversations.append_message(self._history_file, who, stamp, text, HISTORY_DIR)
         except OSError as exc:  # histórico é um extra: nunca atrapalha o atendimento
             log.warning("Não foi possível salvar o histórico: %s", exc)
 

@@ -8,12 +8,16 @@ Cada cliente vira um arquivo `data/notas/<nome>.md`, legível e editável à mã
 """
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+from core import appdb, storage
 from core.export import slugify
+
+log = logging.getLogger(__name__)
 
 NOTES_DIR = Path("data/notas")
 _ENTRY = re.compile(r"^- \*\*(.+?)\*\* — (.*)$")
@@ -37,10 +41,18 @@ class NoteBook:
     junta tudo em ordem de data, com o nome de quem anotou."""
 
     def __init__(self, local: Path = NOTES_DIR, team: Path | None = None,
-                 author: str | None = None):
+                 author: str | None = None, db=None):
         self.local = Path(local)
         self.team = Path(team) if team else None
         self._author = author
+        self._db_fixed = db
+
+    @property
+    def db(self):
+        """Banco do SupAux: as notas ficam lá, compartilhadas por todos os analistas."""
+        if self._db_fixed is not None:
+            return self._db_fixed
+        return appdb.backend(self.local, NOTES_DIR)
 
     @property
     def author(self) -> str:
@@ -58,9 +70,20 @@ class NoteBook:
             return USAGE
         if _path(name, self.local) is None:
             return f"⚠ Nome de cliente inválido: `{name}`. " + USAGE
-        title = self.load(name)[0] if self.load(name)[1] else name
+        loaded = self.load(name)
+        title = loaded[0] if loaded[1] else name
         warning = ""
-        if self.team is not None:
+        db = self.db
+        if db is not None:
+            try:
+                db.execute("INSERT INTO notas (chave, cliente, analista, quando, texto) VALUES (%s, %s, %s, %s, %s)",
+                           (slugify(name), title, db.analyst, now.replace(microsecond=0), text))
+                return (f"📝 Nota registrada para **{title}** e compartilhada com a equipe. "
+                        f"Veja com `/cliente {name}`.")
+            except appdb.AppDbError as exc:
+                log.warning("Nota gravada em arquivo (banco indisponível): %s", exc)
+                warning = " ⚠ Banco do SupAux indisponível: a nota ficou só neste computador."
+        if self.team is not None and db is None:
             path = self.team / slugify(name) / f"{self.author}.md"
             try:
                 _append(path, title, now, text)
@@ -87,9 +110,26 @@ class NoteBook:
                 pass
         return files
 
+    def _db_rows(self, name: str) -> list[dict] | None:
+        db = self.db
+        if db is None:
+            return None
+        try:
+            return db.query("SELECT cliente, analista, quando, texto FROM notas WHERE chave = %s "
+                            "ORDER BY quando, id", (slugify(name),))
+        except appdb.AppDbError as exc:
+            log.warning("Notas do banco indisponíveis: %s", exc)
+            return None
+
     def load(self, name: str) -> tuple[str, list[tuple[str, str]]]:
         """(nome como foi cadastrado, [(quando, texto), ...]) em ordem de data."""
         title, merged = "", []
+        rows = self._db_rows(name)
+        if rows:
+            me = self.db.analyst
+            title = rows[0]["cliente"]
+            merged = [(f"{r['quando']:%d/%m/%Y %H:%M}",
+                       r["texto"] + (f" *({r['analista']})*" if r["analista"] != me else "")) for r in rows]
         for path, author in self._files(name):
             file_title, entries = _read_entries(path)
             title = title or file_title
@@ -110,6 +150,12 @@ class NoteBook:
     def keys(self) -> list[str]:
         """Identificadores (slug) dos clientes com notas, locais ou da equipe."""
         keys = set()
+        db = self.db
+        if db is not None:
+            try:
+                keys |= {r["chave"] for r in db.query("SELECT DISTINCT chave FROM notas")}
+            except appdb.AppDbError as exc:
+                log.warning("Notas do banco indisponíveis: %s", exc)
         if self.local.exists():
             keys |= {p.stem for p in self.local.glob("*.md")}
         if self.team is not None:
@@ -125,6 +171,9 @@ class NoteBook:
     def raw_text(self, key: str) -> str:
         """Todo o texto das notas do cliente (para a busca do /procurar)."""
         parts = []
+        rows = self._db_rows(key)
+        if rows:
+            parts.append("\n".join(r["texto"] for r in rows))
         for path, _ in self._files(key):
             try:
                 parts.append(path.read_text(encoding="utf-8"))
@@ -223,3 +272,31 @@ def client_names(directory: Path = NOTES_DIR) -> list[str]:
 
 def clients_catalog(directory: Path = NOTES_DIR) -> str:
     return NoteBook(directory).catalog()
+
+
+@storage.importer("notas de clientes")
+def import_files(db, data_dir: Path) -> int:
+    """data/notas/*.md (e as suas notas na pasta da equipe) -> tabela notas, compartilhada."""
+    return import_notes(db, data_dir / NOTES_DIR.name)
+
+
+def import_notes(db, folder: Path, team: Path | None = None, author: str | None = None) -> int:
+    count = 0
+    sources = []
+    if folder.is_dir():
+        sources += [(p, db.analyst) for p in sorted(folder.glob("*.md"))]
+    if team is not None and team.is_dir():
+        mine = author or db.analyst
+        sources += [(p, mine) for p in sorted(team.glob(f"*/{mine}.md"))]
+    for path, owner in sources:
+        if not storage.begin(db, path):
+            continue
+        title, entries = _read_entries(path)
+        with db.transaction() as tx:
+            for when, text in entries:
+                tx.execute("INSERT INTO notas (chave, cliente, analista, quando, texto) VALUES (%s, %s, %s, %s, %s)",
+                           (slugify(title or path.stem), title or path.stem, owner,
+                            min(_when_key(when), datetime.now()), text))
+        storage.finish(db, path)
+        count += len(entries)
+    return count
