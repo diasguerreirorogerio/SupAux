@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from core import appdb
 from core.team import _slug
 
 log = logging.getLogger(__name__)
@@ -31,12 +32,13 @@ SHOWN = 15
 
 @dataclass
 class Item:
-    path: Path
+    path: Path | None  # arquivo na pasta da equipe; None quando o item veio do banco do SupAux
     sender: str
     when: str
     kind: str
     text: str
     due: str = ""  # lembrete: "dd/mm/aaaa hh:mm"
+    id: int | None = None  # linha da tabela `caixa`
 
     @property
     def due_dt(self) -> datetime | None:
@@ -51,9 +53,20 @@ def _folder(team_dir: Path, recipient: str) -> Path:
 
 
 def known_analysts(team_dir: Path) -> set[str]:
-    """Quem já usou o SupAux com esta pasta (auditoria, notas e caixa de entrada)."""
-    base = Path(team_dir)
+    """Quem já usou o SupAux com esta pasta ou banco (auditoria, notas e caixa de entrada)."""
     names: set[str] = set()
+    db = appdb.current()
+    if db is not None:
+        try:
+            rows = db.query("SELECT analista AS n FROM estado UNION SELECT analista FROM consultas_executadas "
+                            "UNION SELECT analista FROM notas UNION SELECT destinatario FROM caixa "
+                            "UNION SELECT remetente FROM caixa")
+            names |= {r["n"] for r in rows}
+        except appdb.AppDbError as exc:
+            log.warning("Lista de analistas do banco indisponível: %s", exc)
+    if team_dir is None:
+        return {_slug(n) for n in names if n}
+    base = Path(team_dir)
     try:
         names |= {p.name.rsplit("_", 1)[0] for p in (base / "auditoria").glob("*.jsonl")}
         names |= {p.stem for p in (base / "notas").glob("*/*.md")}
@@ -63,10 +76,21 @@ def known_analysts(team_dir: Path) -> set[str]:
     return {_slug(n) for n in names if n}
 
 
-def send(team_dir: Path, sender: str, recipient: str, kind: str, text: str,
-         due: datetime | None = None, now: datetime | None = None) -> Path:
-    """Grava o envio como um arquivo novo; levanta OSError se a pasta não estiver acessível."""
+def send(team_dir: Path | None, sender: str, recipient: str, kind: str, text: str,
+         due: datetime | None = None, now: datetime | None = None) -> Path | int:
+    """Grava o envio no banco do SupAux (devolve o id) ou como um arquivo novo na pasta da equipe.
+
+    Levanta OSError (pasta inacessível) ou AppDbError (banco inacessível)."""
     now = now or datetime.now()
+    db = appdb.current()
+    if db is not None:
+        row = db.one("INSERT INTO caixa (remetente, destinatario, quando, tipo, texto, para_quando) "
+                     "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                     (_slug(sender), _slug(recipient), now.replace(microsecond=0), kind,
+                      text.strip()[:MAX_TEXT], f"{due:%d/%m/%Y %H:%M}" if due else ""))
+        return int(row["id"])
+    if team_dir is None:
+        raise OSError("a pasta da equipe não está configurada")
     folder = _folder(team_dir, recipient)
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"{now:%Y%m%d_%H%M%S}_{_slug(sender)}"
@@ -85,6 +109,20 @@ def send(team_dir: Path, sender: str, recipient: str, kind: str, text: str,
 
 def pending(team_dir: Path | None, me: str) -> list[Item]:
     """Itens ainda não lidos para `me`, do mais antigo para o mais novo."""
+    db = appdb.current()
+    found: list[Item] = []
+    if db is not None:
+        try:
+            rows = db.query("SELECT * FROM caixa WHERE destinatario = %s AND NOT lido ORDER BY id", (_slug(me),))
+            found = [Item(None, r["remetente"], f"{r['quando']:%d/%m/%Y %H:%M}", r["tipo"], r["texto"],
+                          r["para_quando"], int(r["id"])) for r in rows]
+        except appdb.AppDbError as exc:
+            log.warning("Caixa de entrada do banco indisponível: %s", exc)
+    return found + _pending_files(team_dir, me)
+
+
+def _pending_files(team_dir: Path | None, me: str) -> list[Item]:
+    """Itens em arquivo na pasta da equipe (inclusive os deixados lá enquanto o banco estava fora do ar)."""
     if team_dir is None:
         return []
     folder = _folder(team_dir, me)
@@ -105,6 +143,14 @@ def pending(team_dir: Path | None, me: str) -> list[Item]:
 
 
 def mark_read(item: Item) -> None:
+    if item.id is not None:
+        db = appdb.current()
+        try:
+            if db is not None:
+                db.execute("UPDATE caixa SET lido = true, lido_em = now() WHERE id = %s", (item.id,))
+        except appdb.AppDbError as exc:
+            log.warning("Não foi possível marcar como lido: %s", exc)
+        return
     target = item.path.parent / READ_DIR
     try:
         target.mkdir(exist_ok=True)
@@ -128,9 +174,10 @@ def notice(items: list[Item]) -> str:
 
 def inbox_report(team_dir: Path | None, me: str, arg: str = "") -> str:
     """`/recebidos [nº | limpar]`."""
-    if team_dir is None:
+    if team_dir is None and appdb.current() is None:
         return ("A caixa de entrada usa a pasta da equipe, que não está configurada "
-                "(Configurações → IA / RAG → Pasta da equipe).")
+                "(Configurações → IA / RAG → Pasta da equipe), ou o banco do SupAux "
+                "(Configurações → Banco do SupAux).")
     items = pending(team_dir, me)[::-1]  # mais recentes primeiro
     arg = arg.strip().lower()
     if not items:
@@ -157,3 +204,22 @@ def inbox_report(team_dir: Path | None, me: str, arg: str = "") -> str:
         lines.append(f"| {i} | {item.sender} | {item.when} | {kind_label(item)} | "
                      f"{start.replace('|', '¦')} |")
     return "\n".join(lines)
+
+
+def import_inbox(db, team_dir: Path | None, me: str) -> int:
+    """Itens que colegas deixaram para `me` na pasta da equipe entram na caixa do banco (e saem da pasta)."""
+    if team_dir is None:
+        return 0
+    count = 0
+    for item in _pending_files(team_dir, me):
+        try:
+            due = item.due_dt
+            db.execute("INSERT INTO caixa (remetente, destinatario, quando, tipo, texto, para_quando) "
+                       "VALUES (%s, %s, %s, %s, %s, %s)",
+                       (item.sender, _slug(me), datetime.strptime(item.when, "%d/%m/%Y %H:%M"), item.kind,
+                        item.text, f"{due:%d/%m/%Y %H:%M}" if due else ""))
+        except (ValueError, appdb.AppDbError):
+            continue
+        mark_read(item)
+        count += 1
+    return count

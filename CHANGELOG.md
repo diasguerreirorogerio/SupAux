@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.73.0
+- Com o banco do SupAux configurado, `/passar`, `/lembrar-para` e `/recebidos` passam pelo banco: não precisa mais de pasta compartilhada. O colega recebe ao abrir o SupAux ou na hora, pelo aviso da bandeja, e o que ficou em arquivo na pasta da equipe entra na caixa do banco sozinho.
+- O `/painel-equipe` lê as notas e as consultas do banco (de todos os analistas), também sem a pasta da equipe, e a checagem de "quem já usou o SupAux" vem do banco.
+- Sem banco, nada muda: a pasta da equipe continua funcionando como antes.
+
 ## 0.72.0
 - Os dados do próprio SupAux podem ficar em um banco PostgreSQL (o servidor central da equipe) em vez de arquivos. Configure em **Configurações → Banco do SupAux** (host, porta, banco, usuário, schema) e ponha a senha em `SUPAUX_APP_DB_PASSWORD` no `.env`. É um banco à parte do banco do cliente: a IA e os comandos `/sql` e `/rodar` nunca chegam nele.
 - O SupAux cria o schema e as tabelas sozinho e as atualiza nas versões novas (migrações numeradas, seguras mesmo com vários analistas abrindo ao mesmo tempo). O passo a passo para o administrador está em `docs/BANCO_DE_DADOS.md`.

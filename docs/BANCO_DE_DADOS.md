@@ -19,6 +19,7 @@ compartilham o mesmo servidor, cada um com os seus dados (identificados pelo usu
 | `monitores`, `atalhos` | monitores de consulta e atalhos de comando | só o analista |
 | `notas` | notas de clientes (aparece o nome de quem anotou) | **toda a equipe** |
 | `consultas_executadas` | o que rodou no banco do cliente, inclusive pela IA | o analista vê as dele; `/consultas-executadas equipe` mostra a auditoria de todos |
+| `caixa` | `/passar` e `/lembrar-para`: o que colegas enviaram | o destinatário (e `/painel-equipe` mostra a atividade de todos) |
 | `estado` | pequenos registros (lacunas encerradas, versão vista) | só o analista |
 | `schema_version`, `arquivos_importados` | controle das migrações e das importações | — |
 

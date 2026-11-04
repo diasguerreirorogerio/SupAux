@@ -272,6 +272,8 @@ class HybridAgent:
         newer = team.newer_version(self._team_dir(""), APP_VERSION)
         if newer:
             notices.append(newer)
+        if self.appdb is not None:  # o que colegas deixaram em arquivo entra na caixa do banco
+            handoff.import_inbox(self.appdb, self._team_dir(""), team.user_name())
         inbox = handoff.notice(handoff.pending(self._team_dir(""), team.user_name()))
         if inbox:
             notices.append(inbox)
@@ -1064,18 +1066,19 @@ class HybridAgent:
         folder = self.settings.team_folder.strip()
         return Path(folder) / sub if folder else None
 
-    def _colleague(self, name: str) -> tuple[Path, str] | str:
-        """(pasta da equipe, analista) ou a mensagem de erro para o chat."""
+    def _colleague(self, name: str) -> tuple[Path | None, str] | str:
+        """(pasta da equipe ou None com o banco do SupAux, analista) ou a mensagem de erro para o chat."""
         folder = self._team_dir("")
-        if folder is None:
+        if folder is None and self.appdb is None:
             return ("Isto usa a pasta da equipe, que não está configurada "
-                    "(Configurações → IA / RAG → Pasta da equipe).")
+                    "(Configurações → IA / RAG → Pasta da equipe), ou o banco do SupAux "
+                    "(Configurações → Banco do SupAux).")
         who = team._slug(name)
         if who == team.user_name():
             return "Escolha um colega: isto enviaria para você mesmo."
         return folder, who
 
-    def _unknown_note(self, folder: Path, who: str) -> str:
+    def _unknown_note(self, folder: Path | None, who: str) -> str:
         if who in handoff.known_analysts(folder):
             return ""
         return (f"\n\n*⚠ Não encontrei `{who}` entre quem já usou o SupAux nesta pasta. "
@@ -1103,8 +1106,8 @@ class HybridAgent:
             parts += ["", self._summarize()]
         try:
             handoff.send(folder, team.user_name(), who, handoff.KIND_ATTENDANCE, "\n".join(parts))
-        except OSError as exc:
-            return f"⚠ Não foi possível enviar: a pasta da equipe não respondeu ({exc})."
+        except (OSError, appdb_module.AppDbError) as exc:
+            return f"⚠ Não foi possível enviar: {exc}."
         return (f"📨 Atendimento enviado para **{who}** (resumo{' e recado' if message.strip() else ''}). "
                 "A pessoa vê ao abrir o SupAux ou com `/recebidos`." + unknown)
 
@@ -1128,17 +1131,18 @@ class HybridAgent:
         try:
             handoff.send(folder, team.user_name(), who, handoff.KIND_REMINDER,
                          f"{text.strip()} (de {team.user_name()})", due=when)
-        except OSError as exc:
-            return f"⚠ Não foi possível enviar: a pasta da equipe não respondeu ({exc})."
+        except (OSError, appdb_module.AppDbError) as exc:
+            return f"⚠ Não foi possível enviar: {exc}."
         return (f"⏰ Lembrete enviado para **{who}** para **{when:%d/%m %H:%M}**: "
                 f"{text.strip()}" + unknown)
 
     def _team_panel(self, arg: str) -> str:
         """/painel-equipe [hoje|semana|mes|N]: visão do gestor (pasta da equipe)."""
         folder = self._team_dir("")
-        if folder is None:
+        if folder is None and self.appdb is None:
             return ("O painel usa a pasta da equipe, que não está configurada "
-                    "(Configurações → IA / RAG → Pasta da equipe).")
+                    "(Configurações → IA / RAG → Pasta da equipe), ou o banco do SupAux "
+                    "(Configurações → Banco do SupAux).")
         period = team_panel.parse_period(arg)
         if isinstance(period, str):
             return period
