@@ -15,7 +15,6 @@ Abrir uma conversa pelo link do histórico grava uma cópia só para leitura em 
 from __future__ import annotations
 
 import logging
-import re
 from datetime import datetime
 from functools import total_ordering
 from pathlib import Path

@@ -1,5 +1,5 @@
 """Histórico de conversas no banco do SupAux (e os relatórios que o leem)."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest

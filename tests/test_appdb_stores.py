@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core import appdb, feedback, kb_usage, knowledge_gaps, reminders, storage, usage
+from core import appdb, feedback, kb_usage, knowledge_gaps, reminders, usage
 from tests.conftest import pg_settings
 
 needs_pg = pytest.mark.skipif(pg_settings() is None, reason="SUPAUX_TEST_PG_HOST não definido")
