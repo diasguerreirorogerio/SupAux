@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Iterator
@@ -25,6 +26,7 @@ DSN_ENV = "SUPAUX_APP_DB_DSN"  # alternativa: string de conexão completa
 DEFAULT_SCHEMA = "supaux"
 CONNECT_TIMEOUT_S = 5
 STATEMENT_TIMEOUT_MS = 15_000
+DOWN_COOLDOWN_S = 20.0  # depois de uma queda, espera isto antes de tentar o servidor de novo
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 _LOCK_KEY = 727_274  # trava de aviso do PostgreSQL: duas instâncias não migram ao mesmo tempo
 
@@ -85,6 +87,44 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             importado  timestamptz NOT NULL DEFAULT now()
         );
     """),
+    (2, "lembretes_avaliacoes_uso", """
+        CREATE TABLE lembretes (
+            analista  text NOT NULL,
+            numero    int  NOT NULL,
+            quando    timestamp NOT NULL,
+            texto     text NOT NULL,
+            repeticao text NOT NULL DEFAULT '',
+            criado    timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY (analista, numero)
+        );
+        CREATE INDEX lembretes_quando ON lembretes (analista, quando);
+        CREATE TABLE avaliacoes (
+            id        bigserial PRIMARY KEY,
+            analista  text NOT NULL,
+            maquina   text NOT NULL DEFAULT '',
+            quando    timestamp NOT NULL,
+            avaliacao text NOT NULL,
+            pergunta  text NOT NULL,
+            resposta  text NOT NULL DEFAULT ''
+        );
+        CREATE INDEX avaliacoes_analista ON avaliacoes (analista, quando);
+        CREATE TABLE uso_base (
+            id       bigserial PRIMARY KEY,
+            analista text NOT NULL,
+            quando   timestamp NOT NULL,
+            pergunta text NOT NULL,
+            fontes   text[] NOT NULL DEFAULT '{}'
+        );
+        CREATE INDEX uso_base_analista ON uso_base (analista, quando);
+        CREATE TABLE uso_ia (
+            analista text NOT NULL,
+            mes      text NOT NULL,
+            entrada  bigint NOT NULL DEFAULT 0,
+            saida    bigint NOT NULL DEFAULT 0,
+            chamadas bigint NOT NULL DEFAULT 0,
+            PRIMARY KEY (analista, mes)
+        );
+    """),
 ]
 
 
@@ -114,6 +154,8 @@ class AppDB:
         self._password = password
         self._conn = None
         self._lock = threading.RLock()
+        self._down_until = 0.0  # depois de uma queda, não insiste por um tempo (a interface não congela)
+        self._down_reason = ""
 
     # --------------------------------- conexão --------------------------------- #
     def _kwargs(self) -> dict[str, Any]:
@@ -158,6 +200,10 @@ class AppDB:
                     pass
                 self._conn = None
 
+    def _mark_down(self, reason: str) -> None:
+        self._down_reason = f"banco do SupAux indisponível: {reason}"
+        self._down_until = time.monotonic() + DOWN_COOLDOWN_S
+
     def _live(self):
         if self._conn is None or self._conn.closed:
             self.connect()
@@ -168,13 +214,21 @@ class AppDB:
         import psycopg
 
         with self._lock:
+            if time.monotonic() < self._down_until:
+                raise AppDbError(self._down_reason)
             for attempt in (1, 2):
                 try:
-                    return action(self._live())
+                    result = action(self._live())
+                    self._down_until = 0.0
+                    return result
+                except AppDbError as exc:  # falha ao reconectar
+                    self._mark_down(str(exc))
+                    raise
                 except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
                     self.close()
                     if attempt == 2:
-                        raise AppDbError(_friendly(exc)) from exc
+                        self._mark_down(_friendly(exc))
+                        raise AppDbError(self._down_reason) from exc
                 except psycopg.Error as exc:
                     raise AppDbError(_friendly(exc)) from exc
 
@@ -297,6 +351,28 @@ class Tx:
     def one(self, sql: str, params: Any = None) -> dict | None:
         rows = self.query(sql, params)
         return rows[0] if rows else None
+
+
+# ------------------------------- banco em uso ------------------------------- #
+# O agente abre o banco e o registra aqui; reminders, feedback etc. usam o banco em uso quando
+# NÃO recebem um caminho de arquivo explícito (os testes e as exportações continuam com arquivos).
+_current: AppDB | None = None
+
+
+def current() -> AppDB | None:
+    return _current
+
+
+def set_current(db: AppDB | None) -> None:
+    global _current
+    if _current is not None and _current is not db:
+        _current.close()
+    _current = db
+
+
+def backend(path, default) -> AppDB | None:
+    """O banco a usar para um módulo cujo arquivo padrão é `default`: só se o chamador não escolheu outro."""
+    return _current if (path is None or path == default) else None
 
 
 # ------------------------------------ abertura ------------------------------------ #

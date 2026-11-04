@@ -39,6 +39,36 @@ def mark_imported(db: "appdb.AppDB", path: Path) -> None:
                (file_hash(path), str(path)))
 
 
+def begin(db: "appdb.AppDB", path: Path) -> bool:
+    """True se `path` existe e ainda não entrou no banco (se já entrou, só o tira do caminho)."""
+    if not path.exists():
+        return False
+    if already_imported(db, path):
+        retire(path)
+        return False
+    return True
+
+
+def finish(db: "appdb.AppDB", path: Path) -> None:
+    """Depois de importar: registra o arquivo e o guarda em `importados\\` (não é apagado)."""
+    mark_imported(db, path)
+    retire(path)
+
+
+def retire(path: Path) -> Path | None:
+    from datetime import datetime
+
+    target_dir = path.parent / "importados"
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target = target_dir / f"{path.stem}-{datetime.now():%Y%m%d-%H%M%S}{path.suffix}"
+        path.replace(target)
+        return target
+    except OSError as exc:
+        log.warning("Não foi possível guardar %s depois de importar: %s", path, exc)
+        return None
+
+
 def migrate_all(db: "appdb.AppDB", data_dir: Path = Path("data")) -> dict[str, int]:
     done: dict[str, int] = {}
     for name, func in IMPORTERS.items():

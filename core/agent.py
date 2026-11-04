@@ -167,6 +167,7 @@ class HybridAgent:
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
         self.appdb, self.appdb_problem = appdb_module.open_from_settings(settings)
+        appdb_module.set_current(self.appdb)  # reminders, feedback etc. usam o banco em uso
         self.usage = UsageTracker()
         self._history_file: Path | None = None
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
@@ -239,6 +240,12 @@ class HybridAgent:
         if renewed:
             self._license_cache = None
             notices.append(renewed)
+        if self.appdb is not None:
+            imported = storage.migrate_all(self.appdb)
+            moved = sum(n for n in imported.values() if n > 0)
+            if moved:
+                notices.append(f"📥 {moved} registro(s) dos arquivos antigos de `data\\` foram importados "
+                               "para o banco do SupAux (os arquivos ficaram em `data\\importados\\`).")
         if self.appdb is None and self.appdb_problem:
             notices.append(f"⚠ **Banco do SupAux fora do ar** — {self.appdb_problem}. Usando os arquivos em "
                            "`data\\` até ele voltar (`/armazenamento` mostra a situação).")

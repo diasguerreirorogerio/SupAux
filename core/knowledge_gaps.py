@@ -9,13 +9,17 @@ a semelhança vem das palavras da pergunta.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from core import appdb, storage
 from core.export import slugify
+
+log = logging.getLogger(__name__)
 
 STATE_FILE = Path("data/lacunas.json")
 DRAFTS_DIR = Path("data/lacunas")
@@ -90,16 +94,30 @@ class Gap:
 class GapState:
     """Lacunas já encerradas (rascunho criado ou ignoradas) e quantas o usuário já foi avisado."""
 
-    def __init__(self, path: Path = STATE_FILE):
+    def __init__(self, path: Path = STATE_FILE, db=None):
         self.path = Path(path)
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
+        self._db = None if db is False else (db or appdb.backend(self.path, STATE_FILE))
+        data = None
+        if self._db is not None:
+            try:
+                data = self._db.get_state("lacunas", {})
+            except appdb.AppDbError as exc:
+                log.warning("Lacunas do banco indisponíveis: %s", exc)
+        if data is None:  # sem banco (ou fora do ar): o arquivo
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
         self.closed: list[dict] = data.get("encerradas", []) if isinstance(data, dict) else []
         self.notified: int = int(data.get("avisadas", 0)) if isinstance(data, dict) else 0
 
     def save(self) -> None:
+        if self._db is not None:
+            try:
+                self._db.set_state("lacunas", {"encerradas": self.closed, "avisadas": self.notified})
+                return
+            except appdb.AppDbError as exc:
+                log.warning("Lacunas gravadas em arquivo (banco indisponível): %s", exc)
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(json.dumps({"encerradas": self.closed, "avisadas": self.notified},
@@ -115,6 +133,22 @@ class GapState:
         self.closed.append({"palavras": sorted(gap.tokens), "motivo": reason, "pergunta": gap.question[:200],
                             "quando": (now or datetime.now()).isoformat(timespec="seconds")})
         self.save()
+
+
+@storage.importer("lacunas")
+def import_file(db, data_dir: Path) -> int:
+    path = data_dir / STATE_FILE.name
+    if not storage.begin(db, path):
+        return 0
+    old = GapState(path, db=False)  # só o arquivo
+    current = GapState(path, db=db)  # o que já está no banco
+    known = {tuple(item.get("palavras", [])) for item in current.closed}
+    added = [item for item in old.closed if tuple(item.get("palavras", [])) not in known]
+    current.closed.extend(added)
+    current.notified = max(current.notified, old.notified)
+    current.save()
+    storage.finish(db, path)
+    return len(added)
 
 
 def find_gaps(entries: list[dict], state: GapState | None = None, min_count: int = MIN_COUNT,

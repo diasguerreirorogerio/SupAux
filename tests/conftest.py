@@ -133,3 +133,30 @@ def app_db(app_settings):
     assert db is not None, problem
     yield db
     db.close()
+
+
+@pytest.fixture(autouse=True)
+def _no_leftover_app_db():
+    """O banco 'em uso' é global: nenhum teste pode deixá-lo ligado para o seguinte."""
+    yield
+    from core import appdb as module
+
+    module.set_current(None)
+
+
+@pytest.fixture
+def current_db(app_db):
+    """app_db registrado como o banco em uso (como o agente faz)."""
+    from core import appdb as module
+
+    module._current = app_db
+    yield app_db
+    module._current = None
+
+
+@pytest.fixture
+def dead_db():
+    """Um AppDB que nunca conecta (porta fechada), para testar o plano B em arquivos."""
+    from core import appdb as module
+
+    return module.AppDB(module.AppDbConfig(host="127.0.0.1", port=1, sslmode="disable"), "maria", "PC-01")
