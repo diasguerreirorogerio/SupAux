@@ -40,9 +40,17 @@ def _since(days: int, now: datetime) -> datetime:
     return start - timedelta(days=days - 1)
 
 
-def collect_notes(team_dir: Path, since: datetime) -> list[tuple[str, str, datetime]]:
-    """(cliente, analista, quando) das notas da equipe no período."""
+def collect_notes(team_dir: Path | None, since: datetime, db=None) -> list[tuple[str, str, datetime]]:
+    """(cliente, analista, quando) das notas da equipe no período (do banco do SupAux ou da pasta)."""
     out = []
+    if db is not None:
+        try:
+            return [(r["cliente"], r["analista"], r["quando"]) for r in db.query(
+                "SELECT cliente, analista, quando FROM notas WHERE quando >= %s ORDER BY quando", (since,))]
+        except Exception:  # noqa: BLE001 - banco fora do ar: o painel segue só com as consultas
+            return out
+    if team_dir is None:
+        return out
     try:
         folders = [p for p in (Path(team_dir) / "notas").iterdir() if p.is_dir()]
     except OSError:
@@ -61,13 +69,13 @@ def collect_notes(team_dir: Path, since: datetime) -> list[tuple[str, str, datet
     return out
 
 
-def build(qlog: QueryLog, team_dir: Path, days: int, label: str,
+def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
           now: datetime | None = None) -> tuple[str, QueryResult]:
     """Texto do painel e a tabela por analista (para `/exportar`)."""
     now = now or datetime.now()
     since = _since(days, now)
     queries = [e for e in qlog.team_entries() if _when(e.get("quando", "")) >= since]
-    team_notes = collect_notes(team_dir, since)
+    team_notes = collect_notes(team_dir, since, db=qlog.db)
 
     people: dict[str, dict] = defaultdict(lambda: {"consultas": 0, "ia": 0, "erros": 0,
                                                     "ms": 0, "notas": 0})
@@ -118,7 +126,8 @@ def build(qlog: QueryLog, team_dir: Path, days: int, label: str,
     if clients:
         lines += ["", "**Clientes com mais notas:** "
                   + ", ".join(f"{c} ({n})" for c, n in clients.most_common(TOP))]
-    lines += ["", "*Dados da pasta da equipe. Use `/exportar` para levar a tabela por "
+    where = "do banco do SupAux" if qlog.db is not None else "da pasta da equipe"
+    lines += ["", f"*Dados {where}. Use `/exportar` para levar a tabela por "
               "analista ao Excel; detalhes em `/consultas-executadas equipe`.*"]
     return "\n".join(lines), table
 

@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import autostart, handoff, llm_config, manual, team, updater
+from core import appdb, autostart, handoff, llm_config, manual, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
 from core.reminders import ReminderStore
@@ -640,23 +640,23 @@ class TrayApp(QObject):
     def check_team_inbox(self) -> None:
         """Lembretes enviados por colegas entram na lista local; atendimentos são avisados."""
         folder = self.settings.team_folder.strip()
-        if not folder:
+        if not folder and appdb.current() is None:
             return
+        team_dir = Path(folder) if folder else None
         arrived = []
-        for item in handoff.pending(Path(folder), team.user_name()):
+        for item in handoff.pending(team_dir, team.user_name()):
             if item.kind == handoff.KIND_REMINDER and item.due_dt is not None:
                 self.reminders.add(item.due_dt, item.text)  # toca no horário, como os locais
                 handoff.mark_read(item)
                 self.chat.add_message(f"⏰ **{item.sender}** criou um lembrete para você "
                                       f"({item.due}): {item.text}", "bot")
                 arrived.append(item)
-            elif str(item.path) not in self._inbox_notified:
-                self._inbox_notified.add(str(item.path))
+            elif str(item.path or f"caixa:{item.id}") not in self._inbox_notified:
+                self._inbox_notified.add(str(item.path or f"caixa:{item.id}"))
                 arrived.append(item)
         fresh = [i for i in arrived if i.kind != handoff.KIND_REMINDER]
         if fresh:
-            self.chat.add_message(handoff.notice(handoff.pending(Path(folder), team.user_name())),
-                                  "bot")
+            self.chat.add_message(handoff.notice(handoff.pending(team_dir, team.user_name())), "bot")
         if arrived:
             self.notify(f"{len(arrived)} novo(s) de colegas. Veja no chat.")
 

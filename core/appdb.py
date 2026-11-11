@@ -180,6 +180,20 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         CREATE INDEX conversas_iniciada ON conversas (analista, iniciada);
     """),
+    (5, "caixa_de_entrada", """
+        CREATE TABLE caixa (
+            id           bigserial PRIMARY KEY,
+            remetente    text NOT NULL,
+            destinatario text NOT NULL,
+            quando       timestamp NOT NULL,
+            tipo         text NOT NULL,
+            texto        text NOT NULL,
+            para_quando  text NOT NULL DEFAULT '',
+            lido         boolean NOT NULL DEFAULT false,
+            lido_em      timestamptz
+        );
+        CREATE INDEX caixa_destinatario ON caixa (destinatario, lido);
+    """),
 ]
 
 
