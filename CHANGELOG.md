@@ -1,5 +1,12 @@
 # Novidades do SupAux
 
+## 0.74.0
+- O SupAux volta para o banco sozinho: se ele estava fora do ar na abertura (ou caiu no meio do dia), o SupAux tenta de novo a cada minuto e, quando responde, volta a gravar nele e importa o que ficou em arquivo nesse meio-tempo. Não precisa mais reabrir. A conversa em andamento continua a mesma.
+- O cabeçalho do chat mostra onde os dados estão indo: **🗄 banco** ou **⚠ banco fora (usando arquivos)**.
+- O backup (menu da bandeja → Fazer backup) leva também uma cópia dos seus dados do banco, na pasta `banco/` do zip. E `/armazenamento exportar` salva essa mesma cópia em `data\exportacoes\`, no formato dos arquivos de `data\`, para guardar, conferir ou restaurar.
+- `/armazenamento` avisa quando há arquivos gravados com o banco fora do ar esperando para entrar nele.
+- `/painel-equipe` com o banco do SupAux mostra, por analista, os atendimentos, o tempo de atendimento e as avaliações 👍/👎. Só números: o conteúdo das conversas continua visível apenas para quem atendeu.
+
 ## 0.73.0
 - Com o banco do SupAux configurado, `/passar`, `/lembrar-para` e `/recebidos` passam pelo banco: não precisa mais de pasta compartilhada. O colega recebe ao abrir o SupAux ou na hora, pelo aviso da bandeja, e o que ficou em arquivo na pasta da equipe entra na caixa do banco sozinho.
 - O `/painel-equipe` lê as notas e as consultas do banco (de todos os analistas), também sem a pasta da equipe, e a checagem de "quem já usou o SupAux" vem do banco.

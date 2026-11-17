@@ -257,6 +257,14 @@ class AgentWorker(QObject):
                     self.alert.emit(text)
         except Exception:  # noqa: BLE001 - tenta de novo no próximo ciclo
             log.exception("Falha ao rodar os monitores")
+        try:  # banco do SupAux: religa se estava fora e importa o que ficou em arquivo
+            if hasattr(self._agent, "storage_tick"):
+                text = self._agent.storage_tick()
+                if text:
+                    self.notice.emit(text)
+                    self._emit_status()
+        except Exception:  # noqa: BLE001 - tenta de novo no próximo ciclo
+            log.exception("Falha ao religar o banco do SupAux")
 
     @pyqtSlot(str, object)
     def process(self, message: str, images: list | None = None) -> None:

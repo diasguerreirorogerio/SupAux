@@ -62,6 +62,14 @@ duas vezes. As notas que você tinha na pasta da equipe entram junto; as dos col
 Se o banco cair no meio do uso, o SupAux continua gravando em arquivo (nada se perde) e importa na abertura
 seguinte. Depois de uma queda ele espera uns segundos antes de tentar de novo, para a janela não travar.
 
+## Quando o banco cai
+
+- O SupAux avisa, o cabeçalho do chat passa a mostrar **⚠ banco fora (usando arquivos)** e tudo continua
+  sendo gravado em arquivo, sem perder nada.
+- A cada minuto ele tenta o banco de novo. Quando responde, volta a gravar nele e importa sozinho o que ficou
+  em arquivo; a conversa em andamento continua a mesma. Não precisa reabrir.
+- `/armazenamento` mostra quantos arquivos ainda estão esperando para entrar no banco.
+
 ## Dia a dia
 
 - `/armazenamento` mostra a situação: servidor, versão do esquema e linhas por tabela.
@@ -69,7 +77,12 @@ seguinte. Depois de uma queda ele espera uns segundos antes de tentar de novo, p
 - Os links do histórico abrem uma cópia de leitura em `data\\cache\\conversas` (pode apagar essa pasta).
 - Retenção (LGPD): a opção "Apagar conversas com mais de N dias" apaga também do banco; os dias da pasta da
   equipe valem para as suas linhas da auditoria de consultas.
-- Cópia de segurança: é a do próprio PostgreSQL (`pg_dump -n supaux supaux > supaux.sql`).
+- Cópia dos seus dados: o backup do SupAux (menu da bandeja) leva uma pasta `banco/` com os seus dados do
+  banco, e `/armazenamento exportar` grava a mesma cópia em `data\\exportacoes\\`. Os arquivos ficam no
+  formato da pasta `data\\`; para restaurar em um banco vazio, copie o conteúdo para `data\\` e reabra.
+  Não restaure num banco que ainda tem esses dados (entrariam em dobro).
+- `/painel-equipe` mostra, por analista, atendimentos, tempo e avaliações (só números, nunca o conteúdo).
+- Cópia de segurança do servidor inteiro: é a do próprio PostgreSQL (`pg_dump -n supaux supaux > supaux.sql`).
 
 ## Segurança
 

@@ -145,6 +145,7 @@ ProgressFn = Callable[[str], None]
 TokenFn = Callable[[str], None]  # recebe o texto COMPLETO gerado até agora
 
 HISTORY_DIR = Path("data/conversas")
+APPDB_RETRY_S = 60  # banco do SupAux fora do ar: intervalo entre as tentativas de religar
 PLAYBOOKS_DIR = Path("data/roteiros")
 
 
@@ -167,6 +168,7 @@ class HybridAgent:
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
         self.appdb, self.appdb_problem = appdb_module.open_from_settings(settings)
+        self._appdb_retry_at = time.monotonic()  # reconexão automática (storage_tick)
         appdb_module.set_current(self.appdb)  # reminders, feedback etc. usam o banco em uso
         self.usage = UsageTracker()
         self._history_file: Path | None = None
@@ -226,11 +228,58 @@ class HybridAgent:
 
     def status(self) -> tuple[str, bool]:
         """(texto para o cabeçalho, online?)"""
+        storage_mark = self._storage_mark()
         if self.llm_available:
             where = "" if not llm_config.is_compatible(self.settings) else \
                 f" @ {llm_config.server_label(self.settings)}"
-            return f"Online · {self.settings.llm_model}{where}", True
-        return f"Modo offline · {self._llm_problem or 'IA indisponível'}", False
+            return f"Online · {self.settings.llm_model}{where}{storage_mark}", True
+        return f"Modo offline · {self._llm_problem or 'IA indisponível'}{storage_mark}", False
+
+    def _storage_mark(self) -> str:
+        """Onde os dados estão indo: '' sem banco configurado (o modo de sempre, em arquivos)."""
+        if self.appdb is not None:
+            return " · ⚠ banco fora (usando arquivos)" if self.appdb.is_down else " · 🗄 banco"
+        return " · ⚠ banco fora (usando arquivos)" if self.appdb_problem else ""
+
+    def storage_tick(self, now: float | None = None) -> str | None:
+        """Chamado de minuto em minuto pelo worker: religa o banco do SupAux que estava fora do ar e
+        importa o que foi gravado em arquivo nesse meio-tempo. Devolve um aviso para o chat, se houver."""
+        now = time.monotonic() if now is None else now
+        if self.appdb is None:
+            if not self.appdb_problem or now - self._appdb_retry_at < APPDB_RETRY_S:
+                return None
+            self._appdb_retry_at = now
+            db_, problem = appdb_module.open_from_settings(self.settings)
+            if db_ is None:
+                self.appdb_problem = problem or self.appdb_problem
+                return None
+            self.appdb, self.appdb_problem = db_, ""
+            appdb_module.set_current(db_)
+            self.query_log.db = db_
+            moved = self._import_pending()
+            return ("✅ **O banco do SupAux voltou.** A partir de agora tudo é gravado nele de novo"
+                    + (f"; {moved} registro(s) gravado(s) em arquivo enquanto ele estava fora foram importados."
+                       if moved else "."))
+        if not storage.pending_files():
+            return None
+        try:
+            self.appdb.scalar("SELECT 1")  # ainda fora do ar (ou esperando o intervalo): tenta depois
+        except appdb_module.AppDbError:
+            return None
+        moved = self._import_pending()
+        return (f"📥 O banco do SupAux respondeu de novo: {moved} registro(s) gravado(s) em arquivo enquanto "
+                "ele estava fora foram importados." if moved else None)
+
+    def _import_pending(self) -> int:
+        imported = storage.migrate_all(self.appdb)
+        current = self._history_file
+        if isinstance(current, Path):  # a conversa em andamento entrou no banco: segue nele
+            row = self.appdb.one("SELECT texto FROM conversas WHERE analista = %s AND stem = %s",
+                                 (self.appdb.analyst, current.stem))
+            if row is not None and not current.exists():
+                self._history_file = conversations.DbConversation(
+                    conversations.DbDirectory(self.appdb, HISTORY_DIR), current.stem, row["texto"])
+        return sum(n for n in imported.values() if n > 0)
 
     def warmup(self) -> str | None:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""

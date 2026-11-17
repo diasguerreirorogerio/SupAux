@@ -26,6 +26,24 @@ def importer(name: str):
     return register
 
 
+# Arquivos e pastas de `data\\` que os importadores conhecem (o que sobra deles, com o banco ligado,
+# foi gravado enquanto o banco estava fora do ar e ainda não entrou nele)
+PENDING_FILES = ("lembretes.json", "feedback.jsonl", "uso_base.jsonl", "usage.json", "lacunas.json",
+                 "monitores.json", "atalhos.txt", "consultas_executadas.jsonl")
+PENDING_DIRS = ("conversas", "notas")
+
+
+def pending_files(data_dir: Path = Path("data")) -> list[Path]:
+    """Arquivos de dados ainda fora do banco (só faz sentido com o banco do SupAux ligado)."""
+    found = [data_dir / name for name in PENDING_FILES if (data_dir / name).is_file()]
+    for folder in PENDING_DIRS:
+        try:
+            found += sorted((data_dir / folder).glob("*.md"))
+        except OSError:
+            continue
+    return found
+
+
 def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -110,7 +128,14 @@ def report(db: "appdb.AppDB | None", problem: str, settings) -> str:
     counts = {k: v for k, v in info["tabelas"].items() if k != "arquivos_importados"}
     if counts:
         lines += ["", "| Tabela | Linhas |", "|---|---|"] + [f"| {k} | {v} |" for k, v in counts.items()]
-    lines += ["", "`/armazenamento migrar` importa para o banco os arquivos antigos de `data\\`."]
+    waiting = pending_files()
+    if waiting:
+        names = ", ".join(f"`{p.relative_to(Path('data')).as_posix()}`" for p in waiting[:5])
+        more = f" e mais {len(waiting) - 5}" if len(waiting) > 5 else ""
+        lines += ["", f"⏳ **{len(waiting)} arquivo(s) aguardando importação** ({names}{more}): gravados enquanto o "
+                  "banco estava fora do ar. Entram sozinhos em até um minuto, ou agora com `/armazenamento migrar`."]
+    lines += ["", "`/armazenamento migrar` importa os arquivos antigos de `data\\` · "
+              "`/armazenamento exportar` salva uma cópia dos seus dados do banco em arquivos."]
     return "\n".join(lines)
 
 
@@ -122,9 +147,17 @@ def command(db: "appdb.AppDB | None", problem: str, settings, arg: str) -> str:
         if db is None:
             return "Não há banco do SupAux ativo para receber os dados. " + report(db, problem, settings)
         return "📥 **Importação dos arquivos antigos**\n\n" + describe_import(migrate_all(db))
+    if arg in ("exportar", "copia", "cópia", "backup"):
+        from core import db_export
+
+        try:
+            return db_export.export_command(db)
+        except appdb.AppDbError as exc:
+            return f"⚠ Não foi possível exportar: {exc}."
     if arg == "testar":
         from core import diagnostics
 
         ok, msg = diagnostics.check_appdb(settings)
         return ("✔ " if ok else "✖ ") + msg
-    return "Uso: `/armazenamento` (situação), `/armazenamento testar` ou `/armazenamento migrar`."
+    return ("Uso: `/armazenamento` (situação), `/armazenamento testar`, `/armazenamento migrar` "
+            "ou `/armazenamento exportar`.")

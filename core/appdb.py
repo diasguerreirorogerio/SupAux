@@ -269,6 +269,11 @@ class AppDB:
                     pass
                 self._conn = None
 
+    @property
+    def is_down(self) -> bool:
+        """Caiu há pouco (e o SupAux está esperando para tentar de novo, gravando em arquivo)."""
+        return time.monotonic() < self._down_until
+
     def _mark_down(self, reason: str) -> None:
         self._down_reason = f"banco do SupAux indisponível: {reason}"
         self._down_until = time.monotonic() + DOWN_COOLDOWN_S

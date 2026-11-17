@@ -34,7 +34,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/consultas-executadas [ia|equipe|nº]", "O que rodou no banco (inclusive pela IA); `equipe` mostra a auditoria de todos"),
         ("/saude-banco [perfil]", "Check-up do banco: conexões, consultas longas, bloqueios, transações esquecidas"),
         ("/banco [perfil]", "Lista os bancos configurados ou troca o banco ativo"),
-        ("/armazenamento [testar|migrar]", "Situação do banco do SupAux (onde ficam conversas, lembretes, notas…) e importação dos arquivos antigos"),
+        ("/armazenamento [testar|migrar|exportar]", "Situação do banco do SupAux (onde ficam conversas, lembretes, notas…), importação dos arquivos antigos e cópia dos seus dados em arquivos"),
         ("/monitorar <consulta> <intervalo> [param=valor]", "Roda uma consulta salva sozinha e avisa quando retornar linhas"),
         ("/monitores [parar nome]", "Lista ou para os monitores"),
     ]),
