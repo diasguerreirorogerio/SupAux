@@ -56,6 +56,7 @@ def test_reconnect_waits_between_attempts(workdir, no_openai_key, monkeypatch):
     from core import agent as agent_mod
 
     agent = agent_mod.HybridAgent(AppSettings(app_db_host="127.0.0.1", app_db_port=1))
+    assert agent.appdb_problem  # a abertura (no aplicativo, o warmup do worker) já tentou uma vez
     calls = []
     monkeypatch.setattr(agent_mod.appdb_module, "open_from_settings",
                         lambda settings: calls.append(1) or (None, "ainda fora"))

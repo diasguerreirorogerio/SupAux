@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 
 REMINDERS_FILE = Path("data/lembretes.json")
 _LOCK = threading.Lock()
+_RECENT: list[Reminder] = []  # os últimos que tocaram nesta execução (para o /adiar)
+SNOOZE = "10m"
 _DURATION = re.compile(r"^(?:(\d+)\s*h)?\s*(?:(\d+)\s*(?:m|min)?)?$", re.IGNORECASE)
 _CLOCK = re.compile(r"^(\d{1,2}):(\d{2})$")
 
@@ -87,6 +89,7 @@ class Reminder:
     when: str   # ISO 8601, horário local
     text: str
     repeat: str = ""  # "" = uma vez; "dia", "util" ou "0".."6" (dia da semana)
+    conversation: str = ""  # conversa em que foi criado (AAAA-MM-DD_HHMMSS), para retomar quando tocar
 
     @property
     def due(self) -> datetime:
@@ -139,8 +142,8 @@ class ReminderStore:
     def _read(self) -> list[Reminder]:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            return [Reminder(int(r["id"]), str(r["when"]), str(r["text"]), str(r.get("repeat", "")))
-                    for r in data]
+            return [Reminder(int(r["id"]), str(r["when"]), str(r["text"]), str(r.get("repeat", "")),
+                             str(r.get("conversation", ""))) for r in data]
         except FileNotFoundError:
             return []
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -158,15 +161,16 @@ class ReminderStore:
     @staticmethod
     def _row(row: dict) -> Reminder:
         return Reminder(int(row["numero"]), row["quando"].isoformat(timespec="seconds"),
-                        row["texto"], row["repeticao"])
+                        row["texto"], row["repeticao"], row.get("conversa", "") or "")
 
-    def _db_add(self, db, when: datetime, text: str, repeat: str) -> Reminder:
+    def _db_add(self, db, when: datetime, text: str, repeat: str, conversation: str = "") -> Reminder:
         with db.transaction() as tx:
             tx.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("lembretes:" + db.analyst,))
-            row = tx.one("INSERT INTO lembretes (analista, numero, quando, texto, repeticao) "
-                         "SELECT %(a)s, coalesce(max(numero), 0) + 1, %(q)s, %(t)s, %(r)s "
+            row = tx.one("INSERT INTO lembretes (analista, numero, quando, texto, repeticao, conversa) "
+                         "SELECT %(a)s, coalesce(max(numero), 0) + 1, %(q)s, %(t)s, %(r)s, %(c)s "
                          "FROM lembretes WHERE analista = %(a)s RETURNING *",
-                         {"a": db.analyst, "q": when.replace(microsecond=0), "t": text.strip(), "r": repeat})
+                         {"a": db.analyst, "q": when.replace(microsecond=0), "t": text.strip(), "r": repeat,
+                          "c": conversation})
         return self._row(row)
 
     def _db_pop_due(self, db, now: datetime) -> list[Reminder]:
@@ -184,17 +188,17 @@ class ReminderStore:
         return due
 
     # ------------------------------ operações ------------------------------ #
-    def add(self, when: datetime, text: str, repeat: str = "") -> Reminder:
+    def add(self, when: datetime, text: str, repeat: str = "", conversation: str = "") -> Reminder:
         db = self.db
         if db is not None:
             try:
-                return self._db_add(db, when, text, repeat)
+                return self._db_add(db, when, text, repeat, conversation)
             except appdb.AppDbError as exc:
                 log.warning("Lembrete gravado em arquivo (banco indisponível): %s", exc)
         with _LOCK:
             items = self._read()
             reminder = Reminder(max((r.id for r in items), default=0) + 1,
-                                when.isoformat(timespec="seconds"), text.strip(), repeat)
+                                when.isoformat(timespec="seconds"), text.strip(), repeat, conversation)
             items.append(reminder)
             self._write(items)
             return reminder
@@ -227,6 +231,25 @@ class ReminderStore:
                 self._write([r for r in items if r.id != reminder_id])
             return found
 
+    def reschedule(self, reminder_id: int, when: datetime) -> Reminder | None:
+        """Muda o horário de um lembrete pendente (`/adiar <nº>`). None se ele não existe."""
+        db = self.db
+        if db is not None:
+            try:
+                row = db.one("UPDATE lembretes SET quando = %s WHERE analista = %s AND numero = %s RETURNING *",
+                             (when.replace(microsecond=0), db.analyst, reminder_id))
+                return self._row(row) if row else None
+            except appdb.AppDbError as exc:
+                log.warning("Não foi possível adiar no banco: %s", exc)
+        with _LOCK:
+            items = self._read()
+            found = next((r for r in items if r.id == reminder_id), None)
+            if found is None:
+                return None
+            found.when = when.isoformat(timespec="seconds")
+            self._write(items)
+            return found
+
     def pop_due(self, now: datetime | None = None) -> list[Reminder]:
         """Remove e devolve os lembretes vencidos (inclusive os perdidos com o app fechado).
 
@@ -250,7 +273,16 @@ class ReminderStore:
                         nxt = next_occurrence(r.repeat, r.due.hour, r.due.minute, now)
                         keep.append(Reminder(r.id, nxt.isoformat(timespec="seconds"), r.text, r.repeat))
                 self._write(keep)
-        return sorted(due + late, key=lambda r: r.due)
+        fired = sorted(due + late, key=lambda r: r.due)
+        if fired:
+            with _LOCK:  # para o /adiar (a bandeja dispara, o chat adia: mesmo processo)
+                _RECENT[:] = (_RECENT + [Reminder(r.id, r.when, r.text, "", r.conversation) for r in fired])[-10:]
+        return fired
+
+
+def last_fired() -> Reminder | None:
+    with _LOCK:
+        return _RECENT[-1] if _RECENT else None
 
 
 @storage.importer("lembretes")
@@ -266,8 +298,9 @@ def import_file(db, data_dir: Path) -> int:
                         (db.analyst,))["n"]
         for r in items:
             number += 1
-            tx.execute("INSERT INTO lembretes (analista, numero, quando, texto, repeticao) "
-                       "VALUES (%s, %s, %s, %s, %s)", (db.analyst, number, r.due, r.text, r.repeat))
+            tx.execute("INSERT INTO lembretes (analista, numero, quando, texto, repeticao, conversa) "
+                       "VALUES (%s, %s, %s, %s, %s, %s)",
+                       (db.analyst, number, r.due, r.text, r.repeat, r.conversation))
     storage.finish(db, path)
     return len(items)
 
@@ -280,8 +313,10 @@ def _fmt(when: datetime, now: datetime) -> str:
     return f"{when:%d/%m às %H:%M}"
 
 
-def create(store: ReminderStore, arg: str, now: datetime | None = None) -> str:
-    """Trata `/lembrar <quando> <texto>` e devolve a resposta para o chat."""
+def create(store: ReminderStore, arg: str, now: datetime | None = None, conversation: str = "") -> str:
+    """Trata `/lembrar <quando> <texto>` e devolve a resposta para o chat.
+
+    `conversation`: a conversa em andamento; quando o lembrete tocar, o aviso oferece retomá-la."""
     now = now or datetime.now()
     try:
         recurring = parse_repeat(arg)
@@ -290,7 +325,7 @@ def create(store: ReminderStore, arg: str, now: datetime | None = None) -> str:
     if recurring:
         repeat, hour, minute, text = recurring
         when = next_occurrence(repeat, hour, minute, now)
-        reminder = store.add(when, text, repeat)
+        reminder = store.add(when, text, repeat, conversation)
         return (f"🔁 Lembrete #{reminder.id} **{describe_repeat(repeat)} às {when:%H:%M}**: {reminder.text}\n\n"
                 f"*O primeiro é {_fmt(when, now)}. Pare com `/lembretes cancelar {reminder.id}`.*")
     spec, _, text = arg.strip().partition(" ")
@@ -300,9 +335,58 @@ def create(store: ReminderStore, arg: str, now: datetime | None = None) -> str:
         when = parse_when(spec, now)
     except ValueError as exc:
         return f"⚠ {exc}. {USAGE}"
-    reminder = store.add(when, text)
+    reminder = store.add(when, text, conversation=conversation)
+    linked = " Quando tocar, dá para retomar esta conversa." if conversation else ""
     return (f"⏰ Lembrete #{reminder.id} para **{_fmt(when, now)}**: {reminder.text}\n\n"
-            "*Aviso na bandeja no horário. Veja ou cancele com `/lembretes`.*")
+            f"*Aviso na bandeja no horário. Veja ou cancele com `/lembretes`.{linked}*")
+
+
+def fired_message(reminder: Reminder, now: datetime | None = None) -> str:
+    """O aviso no chat quando o lembrete toca (com o atalho para adiar e para retomar a conversa)."""
+    now = now or datetime.now()
+    late = now - reminder.due
+    suffix = f" (era para {reminder.due:%H:%M})" if late.total_seconds() > 120 else ""
+    lines = [f"⏰ **Lembrete:** {reminder.text}{suffix}"]
+    tip = f"*Adiar: `/adiar {SNOOZE}`"
+    if reminder.conversation:
+        tip += f" · retomar o atendimento: `/continuar {reminder.conversation}`"
+    lines.append(tip + "*")
+    return "\n\n".join(lines)
+
+
+def postpone(store: ReminderStore, arg: str, now: datetime | None = None) -> str:
+    """`/adiar [nº] [quando]`: sem número, adia o último que tocou (10 min se não disser quanto).
+
+    Com número, muda um pendente da lista do `/lembretes`: `/adiar 3 1h` (1 hora depois do horário
+    dele) ou `/adiar 3 16:00`."""
+    now = now or datetime.now()
+    words = arg.split()
+    usage = ("Uso: `/adiar` (o último lembrete que tocou, mais 10 min), `/adiar 30m`, `/adiar 14:30` "
+             "ou `/adiar #<nº> [quando]` para um pendente do `/lembretes` (ex.: `/adiar #3 1h`).")
+    if words and words[0].lstrip("#").isdigit() and (words[0].startswith("#") or len(words) > 1):
+        number, spec = int(words[0].lstrip("#")), (words[1] if len(words) > 1 else SNOOZE)
+        pending = next((r for r in store.pending() if r.id == number), None)
+        if pending is None:
+            return f"Lembrete #{number} não existe (veja `/lembretes`)."
+        try:
+            when = parse_when(spec, pending.due if pending.due > now else now)
+        except ValueError as exc:
+            return f"⚠ {exc}. {usage}"
+        moved = store.reschedule(number, when)
+        return f"⏰ Lembrete #{number} adiado para **{_fmt(when, now)}**: {moved.text if moved else pending.text}"
+    spec = words[0] if words else SNOOZE
+    last = last_fired()
+    if last is None:
+        return "Nenhum lembrete tocou ainda nesta sessão. " + usage
+    try:
+        when = parse_when(spec, now)
+    except ValueError as exc:
+        return f"⚠ {exc}. {usage}"
+    again = store.add(when, last.text, conversation=last.conversation)
+    with _LOCK:
+        if _RECENT and _RECENT[-1] is last:
+            _RECENT.pop()  # o mesmo aviso não é adiado duas vezes sem querer
+    return f"😴 Adiado para **{_fmt(when, now)}** (lembrete #{again.id}): {again.text}"
 
 
 def report(store: ReminderStore, arg: str = "", now: datetime | None = None) -> str:
@@ -320,6 +404,6 @@ def report(store: ReminderStore, arg: str = "", now: datetime | None = None) -> 
         return "Nenhum lembrete pendente. " + USAGE
     lines = ["| # | Quando | Lembrete |", "|---|---|---|"]
     for r in items:
-        again = f" 🔁 {describe_repeat(r.repeat)}" if r.repeat else ""
+        again = (f" 🔁 {describe_repeat(r.repeat)}" if r.repeat else "") + (" ↩" if r.conversation else "")
         lines.append(f"| {r.id} | {_fmt(r.due, now)}{again} | {r.text.replace('|', '/')} |")
     return "\n".join(lines) + "\n\nCancele com `/lembretes cancelar <número>`."

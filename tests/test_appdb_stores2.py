@@ -266,7 +266,9 @@ def test_agent_records_executed_queries_in_the_database(app_settings, workdir, n
 
     agent = HybridAgent(app_settings)
     try:
-        agent.query_log.record(source="sql", sql="SELECT 1", params=None, profile="x")
+        from tools import database_tools
+
+        database_tools.audit_hook(source="sql", sql="SELECT 1", params=None, profile="x")  # como o /sql faz
         assert "SELECT 1" in agent.invoke("/consultas-executadas")
         assert not (workdir / "data" / "consultas_executadas.jsonl").exists()
     finally:

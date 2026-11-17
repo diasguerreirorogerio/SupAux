@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 from core import appdb, autostart, handoff, llm_config, manual, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
+from core import reminders as reminders_mod
 from core.reminders import ReminderStore
 from core.backup import create_backup
 from core.problem_report import create_problem_report
@@ -617,7 +618,7 @@ class TrayApp(QObject):
         for reminder in self.reminders.pop_due(now):
             late = now - reminder.due
             suffix = f" (era para {reminder.due:%H:%M})" if late.total_seconds() > 120 else ""
-            self.chat.add_message(f"⏰ **Lembrete:** {reminder.text}{suffix}", "bot")
+            self.chat.add_message(reminders_mod.fired_message(reminder, now), "bot")
             # lembrete foi pedido explicitamente: avisa mesmo com as notificações desligadas
             if quiet:
                 self._dnd_missed += 1

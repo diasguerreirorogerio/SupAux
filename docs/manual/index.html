@@ -291,16 +291,18 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
       <code>/para-cliente en …</code> escreve em inglês; <code>es</code>, em espanhol.</td></tr>
   <tr><td><code>/modelos</code> e <code>/modelo nome</code></td><td>Respostas prontas da equipe, ex.:
       <code>/modelo chamado_resolvido cliente=Maria</code>.</td></tr>
-  <tr><td><code>/nota Cliente | texto</code></td><td>Anota algo sobre um cliente.</td></tr>
+  <tr><td><code>/nota Cliente | texto</code></td><td>Anota algo sobre um cliente. Errou? <code>/nota desfazer</code> apaga a sua última nota.</td></tr>
   <tr><td><code>/cliente Nome</code></td><td>Mostra as notas e as conversas anteriores do cliente, com a duração de cada conversa, o tempo total de atendimento com ele e o resumo de contato (primeira conversa e último contato, com há quantos dias).</td></tr>
   <tr><td><code>/lembrar 30m retornar ao cliente</code></td><td>Cria um lembrete que aparece na hora certa. Para repetir: <code>/lembrar toda segunda 9:00 enviar o relatório</code>, <code>/lembrar todo dia 8:30 …</code> ou <code>/lembrar dias úteis 8:30 …</code>; pare com <code>/lembretes cancelar &lt;nº&gt;</code>.</td></tr>
-  <tr><td><code>/continuar</code></td><td>Retoma uma conversa de outro dia (o mesmo chamado).</td></tr>
+  <tr><td><code>/continuar</code></td><td>Retoma uma conversa de outro dia (o mesmo chamado). Quando um lembrete criado no meio de um atendimento toca, ele traz o <code>/continuar</code> pronto para voltar àquela conversa.</td></tr>
+  <tr><td><code>/parecidos</code></td><td>Mostra os seus atendimentos parecidos com o atual, para reaproveitar a solução. Na primeira pergunta de uma conversa, o SupAux já avisa sozinho quando acha um bem parecido.</td></tr>
   <tr><td><code>/historico termo</code></td><td>Procura nas conversas anteriores. Dá para limitar o período no fim: <code>/historico padaria sol semana</code>, <code>/historico hoje</code>, <code>/historico nf-e desde 01/10</code> (também <code>ontem</code> e <code>mês</code>).</td></tr>
   <tr><td><code>/salvar-conversa</code></td><td>Salva a conversa como página (HTML) para anexar ao chamado.</td></tr>
   <tr><td><code>/log arquivo</code></td><td>Analisa um arquivo de log (ou arraste o .log para a janela).</td></tr>
   <tr><td><code>/roteiros</code></td><td>Passo a passo de diagnóstico da equipe para problemas comuns.</td></tr>
-  <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes e avisos.</td></tr>
+  <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes, o que colegas mandaram para você e avisos.</td></tr>
   <tr><td><code>/lembretes</code></td><td>Lista os lembretes pendentes; <code>/lembretes cancelar 2</code> cancela o nº 2.</td></tr>
+  <tr><td><code>/adiar</code></td><td>Soneca: adia por 10 minutos o lembrete que acabou de tocar (<code>/adiar 30m</code>, <code>/adiar 14:30</code>). Para um pendente da lista: <code>/adiar #3 1h</code>.</td></tr>
   <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
   <tr><td><code>/etiqueta urgente nf-e</code></td><td>Marca a conversa atual com etiquetas para classificar o atendimento (<code>/etiqueta remover urgente</code> tira). O <code>/relatorio</code> conta conversas e tempo por etiqueta.</td></tr>
   <tr><td><code>/relatorio-base</code></td><td>Como a base de conhecimento foi usada no mês: os documentos que mais ajudaram (com os 👍/👎), os que nunca são usados, as perguntas sem nada na base e as lacunas. <code>/relatorio-base anterior xlsx</code> salva em planilha.</td></tr>
