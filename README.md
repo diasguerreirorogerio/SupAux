@@ -154,7 +154,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/resumo` / `/enviar-resumo <dest>` | Resume o atendimento (problema, diagnóstico, solução, próximos passos, duração) e envia por e-mail |
 | `/salvar-conversa [html\|md]` | Salva esta conversa em `data/exportacoes/` (HTML para o navegador ou Markdown) para anexar ao chamado |
 | `/fontes` | Lista os documentos da base, com links para abrir |
-| `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente |
+| `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última) |
 | `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
@@ -166,6 +166,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/exportar [csv]` | Salva o último resultado do banco em planilha (.xlsx ou .csv) |
 | `/lembrar <quando> <texto>` | Cria um lembrete (`30m`, `2h`, `1h30`, `14:30`; repetindo: `toda segunda 9:00`, `todo dia 8:30`, `dias úteis 18:00`) |
 | `/lembretes [cancelar n]` | Lista ou cancela os lembretes pendentes |
+| `/adiar [#nº] [quando]` | Soneca: adia o lembrete que acabou de tocar (10 min, `30m`, `14:30`) ou um pendente (`/adiar #3 1h`) |
 | `/log <arquivo>` | Analisa um arquivo de log (ou arraste o .log para o chat) |
 | `/roteiros` | Lista os roteiros de diagnóstico da equipe |
 | `/roteiro <nome>` | Mostra o passo a passo de um roteiro |
@@ -173,8 +174,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/frequentes` | Perguntas que mais se repetem nos últimos 30 dias |
 | `/glossario` | Sinônimos usados na busca (ex.: NF = nota fiscal) |
 | `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
-| `/hoje` | Painel do dia: atendimentos, lembretes, monitores e avaliações |
-| `/continuar [nº]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
+| `/hoje` | Painel do dia: atendimentos, lembretes, recebidos de colegas, monitores e avaliações |
+| `/continuar [nº\|data]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
+| `/parecidos [texto]` | Seus atendimentos parecidos com o atual, para reaproveitar a solução |
 | `/historico [termo] [período]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos). Período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, como em `/historico padaria sol semana` |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |

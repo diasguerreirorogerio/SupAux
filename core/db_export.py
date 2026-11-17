@@ -49,12 +49,12 @@ def export_analyst(db, folder: Path) -> dict[str, int]:
             _write(folder / "conversas" / f"{r['stem']}.md", r["texto"])
     done["conversas"] = len(rows)
 
-    rows = db.query("SELECT numero, quando, texto, repeticao FROM lembretes WHERE analista = %s "
+    rows = db.query("SELECT numero, quando, texto, repeticao, conversa FROM lembretes WHERE analista = %s "
                     "ORDER BY quando, numero", (me,))
     if rows:
         _write(folder / "lembretes.json", json.dumps(
-            [{"id": r["numero"], "when": _iso(r["quando"]), "text": r["texto"], "repeat": r["repeticao"]}
-             for r in rows], ensure_ascii=False, indent=1))
+            [{"id": r["numero"], "when": _iso(r["quando"]), "text": r["texto"], "repeat": r["repeticao"],
+              "conversation": r["conversa"]} for r in rows], ensure_ascii=False, indent=1))
     done["lembretes"] = len(rows)
 
     rows = db.query("SELECT quando, avaliacao, pergunta, resposta FROM avaliacoes WHERE analista = %s "

@@ -194,6 +194,9 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         CREATE INDEX caixa_destinatario ON caixa (destinatario, lido);
     """),
+    (6, "lembrete_da_conversa", """
+        ALTER TABLE lembretes ADD COLUMN conversa text NOT NULL DEFAULT '';
+    """),
 ]
 
 

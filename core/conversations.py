@@ -103,6 +103,19 @@ class DbDirectory:
             found += list(self.fallback.glob(pattern))
         return found
 
+    def newest(self, limit: int, pattern: str = "*.md") -> list:
+        """As `limit` conversas mais recentes (sem carregar o texto de todas as outras)."""
+        found: list = []
+        try:
+            rows = self.db.query("SELECT stem, texto FROM conversas WHERE analista = %s AND stem LIKE %s "
+                                 "ORDER BY stem DESC LIMIT %s", (self.db.analyst, self._like(pattern), limit))
+            found = [DbConversation(self, r["stem"], r["texto"]) for r in rows]
+        except appdb.AppDbError as exc:
+            log.warning("Conversas do banco indisponíveis: %s", exc)
+        if self.fallback.exists():
+            found += list(self.fallback.glob(pattern))
+        return sorted(found, key=lambda c: c.name, reverse=True)[:limit]
+
     def start(self, now: datetime | None = None) -> DbConversation:
         now = now or datetime.now()
         base, n = f"{now:{_STEM_TIME}}", 1
@@ -120,6 +133,16 @@ class DbDirectory:
 
     def delete(self, stem: str) -> None:
         self.db.execute("DELETE FROM conversas WHERE analista = %s AND stem = %s", (self.db.analyst, stem))
+
+
+def newest(directory, limit: int, pattern: str = "*.md") -> list:
+    """As conversas mais recentes primeiro, do banco (consulta limitada) ou da pasta."""
+    where = resolve(directory)
+    if isinstance(where, DbDirectory):
+        return where.newest(limit, pattern)
+    if not Path(where).exists():
+        return []
+    return sorted(Path(where).glob(pattern), key=lambda p: p.name, reverse=True)[:limit]
 
 
 def resolve(directory):

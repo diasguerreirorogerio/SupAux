@@ -398,8 +398,11 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
 
 
 def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
-                 feedback_file: Path = FEEDBACK_FILE, reminders=None, monitors=None) -> str:
-    """Painel do dia (`/hoje`): atendimentos, lembretes, monitores e avaliações."""
+                 feedback_file: Path = FEEDBACK_FILE, reminders=None, monitors=None,
+                 inbox: list | None = None) -> str:
+    """Painel do dia (`/hoje`): atendimentos, lembretes, recebidos de colegas, monitores e avaliações.
+
+    `inbox`: itens não lidos da caixa de entrada (`handoff.pending`); None = sem equipe configurada."""
     history_dir = conv_store.resolve(history_dir)
     day = f"{now:%Y-%m-%d}"
     conversations = sorted(history_dir.glob(f"{day}_*.md")) if history_dir.exists() else []
@@ -430,6 +433,20 @@ def today_report(now: datetime, history_dir: Path = HISTORY_DIR,
         lines.append("- nenhum")
     if later:
         lines.append(f"- *e mais {later} para os próximos dias (`/lembretes`)*")
+
+    if inbox is not None:
+        lines += ["", "**📨 Recebidos de colegas**"]
+        if not inbox:
+            lines.append("- nada novo")
+        for n, item in enumerate(inbox[::-1][:5], 1):  # mais recentes primeiro, como no /recebidos
+            start = " ".join(item.text.split())
+            start = start if len(start) <= 70 else start[:70].rstrip() + "…"
+            kind = "⏰ lembrete" if item.kind == "lembrete" else "📨 atendimento"
+            lines.append(f"- {kind} de **{item.sender}** ({item.when}): {start}")
+        if len(inbox) > 5:
+            lines.append(f"- *e mais {len(inbox) - 5}*")
+        if inbox:
+            lines.append("- *Abra com `/recebidos <nº>`.*")
 
     items = monitors.load() if monitors is not None else []
     lines += ["", "**🔔 Monitores**"]

@@ -3,6 +3,7 @@
     /nota Padaria Silva | trocou o certificado digital em 01/10
     /cliente Padaria Silva      -> notas + conversas anteriores que citam o cliente
     /cliente                    -> lista os clientes com notas
+    /nota desfazer              -> apaga a sua última nota (cliente errado, erro de digitação)
 
 Cada cliente vira um arquivo `data/notas/<nome>.md`, legível e editável à mão.
 """
@@ -64,6 +65,8 @@ class NoteBook:
     # ------------------------------ escrita ------------------------------ #
     def add(self, arg: str, now: datetime | None = None) -> str:
         now = now or datetime.now()
+        if arg.strip().lower() in ("desfazer", "apagar última", "apagar ultima"):
+            return self.undo_last()
         name, sep, text = arg.partition("|")
         name, text = " ".join(name.split()), " ".join(text.split())
         if not sep or not name or not text:
@@ -94,6 +97,39 @@ class NoteBook:
                            "computador.")
         _append(_path(name, self.local), title, now, text)
         return f"📝 Nota registrada para **{title}**.{warning} Veja com `/cliente {name}`."
+
+    def undo_last(self) -> str:
+        """`/nota desfazer`: apaga a SUA última nota (anotou no cliente errado, com erro de digitação...)."""
+        db = self.db
+        if db is not None:
+            try:
+                row = db.one("DELETE FROM notas WHERE id = (SELECT id FROM notas WHERE analista = %s "
+                             "ORDER BY id DESC LIMIT 1) RETURNING cliente, quando, texto", (db.analyst,))
+                if row is None:
+                    return "Você ainda não escreveu nenhuma nota."
+                return (f"↩ Nota apagada de **{row['cliente']}** ({row['quando']:%d/%m/%Y %H:%M}): {row['texto']}")
+            except appdb.AppDbError as exc:
+                return f"⚠ Não foi possível apagar a nota: {exc}."
+        files = [p for p in self.local.glob("*.md")] if self.local.exists() else []
+        if self.team is not None:
+            try:
+                files += list(self.team.glob(f"*/{self.author}.md"))
+            except OSError:
+                pass
+        candidates = [p for p in files if _read_entries(p)[1]]
+        if not candidates:
+            return "Você ainda não escreveu nenhuma nota."
+        path = max(candidates, key=lambda p: p.stat().st_mtime)
+        title, entries = _read_entries(path)
+        when, text = entries[-1]
+        lines = path.read_text(encoding="utf-8").splitlines()
+        last = max(i for i, line in enumerate(lines) if _ENTRY.match(line.strip()))
+        kept = lines[:last]
+        if any(_ENTRY.match(line.strip()) for line in kept):
+            path.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8")
+        else:
+            path.unlink()  # era a única nota do cliente
+        return f"↩ Nota apagada de **{title or path.stem}** ({when}): {text}"
 
     # ------------------------------ leitura ------------------------------ #
     def _files(self, name: str) -> list[tuple[Path, str]]:

@@ -35,7 +35,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import conversations, kb_usage, storage
+from core import conversations, hints, kb_usage, storage
 from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -167,11 +167,18 @@ class HybridAgent:
         self.on_progress: ProgressFn | None = None        # idem: "consultando o banco…"
         self.on_token: TokenFn | None = None              # idem: streaming da resposta
         self.transcript: list[tuple[str, str, str]] = []  # (hora, papel, texto)
-        self.appdb, self.appdb_problem = appdb_module.open_from_settings(settings)
+        # banco do SupAux: abre no primeiro uso (no aplicativo, na thread do worker: a janela não espera
+        # o servidor responder). Até lá, nada aponta para um banco antigo.
+        self._appdb = None
+        self._appdb_problem = ""
+        self._appdb_opened = False
         self._appdb_retry_at = time.monotonic()  # reconexão automática (storage_tick)
-        appdb_module.set_current(self.appdb)  # reminders, feedback etc. usam o banco em uso
+        appdb_module.set_current(None)
         self.usage = UsageTracker()
         self._history_file: Path | None = None
+        self._hint_stem: str | None = None  # dicas automáticas já mostradas nesta conversa
+        self._hints_shown: set[str] = set()
+        self._client_names: tuple[float, list[str]] = (0.0, [])
         self._cancel = threading.Event()  # sinalizado pela GUI (botão Parar)
         self._last_result: tuple[db.QueryResult, str] | None = None  # para /exportar
         self._last_sql = ""  # último SELECT que rodou, para /salvar-consulta
@@ -182,8 +189,8 @@ class HybridAgent:
         self.query_log = query_log.QueryLog(
             enabled=settings.save_history,
             team_file=team.audit_file(Path(team_folder)) if team_folder else None,
-            user=team.user_name(), machine=team.machine_name(), db=self.appdb)
-        db.audit_hook = self.query_log.record  # /consultas-executadas
+            user=team.user_name(), machine=team.machine_name(), db=None)  # o banco entra no _open_appdb
+        db.audit_hook = self._audit_query  # /consultas-executadas
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
 
@@ -221,6 +228,40 @@ class HybridAgent:
                                 settings.embedding_model, str(team_kb) if team_kb else None,
                                 self.glossary)
 
+    # --------------------------- banco do SupAux --------------------------- #
+    def _open_appdb(self) -> None:
+        if self._appdb_opened:
+            return
+        self._appdb_opened = True
+        self._appdb, self._appdb_problem = appdb_module.open_from_settings(self.settings)
+        self._appdb_retry_at = time.monotonic()
+        appdb_module.set_current(self._appdb)  # reminders, feedback etc. usam o banco em uso
+        self.query_log.db = self._appdb
+
+    def _audit_query(self, **entry) -> None:
+        """Toda consulta ao banco do cliente passa por aqui: registra (no banco do SupAux, se houver)."""
+        self._open_appdb()
+        self.query_log.record(**entry)
+
+    @property
+    def appdb(self):
+        self._open_appdb()
+        return self._appdb
+
+    @appdb.setter
+    def appdb(self, value) -> None:
+        self._appdb_opened = True
+        self._appdb = value
+
+    @property
+    def appdb_problem(self) -> str:
+        self._open_appdb()
+        return self._appdb_problem
+
+    @appdb_problem.setter
+    def appdb_problem(self, value: str) -> None:
+        self._appdb_problem = value
+
     # ------------------------------ estado ------------------------------- #
     @property
     def llm_available(self) -> bool:
@@ -228,12 +269,29 @@ class HybridAgent:
 
     def status(self) -> tuple[str, bool]:
         """(texto para o cabeçalho, online?)"""
-        storage_mark = self._storage_mark()
+        storage_mark = self._clock_mark() + self._storage_mark()
         if self.llm_available:
             where = "" if not llm_config.is_compatible(self.settings) else \
                 f" @ {llm_config.server_label(self.settings)}"
             return f"Online · {self.settings.llm_model}{where}{storage_mark}", True
         return f"Modo offline · {self._llm_problem or 'IA indisponível'}{storage_mark}", False
+
+    def attendance_seconds(self) -> int:
+        """Tempo deste atendimento até agora (pausas de mais de 30 min não contam, como no /relatorio)."""
+        if not any(who == "Usuário" and not t.strip().startswith("/") for _, who, t in self.transcript):
+            return 0
+        return report.active_seconds("\n".join(f"### {who} — {stamp}" for stamp, who, _ in self.transcript))
+
+    def _clock_mark(self) -> str:
+        """' · ⏱ 12 min' no cabeçalho; com meta (Configurações → Geral), avisa quando passou dela."""
+        seconds = self.attendance_seconds()
+        if seconds < 60:
+            return ""
+        minutes = round(seconds / 60)
+        goal = int(getattr(self.settings, "attendance_goal_minutes", 0) or 0)
+        if goal and minutes > goal:
+            return f" · ⏱ {report.describe_time(seconds)} ⚠ meta {goal} min"
+        return f" · ⏱ {report.describe_time(seconds)}" + (f" / meta {goal} min" if goal else "")
 
     def _storage_mark(self) -> str:
         """Onde os dados estão indo: '' sem banco configurado (o modo de sempre, em arquivos)."""
@@ -283,6 +341,7 @@ class HybridAgent:
 
     def warmup(self) -> str | None:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""
+        self._open_appdb()  # primeira coisa do worker: o banco do SupAux, fora da thread da janela
         report = self.kb.reindex()
         notices = []
         renewed = license_client.renew_if_due()
@@ -379,6 +438,7 @@ class HybridAgent:
 
     def invoke(self, message: str, images: list[bytes] | None = None) -> str:
         """`images`: prints colados no chat (PNG), enviados ao modelo junto com o texto."""
+        self._open_appdb()
         self._cancel.clear()
         images = images or []
         suffix = f" [🖼 {len(images)} imagem(ns) anexada(s)]" if images else ""
@@ -399,8 +459,46 @@ class HybridAgent:
             if images:
                 reply = ("⚠ *Sem IA não consigo ler imagens. Digite o texto do erro que aparece "
                          "no print para eu buscar na base.*" + ("\n\n" + reply if reply else ""))
+        if not text.startswith("/"):
+            reply = self._with_hints(text, reply)
         self._record("SupAux", reply)
         return reply
+
+    def _inbox_for_today(self) -> list | None:
+        """Itens de colegas não lidos (None se não há banco do SupAux nem pasta da equipe)."""
+        if self.appdb is None and self._team_dir("") is None:
+            return None
+        return handoff.pending(self._team_dir(""), team.user_name())
+
+    def _known_clients(self) -> list[str]:
+        """Nomes dos clientes com notas (guardados por um minuto: a dica roda a cada mensagem)."""
+        at, names = self._client_names
+        if time.monotonic() - at > 60:
+            names = self._notebook().names()
+            self._client_names = (time.monotonic(), names)
+        return names
+
+    def _with_hints(self, text: str, reply: str) -> str:
+        """Acrescenta as dicas automáticas (atendimento parecido, cliente recorrente), uma vez por conversa."""
+        if not text.strip():
+            return reply
+        stem = getattr(self._history_file, "stem", None)
+        if stem != self._hint_stem:
+            self._hint_stem, self._hints_shown = stem, set()
+        extra = []
+        try:
+            asked = [t for _, who, t in self.transcript if who == "Usuário" and not t.strip().startswith("/")]
+            if len(asked) == 1 and "parecido" not in self._hints_shown:
+                self._hints_shown.add("parecido")
+                extra.append(hints.similar_hint(text, HISTORY_DIR, self._history_file, self.glossary))
+            for client in notes.find_clients(text, self._known_clients(), limit=1):
+                if client not in self._hints_shown:
+                    self._hints_shown.add(client)
+                    extra.append(hints.recurring_hint(client, HISTORY_DIR, self._history_file, db=self.appdb))
+        except Exception:  # noqa: BLE001 - dica é um extra: nunca atrapalha a resposta
+            log.warning("Falha ao montar as dicas do atendimento", exc_info=True)
+        extra = [e for e in extra if e]
+        return "\n\n".join([reply, *extra]) if extra and reply else reply
 
     def reset(self) -> None:
         self._thread_id = uuid.uuid4().hex
@@ -543,10 +641,14 @@ class HybridAgent:
             "/modelo": (None, self._use_template),
             "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
-            "/lembrar": (None, lambda arg: reminders.create(self.reminders, arg)),
+            "/lembrar": (None, lambda arg: reminders.create(
+                self.reminders, arg, conversation=getattr(self._history_file, "stem", "") or "")),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
+            "/adiar": (None, lambda arg: reminders.postpone(self.reminders, arg)),
             "/continuar": (None, self._continue),
             "/salvar-conversa": (None, self._save_conversation),
+            "/parecidos": (None, lambda arg: hints.similar_command(arg, HISTORY_DIR, self._history_file,
+                                                                  self.glossary, self.transcript)),
             "/historico": (None, lambda arg: history_report(HISTORY_DIR, arg,
                                                             current=self._history_file)),
             # e-mail
@@ -557,7 +659,8 @@ class HybridAgent:
             "/chamado": ("Montando o chamado", self._cmd_ticket),
             # relatórios
             "/hoje": (None, lambda arg: report.today_report(
-                datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors)),
+                datetime.now(), HISTORY_DIR, reminders=self.reminders, monitors=self.monitors,
+                inbox=self._inbox_for_today())),
             "/relatorio": (None, self._cmd_monthly_report),
             "/relatorio-base": (None, self._cmd_kb_report),
             "/etiqueta": (None, self._cmd_tag),
@@ -1008,13 +1111,21 @@ class HybridAgent:
     def _continue(self, arg: str) -> str:
         if not arg.strip():
             return continue_menu(HISTORY_DIR, self._history_file)
-        if not arg.strip().isdigit():
-            return "Uso: `/continuar` (lista) ou `/continuar <número>`."
-        files = recent_conversations(HISTORY_DIR, self._history_file)
-        n = int(arg.strip())
-        if not 1 <= n <= len(files):
-            return f"Não há a conversa nº {n}. Veja a lista com `/continuar`."
-        path = files[n - 1]
+        stem = hints.stem_of(arg)
+        if stem is not None:  # /continuar 2026-11-17_100000 (vem das dicas e dos lembretes)
+            path = hints.find_conversation(stem, HISTORY_DIR)
+            if path is None:
+                return f"Não encontrei a conversa `{stem}` no seu histórico."
+            if getattr(self._history_file, "stem", None) == stem:
+                return "Essa já é a conversa atual."
+        elif not arg.strip().isdigit():
+            return "Uso: `/continuar` (lista), `/continuar <número>` ou `/continuar <data da conversa>`."
+        else:
+            files = recent_conversations(HISTORY_DIR, self._history_file)
+            n = int(arg.strip())
+            if not 1 <= n <= len(files):
+                return f"Não há a conversa nº {n}. Veja a lista com `/continuar`."
+            path = files[n - 1]
         try:
             entries = parse_conversation(path)
         except OSError as exc:
@@ -1264,6 +1375,7 @@ class HybridAgent:
 
     def run_due_monitors(self) -> list[str]:
         """Chamado pelo worker (a pedido da bandeja): executa os monitores vencidos."""
+        self._open_appdb()
         return monitors.run_due(self.monitors, self.db_cfg, self._queries())
 
     def _keep(self, label: str, sql: str = "") -> Callable[[db.QueryResult], None]:
@@ -1368,6 +1480,11 @@ class HybridAgent:
         shortcuts = [(name, "", f"atalho → {target}")
                      for name, (target, _) in sorted(self._aliases().items())
                      if name not in self._commands]
+        colleagues = []
+        if self.appdb is not None or self._team_dir("") is not None:  # quem já usou o SupAux na equipe
+            me = team.user_name()
+            colleagues = [(name, "colega da equipe")
+                          for name in sorted(handoff.known_analysts(self._team_dir(""))) if name != me]
         return completion.Catalog(
             commands=completion.commands_from_help(HELP_TEXT) + shortcuts,
             args={
@@ -1381,6 +1498,8 @@ class HybridAgent:
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
                 "/recebidos": [("limpar", "marca tudo como lido")],
+                "/passar": colleagues,
+                "/lembrar-para": colleagues,
                 "/painel-equipe": [("hoje", "só hoje"), ("semana", "7 dias"), ("mes", "30 dias")],
                 "/explicar-sql": queries,
                 "/saude-banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
@@ -1453,6 +1572,15 @@ class HybridAgent:
                              + ": funcionando em modo offline"))
         ok, msg = diagnostics.check_postgres(self.settings)
         rows.append(line(ok, f"Banco ({self.settings.active_db_profile})", msg))
+        if appdb_module.AppDbConfig.from_settings(self.settings).enabled:
+            ok, msg = diagnostics.check_appdb(self.settings)
+            waiting = len(storage.pending_files()) if self.appdb is not None else 0
+            if ok and waiting:
+                ok, msg = None, msg + f" ⚠ {waiting} arquivo(s) esperando para entrar no banco (`/armazenamento`)."
+            rows.append(line(ok, "Banco do SupAux", msg))
+        else:
+            rows.append(line(None, "Banco do SupAux", "não configurado: dados em arquivos na pasta data "
+                                                      "(Configurações → Banco do SupAux)"))
         if self.settings.smtp_host:
             ok, msg = diagnostics.check_smtp(self.settings)
             rows.append(line(ok, "E-mail (SMTP)", msg))
@@ -1516,6 +1644,7 @@ class HybridAgent:
         return "\n\n".join(f"[{t}] {who}:\n{msg}" for t, who, msg in self.transcript)
 
     def _record(self, who: str, text: str) -> None:
+        self._open_appdb()
         stamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
         self.transcript.append((stamp, who, text))
         if self.settings.save_history:
@@ -1689,7 +1818,8 @@ class HybridAgent:
         def criar_lembrete(quando: str, texto: str) -> str:
             """Cria um lembrete para o analista (aviso na bandeja no horário). Use quando ele
             pedir "me lembre de...". `quando`: prazo como '30m', '2h', '1h30' ou horário '14:30'."""
-            return reminders.create(agent.reminders, f"{quando.strip()} {texto}")
+            return reminders.create(agent.reminders, f"{quando.strip()} {texto}",
+                                    conversation=getattr(agent._history_file, "stem", "") or "")
 
         @tool
         def enviar_email(destinatarios: str, assunto: str, corpo: str,

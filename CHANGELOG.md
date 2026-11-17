@@ -1,5 +1,17 @@
 # Novidades do SupAux
 
+## 0.75.0
+- **Atendimento parecido:** na primeira pergunta de uma conversa, se você já atendeu algo bem parecido, o SupAux avisa quando foi e como retomar (`/continuar 2026-11-03_090000`). `/parecidos` lista os mais próximos a qualquer momento, com a semelhança em %.
+- **Cliente recorrente:** quando a conversa cita um cliente das notas que já procurou o suporte 2 vezes ou mais nos últimos 7 dias, aparece um alerta ("pode ser o mesmo problema voltando"). Com o banco do SupAux, conta também os contatos com colegas, só a quantidade.
+- **`/adiar` (soneca):** adia o lembrete que acabou de tocar, 10 min por padrão (`/adiar 30`, `/adiar 14:30`), ou um pendente da lista (`/adiar #3 1h`). O aviso do lembrete já traz o atalho.
+- **Lembrete ligado ao atendimento:** um lembrete criado no meio de uma conversa, quando toca, traz o `/continuar` pronto para voltar a ela. `/continuar` passa a aceitar o nome da conversa, além do número.
+- **Tempo do atendimento no cabeçalho do chat** (⏱ 12 min), comparado com a meta das Configurações (⚠ quando passa dela). Pausas de mais de 30 min não contam, como no `/relatorio`.
+- **`/nota desfazer`** apaga a sua última nota (cliente errado, erro de digitação). As notas dos colegas não são tocadas.
+- **`/hoje`** mostra também o que colegas mandaram para você (`/passar`, `/lembrar-para`).
+- **`/diagnostico`** testa o banco do SupAux e avisa se há arquivos esperando para entrar nele.
+- **Autocompletar com os nomes dos colegas** no `/passar` e no `/lembrar-para`.
+- **A janela não trava mais esperando o banco do SupAux:** a conexão com o servidor é feita em segundo plano, ao abrir e ao salvar as Configurações. Com o servidor distante ou fora do ar, a janela não congela mais. O `/continuar` também ficou mais rápido com o banco: busca só as conversas mais recentes.
+
 ## 0.74.0
 - O SupAux volta para o banco sozinho: se ele estava fora do ar na abertura (ou caiu no meio do dia), o SupAux tenta de novo a cada minuto e, quando responde, volta a gravar nele e importa o que ficou em arquivo nesse meio-tempo. Não precisa mais reabrir. A conversa em andamento continua a mesma.
 - O cabeçalho do chat mostra onde os dados estão indo: **🗄 banco** ou **⚠ banco fora (usando arquivos)**.

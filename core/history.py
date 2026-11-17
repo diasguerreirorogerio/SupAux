@@ -170,9 +170,7 @@ def parse_conversation(path: Path) -> list[tuple[str, str, str]]:
 
 def recent_conversations(directory: Path, current: Path | None = None,
                          limit: int = 10) -> list[Path]:
-    directory = conversations.resolve(directory)
-    files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
-    return _others(files, current)[:limit]
+    return _others(conversations.newest(directory, limit + 1), current)[:limit]
 
 
 def continue_menu(directory: Path, current: Path | None = None) -> str:
