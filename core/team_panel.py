@@ -1,7 +1,8 @@
-"""`/painel-equipe`: visão do gestor a partir da pasta da equipe.
+"""`/painel-equipe`: visão do gestor a partir da pasta da equipe ou do banco do SupAux.
 
-Usa só o que já fica lá: a auditoria das consultas ao banco (`auditoria/`) e as notas
-de clientes (`notas/`). Não lê conversas nem resultados de consultas.
+Usa a auditoria das consultas ao banco e as notas de clientes. Com o banco do SupAux, mostra também,
+por analista, quantos atendimentos houve, o tempo de atendimento e as avaliações 👍/👎: só os números,
+nunca o conteúdo das conversas. Não mostra resultados de consultas.
 
     /painel-equipe            últimos 7 dias
     /painel-equipe hoje | semana | mes | <N dias>
@@ -69,6 +70,28 @@ def collect_notes(team_dir: Path | None, since: datetime, db=None) -> list[tuple
     return out
 
 
+def collect_attendance(db, since: datetime) -> dict[str, dict]:
+    """Por analista, do banco do SupAux: atendimentos, segundos de atendimento, 👍 e 👎 no período.
+
+    Lê o texto das conversas só para medir o tempo (pausas longas não contam); nada dele sai daqui."""
+    from core import appdb
+    from core.report import active_seconds
+
+    out: dict[str, dict] = defaultdict(lambda: {"atendimentos": 0, "segundos": 0, "positivas": 0, "negativas": 0})
+    if db is None:
+        return {}
+    try:
+        for r in db.query("SELECT analista, texto FROM conversas WHERE iniciada >= %s", (since,)):
+            out[r["analista"]]["atendimentos"] += 1
+            out[r["analista"]]["segundos"] += active_seconds(r["texto"])
+        for r in db.query("SELECT analista, avaliacao, count(*) AS n FROM avaliacoes WHERE quando >= %s "
+                          "GROUP BY analista, avaliacao", (since,)):
+            out[r["analista"]]["positivas" if r["avaliacao"] == "positiva" else "negativas"] += int(r["n"])
+    except appdb.AppDbError:
+        return {}  # banco fora do ar: o painel segue com o resto
+    return dict(out)
+
+
 def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
           now: datetime | None = None) -> tuple[str, QueryResult]:
     """Texto do painel e a tabela por analista (para `/exportar`)."""
@@ -87,25 +110,46 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
         p["ms"] += int(e.get("ms") or 0)
     for _, author, _ in team_notes:
         people[author]["notas"] += 1
+    attendance = collect_attendance(qlog.db, since)
+    for name in attendance:
+        people[name]  # analista que só atendeu (sem consultas nem notas) também aparece
 
     header = f"## 📊 Painel da equipe — {label} (desde {since:%d/%m/%Y})"
-    if not queries and not team_notes:
-        return (header + "\n\nNenhuma atividade registrada no período na pasta da equipe "
-                "(consultas ao banco e notas de clientes).",
+    if not queries and not team_notes and not attendance:
+        return (header + "\n\nNenhuma atividade registrada no período "
+                "(consultas ao banco, notas de clientes e atendimentos).",
                 QueryResult(["analista"], [], False))
 
     rows = []
     for name, p in sorted(people.items(), key=lambda kv: (-kv[1]["consultas"], kv[0])):
         avg = round(p["ms"] / p["consultas"]) if p["consultas"] else 0
         rows.append((name, p["consultas"], p["ia"], p["erros"], avg, p["notas"]))
-    table = QueryResult(["analista", "consultas", "pela_ia", "com_erro", "tempo_medio_ms",
-                         "notas"], rows, False)
+    columns = ["analista", "consultas", "pela_ia", "com_erro", "tempo_medio_ms", "notas"]
 
-    lines = [header, "", f"**{len(queries)}** consulta(s) ao banco, **{len(team_notes)}** "
-             f"nota(s) de cliente, **{len(people)}** analista(s) ativo(s).", "",
-             "| Analista | Consultas | Pela IA | Com erro | Tempo médio | Notas |",
-             "|---|---|---|---|---|---|"]
-    lines += [f"| {n} | {c} | {ia} | {er} | {ms} ms | {nt} |" for n, c, ia, er, ms, nt in rows]
+    summary = (f"**{len(queries)}** consulta(s) ao banco, **{len(team_notes)}** nota(s) de cliente, "
+               f"**{len(people)}** analista(s) ativo(s).")
+    if qlog.db is not None:  # banco do SupAux: atendimentos e avaliações de cada um
+        from core.report import describe_time
+
+        blank = {"atendimentos": 0, "segundos": 0, "positivas": 0, "negativas": 0}
+        stats = [attendance.get(r[0], blank) for r in rows]
+        rows = [r + (a["atendimentos"], round(a["segundos"] / 60), a["positivas"], a["negativas"])
+                for r, a in zip(rows, stats)]
+        columns += ["atendimentos", "minutos_atendimento", "positivas", "negativas"]
+        total = sum(a["atendimentos"] for a in attendance.values())
+        summary += (f" **{total}** atendimento(s) em "
+                    f"{describe_time(sum(a['segundos'] for a in attendance.values()))}.")
+        lines = [header, "", summary, "",
+                 "| Analista | Atendimentos | Tempo | 👍 | 👎 | Consultas | Pela IA | Com erro | Tempo médio | Notas |",
+                 "|---|---|---|---|---|---|---|---|---|---|"]
+        lines += [f"| {n} | {at} | {describe_time(mins * 60) if at else '—'} | {pos} | {neg} | {c} | {ia} | {er} "
+                  f"| {ms} ms | {nt} |" for n, c, ia, er, ms, nt, at, mins, pos, neg in rows]
+    else:
+        lines = [header, "", summary, "",
+                 "| Analista | Consultas | Pela IA | Com erro | Tempo médio | Notas |",
+                 "|---|---|---|---|---|---|"]
+        lines += [f"| {n} | {c} | {ia} | {er} | {ms} ms | {nt} |" for n, c, ia, er, ms, nt in rows]
+    table = QueryResult(columns, rows, False)
 
     by_bank = Counter(e.get("banco") or "—" for e in queries)
     if by_bank:
