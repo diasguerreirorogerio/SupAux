@@ -26,6 +26,7 @@ INBOX = "caixa"
 READ_DIR = "lidos"
 KIND_ATTENDANCE = "atendimento"
 KIND_REMINDER = "lembrete"
+KIND_NOTICE = "aviso"  # /avisar-equipe: recado para todos
 MAX_TEXT = 8000
 SHOWN = 15
 
@@ -160,7 +161,7 @@ def mark_read(item: Item) -> None:
 
 
 def kind_label(item: Item) -> str:
-    return "⏰ lembrete" if item.kind == KIND_REMINDER else "📨 atendimento"
+    return {KIND_REMINDER: "⏰ lembrete", KIND_NOTICE: "📢 aviso"}.get(item.kind, "📨 atendimento")
 
 
 def notice(items: list[Item]) -> str:

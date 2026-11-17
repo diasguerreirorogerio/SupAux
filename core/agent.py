@@ -35,7 +35,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import conversations, hints, kb_usage, storage
+from core import conversations, hints, kb_usage, presence, storage
 from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -176,6 +176,7 @@ class HybridAgent:
         appdb_module.set_current(None)
         self.usage = UsageTracker()
         self._history_file: Path | None = None
+        self._close_after_reply = False  # /encerrar: a próxima mensagem começa outro atendimento
         self._hint_stem: str | None = None  # dicas automáticas já mostradas nesta conversa
         self._hints_shown: set[str] = set()
         self._client_names: tuple[float, list[str]] = (0.0, [])
@@ -318,6 +319,11 @@ class HybridAgent:
             return ("✅ **O banco do SupAux voltou.** A partir de agora tudo é gravado nele de novo"
                     + (f"; {moved} registro(s) gravado(s) em arquivo enquanto ele estava fora foram importados."
                        if moved else "."))
+        if not self.appdb.is_down:
+            try:
+                presence.touch(self.appdb)  # /quem: este SupAux está aberto
+            except appdb_module.AppDbError:
+                pass
         if not storage.pending_files():
             return None
         try:
@@ -342,6 +348,11 @@ class HybridAgent:
     def warmup(self) -> str | None:
         """Carrega/atualiza o índice da base. Retorna um aviso para o chat, se houver."""
         self._open_appdb()  # primeira coisa do worker: o banco do SupAux, fora da thread da janela
+        if self._appdb is not None:
+            try:
+                presence.touch(self._appdb)
+            except appdb_module.AppDbError:
+                pass
         report = self.kb.reindex()
         notices = []
         renewed = license_client.renew_if_due()
@@ -462,6 +473,9 @@ class HybridAgent:
         if not text.startswith("/"):
             reply = self._with_hints(text, reply)
         self._record("SupAux", reply)
+        if self._close_after_reply:  # /encerrar
+            self._close_after_reply = False
+            self.reset()
         return reply
 
     def _inbox_for_today(self) -> list | None:
@@ -645,6 +659,12 @@ class HybridAgent:
                 self.reminders, arg, conversation=getattr(self._history_file, "stem", "") or "")),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
             "/adiar": (None, lambda arg: reminders.postpone(self.reminders, arg)),
+            "/quem": (None, lambda arg: presence.who_command(self.appdb, team.user_name())),
+            "/ausente": (None, lambda arg: presence.away_command(self.appdb, arg)),
+            "/voltei": (None, lambda arg: presence.back_command(self.appdb)),
+            "/avisar-equipe": (None, self._notify_team),
+            "/encerrar": (None, self._close_attendance),
+            "/meus-dados": (None, lambda arg: storage.my_data(self.appdb, self.settings)),
             "/continuar": (None, self._continue),
             "/salvar-conversa": (None, self._save_conversation),
             "/parecidos": (None, lambda arg: hints.similar_command(arg, HISTORY_DIR, self._history_file,
@@ -1269,7 +1289,8 @@ class HybridAgent:
         except (OSError, appdb_module.AppDbError) as exc:
             return f"⚠ Não foi possível enviar: {exc}."
         return (f"📨 Atendimento enviado para **{who}** (resumo{' e recado' if message.strip() else ''}). "
-                "A pessoa vê ao abrir o SupAux ou com `/recebidos`." + unknown)
+                "A pessoa vê ao abrir o SupAux ou com `/recebidos`." + unknown
+                + presence.handoff_warning(self.appdb, who))
 
     def _remind_colleague(self, arg: str) -> str:
         """/lembrar-para <analista> <quando> <texto>: lembrete que toca no computador do colega."""
@@ -1294,7 +1315,52 @@ class HybridAgent:
         except (OSError, appdb_module.AppDbError) as exc:
             return f"⚠ Não foi possível enviar: {exc}."
         return (f"⏰ Lembrete enviado para **{who}** para **{when:%d/%m %H:%M}**: "
-                f"{text.strip()}" + unknown)
+                f"{text.strip()}" + unknown + presence.handoff_warning(self.appdb, who))
+
+    def _notify_team(self, arg: str) -> str:
+        """/avisar-equipe <texto>: o mesmo recado na caixa de entrada de todos os colegas."""
+        text = arg.strip()
+        if not text:
+            return ("Uso: `/avisar-equipe <recado>` — ex.: `/avisar-equipe servidor de NF-e fora do ar desde 14h, "
+                    "estamos acompanhando`. Chega para todos os colegas pela caixa de entrada.")
+        folder = self._team_dir("")
+        if folder is None and self.appdb is None:
+            return ("Isto usa a pasta da equipe, que não está configurada (Configurações → IA / RAG → Pasta "
+                    "da equipe), ou o banco do SupAux (Configurações → Banco do SupAux).")
+        me = team.user_name()
+        colleagues = sorted(n for n in handoff.known_analysts(folder) if n != me)
+        if not colleagues:
+            return "Ainda não vi nenhum colega usando o SupAux com esta equipe."
+        sent = []
+        for who in colleagues:
+            try:
+                handoff.send(folder, me, who, handoff.KIND_NOTICE, f"📢 {text} (de {me})")
+                sent.append(who)
+            except (OSError, appdb_module.AppDbError) as exc:
+                log.warning("Aviso não entregue para %s: %s", who, exc)
+        if not sent:
+            return "⚠ Não foi possível enviar o aviso (banco do SupAux ou pasta da equipe sem resposta)."
+        missed = sorted(set(colleagues) - set(sent))
+        return (f"📢 Aviso enviado para {len(sent)} colega(s): {', '.join(sent)}."
+                + (f" ⚠ Não chegou para: {', '.join(missed)}." if missed else ""))
+
+    def _close_attendance(self, arg: str) -> str:
+        """/encerrar [etiquetas]: fecha o atendimento (tempo, meta, etiquetas) e o próximo começa do zero."""
+        asked = [t for _, who, t in self.transcript if who == "Usuário" and not t.strip().startswith("/")]
+        if not asked:
+            return "Ainda não há atendimento para encerrar: a próxima pergunta já começa um novo."
+        seconds = self.attendance_seconds()
+        tags = report.tags_from_messages([t for _, who, t in self.transcript if who == "Usuário"])
+        goal = int(getattr(self.settings, "attendance_goal_minutes", 0) or 0)
+        parts = [f"⏱ {report.describe_time(seconds)}" if seconds >= 60 else "⏱ menos de 1 min"]
+        if goal:
+            parts.append(f"{'✅ dentro' if round(seconds / 60) <= goal else '⚠ acima'} da meta de {goal} min")
+        parts.append(f"🏷 {', '.join(tags)}" if tags else "sem etiquetas")
+        text = "✅ **Atendimento encerrado** · " + " · ".join(parts) + "."
+        if self.settings.save_history:
+            text += " Fica no histórico (`/historico`)."
+        self._close_after_reply = True  # a resposta ainda entra nesta conversa; depois começa outra
+        return text + "\n\n*A próxima mensagem começa um novo atendimento (⟲ limpa a tela).*"
 
     def _team_panel(self, arg: str) -> str:
         """/painel-equipe [hoje|semana|mes|N]: visão do gestor (pasta da equipe)."""
@@ -1350,6 +1416,13 @@ class HybridAgent:
         found = self._templates().get(name)
         if found is None:
             return f"Modelo `{name}` não encontrado. Veja `/modelos`."
+        if "analista" in found.fields and "analista" not in values:
+            values["analista"] = team.user_name()
+        if "cliente" in found.fields and "cliente" not in values:
+            said = " ".join(t for _, who, t in self.transcript if who == "Usuário" and not t.startswith("/"))
+            clients = notes.find_clients(said, self._known_clients(), limit=2) if said else []
+            if len(clients) == 1:  # só quando a conversa fala de um cliente só: nada de chute
+                values["cliente"] = clients[0]
         return templates.render(found, values)
 
     def _db_cfg_for(self, profile_name: str) -> db.DbConfig | str:
