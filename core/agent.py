@@ -177,6 +177,7 @@ class HybridAgent:
         self.usage = UsageTracker()
         self._history_file: Path | None = None
         self._close_after_reply = False  # /encerrar: a próxima mensagem começa outro atendimento
+        self._last_qa: tuple[str, str] | None = None  # última (pergunta, resposta) para /solucao
         self._hint_stem: str | None = None  # dicas automáticas já mostradas nesta conversa
         self._hints_shown: set[str] = set()
         self._client_names: tuple[float, list[str]] = (0.0, [])
@@ -473,6 +474,8 @@ class HybridAgent:
         if not text.startswith("/"):
             reply = self._with_hints(text, reply)
         self._record("SupAux", reply)
+        if not text.startswith("/") and text.strip() and reply.strip():
+            self._last_qa = (text.strip(), reply)  # material para /solucao
         if self._close_after_reply:  # /encerrar
             self._close_after_reply = False
             self.reset()
@@ -641,6 +644,8 @@ class HybridAgent:
             "/onde-esta": ("Procurando no banco", self._find_value),
             "/consultas-executadas": (None, lambda arg: query_log.report(self.query_log, arg)),
             "/salvar-consulta": (None, lambda arg: solutions.save_query(self._last_sql, arg)),
+            "/solucao": (None, self._save_solution),
+            "/nova": (None, lambda arg: self._new_conversation()),
             "/exportar": (None, self._export),
             "/banco": (None, self._switch_database),
             "/armazenamento": (None, lambda arg: storage.command(self.appdb, self.appdb_problem,
@@ -1581,6 +1586,32 @@ class HybridAgent:
                                      ("md", "texto Markdown")],
             })
 
+    def _new_conversation(self) -> str:
+        """/nova: encerra a conversa atual e começa outra (pelo teclado, como o botão ⟲ faz)."""
+        had = any(who == "Usuário" and not t.strip().startswith("/") for _, who, t in self.transcript)
+        self._close_after_reply = True  # a resposta fecha a conversa atual; a próxima mensagem é nova
+        return ("🆕 Conversa nova." + (" A anterior ficou no histórico (`/historico`)." if had
+                                       and self.settings.save_history else "")
+                + "\n\n*A tela continua: use ⟲ no topo para limpá-la também.*")
+
+    def _save_solution(self, arg: str) -> str:
+        """/solucao [título]: salva a última resposta do chat como documento na base (equipe)."""
+        if self._last_qa is None:
+            return ("Ainda não há uma resposta para salvar. Faça a pergunta, confira a resposta e então "
+                    "`/solucao [título]` guarda pergunta e resposta na base de conhecimento.")
+        question, answer = self._last_qa
+        title = " ".join(arg.split()) or question
+        kb_dir = self.kb.team_dir or self.settings.knowledge_base_dir  # na base da equipe, se houver
+        try:
+            path = solutions.save_solution(kb_dir, title, question, answer)
+        except OSError as exc:
+            return f"⚠ Não foi possível salvar na base: {exc}."
+        self._progress("Reindexando a base de conhecimento")
+        self.kb.reindex()
+        shared = " (compartilhada com a equipe)" if self.kb.team_dir else ""
+        return (f"📚 Solução **{title}** salva na base{shared} e já aparece nas buscas. "
+                f"[Abrir arquivo]({path.resolve().as_uri()})\n\n*Revise e complete o texto quando puder.*")
+
     def _search_everything(self, term: str) -> str:
         term = term.strip()
         if not term:
@@ -1612,9 +1643,10 @@ class HybridAgent:
         if clients:
             parts += ["", "**📝 Notas de clientes (`/cliente`)**", ""]
             parts += [f"- {c}" for c in clients[:8]]
-        history = history_report(HISTORY_DIR, term, current=self._history_file)
+        history = history_report(HISTORY_DIR, term, current=self._history_file, with_answer=True)
         if not history.startswith("Nenhuma"):
-            parts += ["", "**💬 Conversas anteriores**", "", history.split("\n", 1)[1].strip()]
+            parts += ["", "**💬 Conversas anteriores** (com um trecho do que já foi respondido)", "",
+                      history.split("\n", 1)[1].strip()]
         if len(parts) == 1:
             return f"Nada encontrado para **{term}** na base, conversas, notas, consultas, modelos ou roteiros."
         return "\n".join(parts)

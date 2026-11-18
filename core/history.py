@@ -21,6 +21,17 @@ def _normalize(text: str) -> str:
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
+def answer_snippet(text: str, term: str = "", width: int = 160) -> str:
+    """Um trecho de uma resposta do atendente/IA na conversa (o que já foi respondido sobre o tema)."""
+    answers = re.findall(r"### (?:SupAux|Assistente) — [^\n]*\n\n(.+?)(?=\n\n### |\Z)", text, re.S)
+    answers = [" ".join(a.split()) for a in answers if a.strip()]
+    answers = [a for a in answers if not a.startswith(("⚠", "📚", "🌐", "💾"))]  # pula avisos do sistema
+    if not answers:
+        return ""
+    chosen = next((a for a in answers if term and _normalize(term) in _normalize(a)), answers[0])
+    return chosen if len(chosen) <= width else chosen[:width].rstrip() + "…"
+
+
 def _first_question(text: str) -> str:
     match = re.search(r"### Usuário — [^\n]*\n\n(.+?)(?:\n\n###|\Z)", text, re.S)
     question = " ".join(match.group(1).split()) if match else "(sem perguntas)"
@@ -77,7 +88,7 @@ def _others(files: list, current) -> list:
 
 
 def history_report(directory: Path, term: str = "", current: Path | None = None,
-                   today: date | None = None) -> str:
+                   today: date | None = None, **kwargs) -> str:
     directory = conversations.resolve(directory)
     files = sorted(directory.glob("*.md"), reverse=True) if directory.exists() else []
     files = _others(files, current)  # a conversa atual não interessa na lista
@@ -129,12 +140,17 @@ def history_report(directory: Path, term: str = "", current: Path | None = None,
              else f"**Conversas{with_tags}{when_label}**" if wanted_tags
              else f"**Conversas de {period}**" if period
              else f"**Últimas {len(rows)} conversa(s)**")
-    lines = [title + " — clique para abrir:", "", "| Quando | Duração | Primeira pergunta |", "|---|---|---|"]
+    show_answer = kwargs.get("with_answer")
+    head = "| Quando | Duração | Primeira pergunta |" + (" Resposta |" if show_answer else "")
+    lines = [title + " — clique para abrir:", "", head, "|---|---|---|" + ("---|" if show_answer else "")]
     for path, text, seconds in rows:
         when = _when(path)
         detail = (_snippet(text, term) if term else _first_question(text)).replace("|", r"\|")
         link = f"[{when}]({path.resolve().as_uri()})"
-        lines.append(f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |")
+        row = f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |"
+        if show_answer:
+            row += f" {(answer_snippet(text, term) or '—').replace('|', chr(47))} |"
+        lines.append(row)
     if (period or wanted_tags) and not term:
         more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
         scope = " ".join(p for p in (f"com {tag_label}" if wanted_tags else "", f"em {period}" if period else "") if p)
