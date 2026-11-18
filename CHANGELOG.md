@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.80.0
+- **`/cliente` mostra os assuntos recorrentes do cliente:** as etiquetas mais usadas nos atendimentos que citam aquele cliente (ex.: "nf-e (3), certificado (2)"). Ajuda a ver num relance com o que ele mais abre chamado, junto das notas e do histórico que já apareciam.
+
 ## 0.79.0
 - **No modo offline (sem IA), o SupAux agora também busca a resposta nas suas conversas anteriores.** Quando a base de conhecimento não tem o assunto, ele mostra um atendimento seu parecido, com um trecho do que foi respondido e o `/continuar` pronto. Antes só dizia "não encontrei nada". Dá para reaproveitar a solução mesmo sem OpenAI configurada.
 
