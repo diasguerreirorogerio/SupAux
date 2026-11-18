@@ -22,9 +22,9 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/roteiro <nome>", "Mostra o passo a passo de um roteiro"),
     ]),
     ("banco", "🗄 Banco de dados (somente leitura)", [
-        ("/sql <SELECT ...>", "Executa consulta read-only no PostgreSQL"),
+        ("/sql <SELECT ...>", "Executa consulta read-only no PostgreSQL (`/sql!` repete a última)"),
         ("/tabelas [schema]", "Lista as tabelas do banco"),
-        ("/tabela <nome>", "Mostra as colunas de uma tabela"),
+        ("/tabela <nome>", "Mostra as colunas de uma tabela (erro de digitação? sugere nomes parecidos)"),
         ("/consultas", "Lista as consultas de diagnóstico salvas"),
         ("/rodar <nome> [param=valor ...]", "Executa uma consulta salva"),
         ("/explicar-sql [SELECT…|consulta]", "Explica o que a consulta faz e o plano do banco, com alertas de lentidão"),

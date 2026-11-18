@@ -17,7 +17,7 @@ def test_command_table_routes_and_progress(agent):
     agent.on_progress = steps.append
     assert agent.invoke("/ajuda").startswith("**Comandos disponíveis**")
     assert agent.invoke("/HELP") == agent.invoke("/?")  # maiúsculas e apelidos
-    assert "Uso: `/sql SELECT ...`" == agent.invoke("/sql")
+    assert agent.invoke("/sql").startswith("Uso: `/sql SELECT ...`")
     assert steps[-1] == "Consultando o banco de dados"
     agent.invoke("/reindexar")
     assert steps[-1] == "Reindexando a base de conhecimento"

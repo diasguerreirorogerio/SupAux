@@ -320,6 +320,12 @@ def list_tables(cfg: DbConfig, schema: str | None = None) -> QueryResult:
     return run_readonly_query(sql, cfg, params)
 
 
+def table_names(cfg: DbConfig, schema: str | None = None) -> list[str]:
+    """Nomes de tabela (sem o schema) visíveis, para sugestões e autocompletar."""
+    result = list_tables(cfg, schema)
+    return sorted({str(r[1]) for r in result.rows})
+
+
 def describe_table(cfg: DbConfig, table: str) -> QueryResult:
     schema, _, name = table.rpartition(".")
     sql = ("SELECT column_name, data_type, is_nullable, column_default "
