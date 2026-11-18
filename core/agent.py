@@ -1512,10 +1512,29 @@ class HybridAgent:
         if not name:
             return self._notebook().catalog()
         text = self._notebook().text(name)
+        tags = self._client_tags(name)
         history = history_report(HISTORY_DIR, name, current=self._history_file)
         if not text:
             text = f"Nenhuma nota para **{name}**. Registre com `/nota {name} | texto`."
+        if tags:
+            top = ", ".join(f"{t} ({n})" for t, n in tags)
+            text += f"\n\n🏷 **Assuntos recorrentes deste cliente:** {top}."
         return text + "\n\n" + history
+
+    def _client_tags(self, name: str, limit: int = 5) -> list[tuple[str, int]]:
+        """Etiquetas mais usadas nos atendimentos que citam o cliente (dos últimos meses)."""
+        from collections import Counter
+
+        counts: Counter = Counter()
+        needle = completion._fold(name)
+        for conv in conversations.newest(HISTORY_DIR, 200):
+            try:
+                body = conv.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if needle in completion._fold(body):
+                counts.update(report.tags_of(body))
+        return counts.most_common(limit)
 
     def run_due_monitors(self) -> list[str]:
         """Chamado pelo worker (a pedido da bandeja): executa os monitores vencidos."""

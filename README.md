@@ -160,7 +160,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/salvar-conversa [html\|md]` | Salva esta conversa em `data/exportacoes/` (HTML para o navegador ou Markdown) para anexar ao chamado |
 | `/fontes` | Lista os documentos da base, com links para abrir |
 | `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última) |
-| `/cliente [nome]` | Notas e conversas anteriores do cliente (sem nome: lista os clientes) |
+| `/cliente [nome]` | Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |

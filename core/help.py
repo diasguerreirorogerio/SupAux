@@ -46,7 +46,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/modelos", "Lista os modelos de resposta ao cliente"),
         ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`); `{analista}` e o `{cliente}` da conversa entram sozinhos"),
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última)"),
-        ("/cliente [nome]", "Notas e conversas anteriores do cliente (sem nome: lista os clientes)"),
+        ("/cliente [nome]", "Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes)"),
         ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
         ("/adiar [#nº] [quando]", "Adia o último lembrete que tocou (10 min, `30m`, `14:30`…) ou um pendente (`/adiar #3 1h`)"),
