@@ -206,7 +206,8 @@ soluções já resolvidas). Quando você pergunta algo, o SupAux procura nela pr
 <table>
   <tr><th>Comando</th><th>O que faz</th></tr>
   <tr><td><code>/buscar texto</code></td><td>Procura só na base de conhecimento e mostra os trechos encontrados.</td></tr>
-  <tr><td><code>/procurar texto</code></td><td>Procura em tudo de uma vez: documentos, modelos de resposta, roteiros, notas de clientes e conversas anteriores.</td></tr>
+  <tr><td><code>/procurar texto</code></td><td>Procura em tudo de uma vez: documentos, modelos de resposta, roteiros, notas de clientes e conversas anteriores (com um trecho do que já foi respondido).</td></tr>
+  <tr><td><code>/solucao Nota fiscal rejeitada 539</code></td><td>Salva a última resposta do chat como documento na base de conhecimento (na base da equipe, se houver), já valendo nas buscas. Revise o texto depois.</td></tr>
   <tr><td><code>/fontes</code></td><td>Lista os documentos da base, com links para abrir.</td></tr>
   <tr><td><code>/reindexar</code></td><td>Lê os documentos de novo (acontece sozinho quando a pasta muda; use se algo não aparecer).</td></tr>
   <tr><td><code>/importar-url endereço</code></td><td>Traz uma página da intranet ou da internet para a base. <code>/atualizar-web</code> baixa todas de novo quando as páginas mudarem.</td></tr>
@@ -294,6 +295,7 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/nota Cliente | texto</code></td><td>Anota algo sobre um cliente. Errou? <code>/nota desfazer</code> apaga a sua última nota.</td></tr>
   <tr><td><code>/cliente Nome</code></td><td>Mostra as notas e as conversas anteriores do cliente, com a duração de cada conversa, o tempo total de atendimento com ele e o resumo de contato (primeira conversa e último contato, com há quantos dias).</td></tr>
   <tr><td><code>/lembrar 30m retornar ao cliente</code></td><td>Cria um lembrete que aparece na hora certa. Para repetir: <code>/lembrar toda segunda 9:00 enviar o relatório</code>, <code>/lembrar todo dia 8:30 …</code> ou <code>/lembrar dias úteis 8:30 …</code>; pare com <code>/lembretes cancelar &lt;nº&gt;</code>.</td></tr>
+  <tr><td><code>/nova</code></td><td>Começa um atendimento novo pelo teclado (a conversa anterior fica no histórico). O botão ⟲ no topo faz o mesmo e ainda limpa a tela.</td></tr>
   <tr><td><code>/continuar</code></td><td>Retoma uma conversa de outro dia (o mesmo chamado). Quando um lembrete criado no meio de um atendimento toca, ele traz o <code>/continuar</code> pronto para voltar àquela conversa.</td></tr>
   <tr><td><code>/parecidos</code></td><td>Mostra os seus atendimentos parecidos com o atual, para reaproveitar a solução. Na primeira pergunta de uma conversa, o SupAux já avisa sozinho quando acha um bem parecido.</td></tr>
   <tr><td><code>/historico termo</code></td><td>Procura nas conversas anteriores. Dá para limitar o período no fim: <code>/historico padaria sol semana</code>, <code>/historico hoje</code>, <code>/historico nf-e desde 01/10</code> (também <code>ontem</code> e <code>mês</code>).</td></tr>

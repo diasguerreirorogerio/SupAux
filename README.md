@@ -184,7 +184,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
-| `/procurar <termo>` | Procura em tudo: base, conversas, notas, consultas, modelos e roteiros |
+| `/procurar <termo>` | Procura em tudo: base, conversas (com um trecho da resposta), notas, consultas, modelos e roteiros |
+| `/solucao [título]` | Salva a última resposta do chat na base de conhecimento (compartilhada com a equipe) |
+| `/nova` | Começa um atendimento novo (a anterior fica no histórico) |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
 | `/atalhos` / `/atalho <nome> = /comando` | Lista ou cria atalhos (ex.: `/sl` = `/rodar sessoes_lentas minutos=5`) |
 | `/chamado [título]` | Abre um chamado com o resumo do atendimento (com confirmação) |

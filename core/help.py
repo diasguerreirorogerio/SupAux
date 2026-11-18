@@ -10,7 +10,8 @@ import unicodedata
 TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("base", "📚 Base de conhecimento e busca", [
         ("/buscar <texto>", "Busca na base de conhecimento"),
-        ("/procurar <termo>", "Procura em tudo: base, conversas, notas, consultas, modelos e roteiros"),
+        ("/procurar <termo>", "Procura em tudo: base, conversas (com um trecho da resposta), notas, consultas, modelos e roteiros"),
+        ("/solucao [título]", "Salva a última resposta do chat na base de conhecimento (compartilhada com a equipe)"),
         ("/fontes", "Lista os documentos da base (clique para abrir)"),
         ("/reindexar", "Reprocessa a pasta da base de conhecimento"),
         ("/importar-url <endereço>", "Traz uma página (wiki interna, fornecedor) para a base de conhecimento"),
@@ -49,6 +50,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
         ("/adiar [#nº] [quando]", "Adia o último lembrete que tocou (10 min, `30m`, `14:30`…) ou um pendente (`/adiar #3 1h`)"),
+        ("/nova", "Começa um atendimento novo (a anterior fica no histórico)"),
         ("/continuar [nº|data]", "Retoma uma conversa anterior (o mesmo chamado em outro dia); aceita o nome que aparece nas dicas e nos lembretes"),
         ("/parecidos [texto]", "Seus atendimentos parecidos com este (ou com o texto), para reaproveitar a solução"),
         ("/passar <analista> [recado]", "Passa este atendimento (resumo + recado) para um colega da equipe"),

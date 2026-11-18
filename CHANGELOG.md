@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.77.0
+- **`/solucao [título]`:** salva a última resposta do chat como documento na base de conhecimento (na base da equipe, se houver), já valendo nas buscas. Transforma o atendimento em conhecimento sem tirar a mão do teclado — antes só dava pelo clique direito na resposta. Revise o texto quando puder.
+- **`/procurar` mostra um trecho do que já foi respondido** nas conversas anteriores, não só a primeira pergunta. Fica fácil ver "já resolvi isso, veja o que falei".
+- **`/nova`:** começa um atendimento novo pelo teclado (a conversa anterior fica no histórico). O botão ⟲ no topo continua fazendo o mesmo e ainda limpa a tela.
+
 ## 0.76.0
 - **`/quem`:** quem da equipe está com o SupAux aberto agora (🟢 online, 🌙 ausente, ⚪ visto há… ). Precisa do banco do SupAux. Só mostra se o SupAux está aberto, nunca o que a pessoa está fazendo.
 - **`/ausente almoço até 13:30`** (ou `/ausente reunião 1h`) avisa os colegas que você saiu. Com hora marcada, volta sozinho; sem hora, `/voltei`. O `/passar` e o `/lembrar-para` avisam quando o colega está ausente ou com o SupAux fechado.
