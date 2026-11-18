@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.79.0
+- **No modo offline (sem IA), o SupAux agora também busca a resposta nas suas conversas anteriores.** Quando a base de conhecimento não tem o assunto, ele mostra um atendimento seu parecido, com um trecho do que foi respondido e o `/continuar` pronto. Antes só dizia "não encontrei nada". Dá para reaproveitar a solução mesmo sem OpenAI configurada.
+
 ## 0.78.0
 - **`/tabela` sugere nomes parecidos** quando o nome não existe ("Não encontrei `usuario`. Você quis dizer `usuarios`?"). Menos ida e volta no `/tabelas`.
 - **`/sql!`** repete a última consulta — útil para reconferir um número depois de uma ação no sistema do cliente.

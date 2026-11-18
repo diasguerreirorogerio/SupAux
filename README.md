@@ -125,8 +125,10 @@ servidor cair.
 | Sem crédito / chave inválida | Cai para offline na hora e não tenta a IA por 30 min (`/online` força) |
 | Sem internet / instabilidade | Cai para offline e tenta a IA de novo após 1 min |
 
-No modo offline, texto livre vira busca na base de conhecimento, e os comandos
-abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atual.
+No modo offline, texto livre vira busca na base de conhecimento **e nas suas
+conversas anteriores** (um atendimento parecido aparece com um trecho da resposta
+e o `/continuar` pronto), e os comandos abaixo funcionam sempre (com ou sem IA).
+O cabeçalho do chat mostra o modo atual.
 
 | Comando | O que faz |
 |---|---|

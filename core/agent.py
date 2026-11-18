@@ -604,11 +604,34 @@ class HybridAgent:
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
         kb_usage.record(text, [r.chunk.source for r in results])
-        if not results:
-            return ("Não encontrei nada sobre isso na base de conhecimento. "
-                    "Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
-        return ("Encontrei estes trechos na base de conhecimento:\n\n"
-                + _format_for_user(results, text, self._source_path))
+        parts = []
+        if results:
+            parts.append("Encontrei estes trechos na base de conhecimento:\n\n"
+                         + _format_for_user(results, text, self._source_path))
+        past = self._past_answers(text, limit=2 if results else 3)
+        if past:
+            parts.append(past)
+        if not parts:
+            return ("Não encontrei nada sobre isso na base de conhecimento nem nas suas conversas "
+                    "anteriores. Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
+        return "\n\n".join(parts)
+
+    def _past_answers(self, text: str, limit: int = 3) -> str:
+        """Atendimentos seus parecidos, com um trecho do que foi respondido (sem IA)."""
+        try:
+            found = hints.similar(text, HISTORY_DIR, self._history_file, self.glossary, limit=limit)
+        except Exception:  # noqa: BLE001 - extra, nunca atrapalha
+            return ""
+        if not found:
+            return ""
+        from core.history import answer_snippet
+
+        lines = ["💬 **Você já atendeu algo parecido:**", ""]
+        for _, conv, first in found:
+            snippet = answer_snippet(conv.read_text(encoding="utf-8"), text)
+            detail = f" — {snippet}" if snippet else ""
+            lines.append(f"- *{first[:70]}*{detail} (`/continuar {conv.stem}`)")
+        return "\n".join(lines)
 
     # ---------------------------- comandos ------------------------------- #
     # ------------------------------ comandos ------------------------------ #
