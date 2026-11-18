@@ -161,3 +161,56 @@ def command(db: "appdb.AppDB | None", problem: str, settings, arg: str) -> str:
         return ("✔ " if ok else "✖ ") + msg
     return ("Uso: `/armazenamento` (situação), `/armazenamento testar`, `/armazenamento migrar` "
             "ou `/armazenamento exportar`.")
+
+
+# ------------------------------- /meus-dados ------------------------------- #
+_MINE = [  # (rótulo, tabela, coluna de data, condição, quem mais vê)
+    ("Conversas", "conversas", "iniciada", "analista = %(me)s", "só você"),
+    ("Lembretes", "lembretes", "quando", "analista = %(me)s", "só você"),
+    ("Avaliações 👍/👎", "avaliacoes", "quando", "analista = %(me)s", "só você (o painel da equipe mostra a contagem)"),
+    ("Uso da base", "uso_base", "quando", "analista = %(me)s", "só você"),
+    ("Notas de clientes", "notas", "quando", "analista = %(me)s", "toda a equipe, com o seu nome"),
+    ("Consultas executadas", "consultas_executadas", "quando", "analista = %(me)s",
+     "a auditoria da equipe (`/consultas-executadas equipe`)"),
+    ("Recebidos de colegas", "caixa", "quando", "destinatario = %(me)s", "você e quem enviou"),
+    ("Enviados para colegas", "caixa", "quando", "remetente = %(me)s", "você e quem recebeu"),
+    ("Monitores", "monitores", None, "analista = %(me)s", "só você"),
+    ("Atalhos", "atalhos", None, "analista = %(me)s", "só você"),
+]
+
+
+def my_data(db: "appdb.AppDB | None", settings) -> str:
+    """O que o SupAux guarda sobre você, quem mais vê, por quanto tempo e como levar uma cópia."""
+    keep = settings.history_retention_days
+    retention = (f"Conversas, uso da base e gravações são apagadas depois de **{keep} dias**"
+                 if keep else "Conversas e uso da base **não são apagadas** automaticamente")
+    retention += " (Configurações → Geral → Apagar conversas com mais de)."
+    if db is None:
+        return ("🔒 **Seus dados no SupAux:** ficam neste computador, em arquivos na pasta `data\\` (conversas, "
+                "lembretes, notas, avaliações, uso). Ninguém mais vê, a não ser o que você compartilha pela pasta "
+                f"da equipe (notas e auditoria das consultas).\n\n{retention}\n\nA chave da OpenAI e as senhas ficam "
+                "só no `.env` e nunca vão para o backup.")
+    params = {"me": db.analyst}
+    lines = [f"🔒 **Seus dados no banco do SupAux** (analista `{db.analyst}`)", "",
+             "| O quê | Registros | Desde | Quem mais vê |", "|---|---|---|---|"]
+    try:
+        for label, table, column, where, visible in _MINE:
+            first = f", min({column}) AS desde" if column else ""
+            row = db.one(f"SELECT count(*) AS n{first} FROM {table} WHERE {where}", params) or {}
+            n = int(row.get("n") or 0)
+            if not n:
+                continue
+            since = row.get("desde")
+            lines.append(f"| {label} | {n} | {since:%d/%m/%Y} | {visible} |" if since else
+                         f"| {label} | {n} | — | {visible} |")
+        months = db.scalar("SELECT count(*) FROM uso_ia WHERE analista = %(me)s", params)
+        if months:
+            lines.append(f"| Uso da IA (tokens por mês) | {months} mês(es) | — | só você |")
+    except appdb.AppDbError as exc:
+        return f"⚠ Não foi possível consultar o banco do SupAux: {exc}."
+    if len(lines) == 4:
+        lines.append("| (nada ainda) | 0 | — | — |")
+    lines += ["", retention,
+              "Leve uma cópia com `/armazenamento exportar` (ou no backup da bandeja). A chave da OpenAI e as "
+              "senhas ficam só no `.env` deste computador; o conteúdo das suas conversas nunca aparece para colegas."]
+    return "\n".join(lines)

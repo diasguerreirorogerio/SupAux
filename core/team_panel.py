@@ -70,10 +70,12 @@ def collect_notes(team_dir: Path | None, since: datetime, db=None) -> list[tuple
     return out
 
 
-def collect_attendance(db, since: datetime) -> dict[str, dict]:
+def collect_attendance(db, since: datetime, clients: list[str] | None = None,
+                       mentions: Counter | None = None) -> dict[str, dict]:
     """Por analista, do banco do SupAux: atendimentos, segundos de atendimento, 👍 e 👎 no período.
 
-    Lê o texto das conversas só para medir o tempo (pausas longas não contam); nada dele sai daqui."""
+    Lê o texto das conversas só para medir o tempo (pausas longas não contam) e, com `clients` e
+    `mentions`, contar em quantos atendimentos cada cliente das notas aparece; nada do texto sai daqui."""
     from core import appdb
     from core.report import active_seconds
 
@@ -84,12 +86,27 @@ def collect_attendance(db, since: datetime) -> dict[str, dict]:
         for r in db.query("SELECT analista, texto FROM conversas WHERE iniciada >= %s", (since,)):
             out[r["analista"]]["atendimentos"] += 1
             out[r["analista"]]["segundos"] += active_seconds(r["texto"])
+            if clients and mentions is not None:
+                mentions.update(notes_mod.find_clients(r["texto"], clients, limit=3))
         for r in db.query("SELECT analista, avaliacao, count(*) AS n FROM avaliacoes WHERE quando >= %s "
                           "GROUP BY analista, avaliacao", (since,)):
             out[r["analista"]]["positivas" if r["avaliacao"] == "positiva" else "negativas"] += int(r["n"])
     except appdb.AppDbError:
         return {}  # banco fora do ar: o painel segue com o resto
     return dict(out)
+
+
+def _client_names(db) -> list[str]:
+    """Clientes das notas (o nome como foi cadastrado), do banco do SupAux."""
+    if db is None:
+        return []
+    from core import appdb
+
+    try:
+        return [r["cliente"] for r in db.query(
+            "SELECT DISTINCT ON (chave) cliente FROM notas ORDER BY chave, quando, id")]
+    except appdb.AppDbError:
+        return []
 
 
 def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
@@ -110,7 +127,9 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
         p["ms"] += int(e.get("ms") or 0)
     for _, author, _ in team_notes:
         people[author]["notas"] += 1
-    attendance = collect_attendance(qlog.db, since)
+    clients = _client_names(qlog.db)
+    mentions: Counter = Counter()
+    attendance = collect_attendance(qlog.db, since, clients, mentions)
     for name in attendance:
         people[name]  # analista que só atendeu (sem consultas nem notas) também aparece
 
@@ -166,10 +185,15 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
         lines += ["", "**Erros recentes:**", ""]
         lines += [f"- {e['quando']} — {e.get('usuario') or '?'}: {e['erro'][:100]} "
                   f"(`{_short(e['sql'], 50)}`)" for e in errors]
-    clients = Counter(c for c, _, _ in team_notes)
-    if clients:
+    noted = Counter(c for c, _, _ in team_notes)
+    if noted:
         lines += ["", "**Clientes com mais notas:** "
-                  + ", ".join(f"{c} ({n})" for c, n in clients.most_common(TOP))]
+                  + ", ".join(f"{c} ({n})" for c, n in noted.most_common(TOP))]
+    returning = [(c, n) for c, n in mentions.most_common(TOP) if n >= 2]
+    if returning:
+        lines += ["", "**Clientes que mais voltaram** (atendimentos que citam o cliente): "
+                  + ", ".join(f"{c} ({n})" for c, n in returning)
+                  + ". Vale olhar se é o mesmo problema voltando."]
     where = "do banco do SupAux" if qlog.db is not None else "da pasta da equipe"
     lines += ["", f"*Dados {where}. Use `/exportar` para levar a tabela por "
               "analista ao Excel; detalhes em `/consultas-executadas equipe`.*"]

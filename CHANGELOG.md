@@ -1,5 +1,15 @@
 # Novidades do SupAux
 
+## 0.76.0
+- **`/quem`:** quem da equipe está com o SupAux aberto agora (🟢 online, 🌙 ausente, ⚪ visto há… ). Precisa do banco do SupAux. Só mostra se o SupAux está aberto, nunca o que a pessoa está fazendo.
+- **`/ausente almoço até 13:30`** (ou `/ausente reunião 1h`) avisa os colegas que você saiu. Com hora marcada, volta sozinho; sem hora, `/voltei`. O `/passar` e o `/lembrar-para` avisam quando o colega está ausente ou com o SupAux fechado.
+- **`/avisar-equipe <recado>`:** o mesmo recado para todos os colegas de uma vez (ex.: "servidor de NF-e fora do ar desde 14h"). Chega como 📢 aviso na caixa de entrada, pelo banco ou pela pasta da equipe.
+- **`/encerrar [etiquetas]`:** fecha o atendimento com o tempo, se ficou dentro da meta e as etiquetas (`/encerrar resolvido` já etiqueta). A próxima mensagem começa um atendimento novo no histórico.
+- **`/historico #urgente`:** filtra as conversas pela etiqueta. Combina com termo e período (`/historico #nf-e semana`) e soma o tempo de atendimento.
+- **`/modelo` preenche sozinho** o `{analista}` e o `{cliente}`. O cliente só entra quando a conversa cita exatamente um cliente das notas; o que você passar no comando continua valendo mais.
+- **`/painel-equipe`** mostra os clientes que mais voltaram no período, a partir dos atendimentos que citam cada cliente.
+- **`/meus-dados`:** o que o SupAux guarda sobre você, desde quando, quem mais vê cada coisa e por quanto tempo fica guardado (LGPD), com o caminho para levar uma cópia.
+
 ## 0.75.0
 - **Atendimento parecido:** na primeira pergunta de uma conversa, se você já atendeu algo bem parecido, o SupAux avisa quando foi e como retomar (`/continuar 2026-11-03_090000`). `/parecidos` lista os mais próximos a qualquer momento, com a semelhança em %.
 - **Cliente recorrente:** quando a conversa cita um cliente das notas que já procurou o suporte 2 vezes ou mais nos últimos 7 dias, aparece um alerta ("pode ser o mesmo problema voltando"). Com o banco do SupAux, conta também os contatos com colegas, só a quantidade.

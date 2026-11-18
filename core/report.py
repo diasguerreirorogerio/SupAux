@@ -191,11 +191,11 @@ def _tag_words(text: str) -> list[str]:
 
 
 def tags_from_messages(messages: list[str]) -> list[str]:
-    """Etiquetas de uma conversa a partir dos comandos `/etiqueta` (na ordem; `remover` tira)."""
+    """Etiquetas de uma conversa a partir dos comandos `/etiqueta` e `/encerrar` (na ordem; `remover` tira)."""
     tags: list[str] = []
     for msg in messages:
         cmd, _, arg = msg.strip().partition(" ")
-        if cmd.lower() != "/etiqueta":
+        if cmd.lower() not in ("/etiqueta", "/encerrar"):
             continue
         words = _tag_words(arg)
         if words and words[0] in ("remover", "tirar", "-"):

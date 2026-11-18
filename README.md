@@ -143,6 +143,9 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/passar <analista> [recado]` | Passa o atendimento (resumo + recado) para um colega |
 | `/lembrar-para <analista> <quando> <texto>` | Lembrete que toca no computador de um colega |
 | `/recebidos [nº\|limpar]` | O que colegas enviaram para você |
+| `/avisar-equipe <recado>` | O mesmo recado para todos os colegas (ex.: sistema fora do ar) |
+| `/quem` · `/ausente [motivo] [até 13:30]` · `/voltei` | Quem está com o SupAux aberto agora; marcar e desmarcar a sua ausência |
+| `/encerrar [etiquetas]` | Encerra o atendimento (tempo, meta e etiquetas); a próxima mensagem começa outro |
 | `/painel-equipe [hoje\|semana\|mes\|N]` | Painel do gestor: consultas ao banco e notas por analista, na pasta da equipe |
 | `/equipe` | Mostra como este computador está ligado à pasta da equipe |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
@@ -177,7 +180,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/hoje` | Painel do dia: atendimentos, lembretes, recebidos de colegas, monitores e avaliações |
 | `/continuar [nº\|data]` | Retoma uma conversa anterior (o mesmo chamado em outro dia) |
 | `/parecidos [texto]` | Seus atendimentos parecidos com o atual, para reaproveitar a solução |
-| `/historico [termo] [período]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos). Período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, como em `/historico padaria sol semana` |
+| `/historico [termo] [período]` | Lista as conversas anteriores ou busca um termo nelas (sem diferenciar acentos). Período no fim: `hoje`, `ontem`, `semana`, `mês` ou `desde 01/10`, como em `/historico padaria sol semana`; `#urgente` filtra pela etiqueta |
 | `/feedback` | Saldo das avaliações 👍/👎 e perguntas mal respondidas |
 | `/importar-url <endereço>` | Traz uma página (wiki interna, fornecedor) para a base de conhecimento |
 | `/atualizar-web` | Baixa de novo as páginas importadas com `/importar-url` |
@@ -187,6 +190,7 @@ abaixo funcionam sempre (com ou sem IA). O cabeçalho do chat mostra o modo atua
 | `/chamado [título]` | Abre um chamado com o resumo do atendimento (com confirmação) |
 | `/novidades [tudo]` | O que mudou nas últimas versões (também aparece sozinho após atualizar) |
 | `/status`, `/online`, `/ajuda` | Estado (inclui tokens gastos), reconectar à IA, ajuda |
+| `/meus-dados` | O que o SupAux guarda sobre você, quem mais vê e por quanto tempo (LGPD) |
 
 ## Base de conhecimento
 

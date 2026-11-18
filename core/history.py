@@ -85,15 +85,18 @@ def history_report(directory: Path, term: str = "", current: Path | None = None,
         return ("Nenhuma conversa anterior salva ainda. O histórico fica em "
                 f"`{directory}` (opção em Configurações → Geral).")
 
-    from core.report import active_seconds, describe_time
+    from core.report import _tag_words, active_seconds, describe_time, tags_of
 
     today = today or date.today()
     term, start, end, period = parse_period(term.strip(), today)
+    words = term.split()
+    wanted_tags = _tag_words(" ".join(w[1:] for w in words if w.startswith("#") and len(w) > 1))
+    term = " ".join(w for w in words if not w.startswith("#"))
     rows = []
     matched, total = 0, 0  # com termo: todas as conversas encontradas entram no tempo total
     newest = oldest = None  # datas do primeiro e do último contato (pelo nome do arquivo)
     for path in files:
-        if not term and not period and len(rows) == MAX_RESULTS:
+        if not term and not period and not wanted_tags and len(rows) == MAX_RESULTS:
             break
         stamp = _date_of(path)
         if period and (stamp is None or not start <= stamp <= end):
@@ -104,6 +107,8 @@ def history_report(directory: Path, term: str = "", current: Path | None = None,
             continue
         if term and _normalize(term) not in _normalize(text):
             continue
+        if wanted_tags and not set(wanted_tags) <= set(tags_of(text)):
+            continue
         seconds = active_seconds(text)
         matched, total = matched + 1, total + seconds
         if stamp:
@@ -111,12 +116,17 @@ def history_report(directory: Path, term: str = "", current: Path | None = None,
         if len(rows) < MAX_RESULTS:
             rows.append((path, text, seconds))
 
+    tag_label = " ".join(f"#{t}" for t in wanted_tags)
     if not rows:
+        if wanted_tags and not term:
+            return f"Nenhuma conversa com a etiqueta **{tag_label}**" + (f" em **{period}**." if period else ".")
         if period and not term:
             return f"Nenhuma conversa em **{period}**."
         return f"Nenhuma conversa anterior menciona **{term}**" + (f" em **{period}**." if period else ".")
     when_label = f" ({period})" if period else ""
-    title = (f"**Conversas que mencionam “{term}”{when_label}**" if term
+    with_tags = f" com {tag_label}" if wanted_tags else ""
+    title = (f"**Conversas que mencionam “{term}”{with_tags}{when_label}**" if term
+             else f"**Conversas{with_tags}{when_label}**" if wanted_tags
              else f"**Conversas de {period}**" if period
              else f"**Últimas {len(rows)} conversa(s)**")
     lines = [title + " — clique para abrir:", "", "| Quando | Duração | Primeira pergunta |", "|---|---|---|"]
@@ -125,9 +135,10 @@ def history_report(directory: Path, term: str = "", current: Path | None = None,
         detail = (_snippet(text, term) if term else _first_question(text)).replace("|", r"\|")
         link = f"[{when}]({path.resolve().as_uri()})"
         lines.append(f"| {link} | {describe_time(seconds) if seconds else '—'} | {detail} |")
-    if period and not term:
+    if (period or wanted_tags) and not term:
         more = f" (mostrando as {len(rows)} mais recentes)" if matched > len(rows) else ""
-        lines.append(f"\n⏱ **Tempo de atendimento em {period}:** {describe_time(total)} em "
+        scope = " ".join(p for p in (f"com {tag_label}" if wanted_tags else "", f"em {period}" if period else "") if p)
+        lines.append(f"\n⏱ **Tempo de atendimento {scope}:** {describe_time(total)} em "
                      f"{matched} conversa(s){more}. Pausas de mais de 30 min não contam.")
     if term:
         if newest and oldest:
