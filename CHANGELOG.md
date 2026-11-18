@@ -1,5 +1,14 @@
 # Novidades do SupAux
 
+## 0.79.0
+- **No modo offline (sem IA), o SupAux agora também busca a resposta nas suas conversas anteriores.** Quando a base de conhecimento não tem o assunto, ele mostra um atendimento seu parecido, com um trecho do que foi respondido e o `/continuar` pronto. Antes só dizia "não encontrei nada". Dá para reaproveitar a solução mesmo sem OpenAI configurada.
+
+## 0.78.0
+- **`/tabela` sugere nomes parecidos** quando o nome não existe ("Não encontrei `usuario`. Você quis dizer `usuarios`?"). Menos ida e volta no `/tabelas`.
+- **`/sql!`** repete a última consulta — útil para reconferir um número depois de uma ação no sistema do cliente.
+- **`/rodar` mostra quais parâmetros faltam**, com um exemplo pronto (`/rodar por_login login=…`) e a descrição da consulta, em vez de um aviso genérico.
+- **Resultado no limite de linhas** agora lembra, com uma linha discreta, de usar `/exportar` para a planilha completa e onde fica o limite.
+
 ## 0.77.0
 - **`/solucao [título]`:** salva a última resposta do chat como documento na base de conhecimento (na base da equipe, se houver), já valendo nas buscas. Transforma o atendimento em conhecimento sem tirar a mão do teclado — antes só dava pelo clique direito na resposta. Revise o texto quando puder.
 - **`/procurar` mostra um trecho do que já foi respondido** nas conversas anteriores, não só a primeira pergunta. Fica fácil ver "já resolvi isso, veja o que falei".

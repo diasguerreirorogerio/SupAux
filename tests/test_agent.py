@@ -192,7 +192,7 @@ def test_saved_query_commands(workdir, no_openai_key):
         "-- Situação de um usuário\nSELECT * FROM usuarios WHERE login = :login", encoding="utf-8")
     agent = agent_mod.build_agent(AppSettings(pg_host="127.0.0.1", pg_port=1))
     assert "`usuario`" in agent.invoke("/consultas") and "login=…" in agent.invoke("/consultas")
-    assert "informe o(s) parâmetro(s): login" in agent.invoke("/rodar usuario")
+    assert "precisa de: `login`" in agent.invoke("/rodar usuario") and "login=…" in agent.invoke("/rodar usuario")
     assert "não encontrada" in agent.invoke("/rodar outra")
     assert "Uso:" in agent.invoke("/rodar")
     assert "Banco indisponível" in agent.invoke("/rodar usuario login=maria")

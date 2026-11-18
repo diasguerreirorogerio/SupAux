@@ -604,11 +604,34 @@ class HybridAgent:
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
         kb_usage.record(text, [r.chunk.source for r in results])
-        if not results:
-            return ("Não encontrei nada sobre isso na base de conhecimento. "
-                    "Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
-        return ("Encontrei estes trechos na base de conhecimento:\n\n"
-                + _format_for_user(results, text, self._source_path))
+        parts = []
+        if results:
+            parts.append("Encontrei estes trechos na base de conhecimento:\n\n"
+                         + _format_for_user(results, text, self._source_path))
+        past = self._past_answers(text, limit=2 if results else 3)
+        if past:
+            parts.append(past)
+        if not parts:
+            return ("Não encontrei nada sobre isso na base de conhecimento nem nas suas conversas "
+                    "anteriores. Tente outras palavras-chave ou digite `/ajuda` para ver os comandos.")
+        return "\n\n".join(parts)
+
+    def _past_answers(self, text: str, limit: int = 3) -> str:
+        """Atendimentos seus parecidos, com um trecho do que foi respondido (sem IA)."""
+        try:
+            found = hints.similar(text, HISTORY_DIR, self._history_file, self.glossary, limit=limit)
+        except Exception:  # noqa: BLE001 - extra, nunca atrapalha
+            return ""
+        if not found:
+            return ""
+        from core.history import answer_snippet
+
+        lines = ["💬 **Você já atendeu algo parecido:**", ""]
+        for _, conv, first in found:
+            snippet = answer_snippet(conv.read_text(encoding="utf-8"), text)
+            detail = f" — {snippet}" if snippet else ""
+            lines.append(f"- *{first[:70]}*{detail} (`/continuar {conv.stem}`)")
+        return "\n".join(lines)
 
     # ---------------------------- comandos ------------------------------- #
     # ------------------------------ comandos ------------------------------ #
@@ -720,6 +743,8 @@ class HybridAgent:
         return set(self._commands)
 
     def _handle_command(self, text: str, depth: int = 0) -> str:
+        if text.strip() == "/sql!":  # repetir a última: aceita com e sem espaço
+            text = "/sql !"
         cmd, _, arg = text.partition(" ")
         cmd, arg = cmd.lower(), arg.strip()
         entry = self._commands.get(cmd)
@@ -786,25 +811,66 @@ class HybridAgent:
         return _format_for_user(results, arg, self._source_path)
 
     def _cmd_sql(self, arg: str) -> str:
+        if arg.strip() == "!":  # /sql! repete a última consulta (dados mudam entre uma e outra)
+            if not self._last_sql:
+                return "Nenhum `/sql` executado ainda nesta conversa para repetir."
+            arg = self._last_sql
         if not arg:
-            return "Uso: `/sql SELECT ...`"
+            return "Uso: `/sql SELECT ...` (ou `/sql!` para repetir a última)."
         with db.audited("sql"):
-            return db.safe_run(db.run_readonly_query, arg, self.db_cfg,
-                               keep=self._keep("sql", arg))
+            text = db.safe_run(db.run_readonly_query, arg, self.db_cfg, keep=self._keep("sql", arg))
+        return text + self._result_hint(text)
+
+    def _result_hint(self, text: str) -> str:
+        """Dica discreta depois de um resultado longo ou truncado."""
+        if "resultado truncado" in text:
+            return (f"\n\n*Mostrando o limite de {self.db_cfg.max_rows} linhas. Para a planilha completa: "
+                    "`/exportar`. O limite fica em Configurações → Banco de dados.*")
+        return ""
 
     def _cmd_table(self, arg: str) -> str:
         if not arg:
-            return "Uso: `/tabela <nome>`"
-        return db.safe_run(db.describe_table, self.db_cfg, arg, keep=self._keep(f"tabela {arg}"))
+            return "Uso: `/tabela <nome>` — veja os nomes com `/tabelas`."
+        text = db.safe_run(db.describe_table, self.db_cfg, arg, keep=self._keep(f"tabela {arg}"))
+        if text.startswith("*Nenhuma linha"):  # tabela não existe: sugere nomes parecidos
+            suggestion = self._suggest_table(arg)
+            return (f"Não encontrei a tabela `{arg}`." + (f" {suggestion}" if suggestion
+                    else " Veja as tabelas com `/tabelas`."))
+        return text
+
+    def _suggest_table(self, name: str) -> str:
+        """'Você quis dizer `clientes`?' a partir dos nomes reais do banco ('' se nada perto)."""
+        import difflib
+
+        wanted = name.rpartition(".")[2].lower()
+        try:
+            names = db.table_names(self.db_cfg)
+        except Exception:  # noqa: BLE001 - sugestão é um extra
+            return ""
+        close = difflib.get_close_matches(wanted, [n.lower() for n in names], n=3, cutoff=0.6)
+        if not close:
+            close = [n for n in names if wanted in n.lower()][:3]  # substring, p/ "cliente" → "clientes"
+        if not close:
+            return ""
+        return "Você quis dizer " + " ou ".join(f"`{n}`" for n in close) + "? (`/tabelas` lista todas.)"
 
     def _cmd_run(self, arg: str) -> str:
         try:
             name, values = saved.parse_run_args(arg)
         except db.QueryRejected as exc:
             return f"⚠ {exc} Uso: `/rodar <nome> [param=valor ...]`"
+        query = self._queries().get(name)
+        if query is not None and query.params:  # faltou parâmetro? mostra quais, com exemplo pronto
+            missing = [p for p in query.params if p not in values]
+            if missing:
+                example = " ".join(f"{p}=…" for p in query.params)
+                return (f"A consulta `{name}` precisa de: {', '.join(f'`{p}`' for p in missing)}.\n\n"
+                        f"Use: `/rodar {name} {example}`"
+                        + (f"\n\n*{query.description}*" if query.description else ""))
         with db.audited("rodar"):
-            return db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
+            text = db.safe_run(saved.run_saved, name, values, self.db_cfg, self._queries(),
                                keep=self._keep(name))
+        return text + self._result_hint(text)
 
     def _explain_sql(self, arg: str) -> str:
         """/explicar-sql [SELECT … | consulta_salva param=valor]; sem nada: o último /sql."""
