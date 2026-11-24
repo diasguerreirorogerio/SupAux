@@ -712,7 +712,7 @@ class HybridAgent:
             "/relatorio": (None, self._cmd_monthly_report),
             "/relatorio-base": (None, self._cmd_kb_report),
             "/etiqueta": (None, self._cmd_tag),
-            "/frequentes": (None, lambda arg: report.frequent_questions(HISTORY_DIR, datetime.now())),
+            "/frequentes": (None, self._frequent),
             "/feedback": (None, lambda arg: feedback_report()),
             "/gravacoes": (None, lambda arg: recordings.command(
                 arg, recordings.RECORDINGS_DIR, self._send_recording)),
@@ -1507,6 +1507,25 @@ class HybridAgent:
                     + ", ".join(x.name for x in profiles) + ".")
         return db.DbConfig(p.host, p.port, p.database, p.user, p.statement_timeout_ms,
                            p.max_rows, password_env=password_env_var(p.name), profile=p.name)
+
+    def _frequent(self, arg: str) -> str:
+        """/frequentes [criar <nº> [título]]: lista as perguntas repetidas ou monta o rascunho de uma."""
+        words = arg.split()
+        if words and words[0].lower() in ("criar", "documento", "rascunho"):
+            if len(words) < 2 or not words[1].isdigit():
+                return "Uso: `/frequentes criar <nº> [título]` — o número vem da lista do `/frequentes`."
+            groups, _ = report.frequent_groups(HISTORY_DIR, datetime.now())
+            n = int(words[1])
+            if not 1 <= n <= len(groups):
+                return f"Não há a pergunta nº {n}. Veja a lista com `/frequentes`."
+            group = groups[n - 1]
+            title = " ".join(words[2:])
+            path = solutions.save_frequent_draft(self.kb.team_dir or self.settings.knowledge_base_dir,
+                                                 group["example"], group["variants"], group["count"], title)
+            return (f"📝 Rascunho criado a partir de {group['count']} perguntas parecidas: "
+                    f"[{path.name}]({path.resolve().as_uri()}).\n\n*Escreva a solução, apague o aviso do topo e "
+                    "mova o arquivo para a base (ou use `/solucao` numa resposta pronta). Depois `/reindexar`.*")
+        return report.frequent_questions(HISTORY_DIR, datetime.now())
 
     def _client_report(self, name: str) -> str:
         if not name:

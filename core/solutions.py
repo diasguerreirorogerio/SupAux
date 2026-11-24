@@ -39,6 +39,31 @@ def save_solution(kb_dir: str | Path, title: str, question: str, answer: str,
     return path
 
 
+def save_frequent_draft(kb_dir: str | Path, example: str, variants: list[str], count: int,
+                        title: str = "", now: datetime | None = None) -> Path:
+    """Rascunho de documento a partir de uma pergunta frequente (`/frequentes criar`).
+
+    Vai para `<base>/solucoes/` já indexável; o topo pede para completar a solução antes de usar."""
+    now = now or datetime.now()
+    title = " ".join(title.split()) or example[:80]
+    folder = Path(kb_dir) / SOLUTIONS_SUBDIR
+    folder.mkdir(parents=True, exist_ok=True)
+    base = f"{now:%Y-%m-%d}_{slugify(title) or 'frequente'}"
+    path, n = folder / f"{base}.md", 2
+    while path.exists():
+        path = folder / f"{base}_{n}.md"
+        n += 1
+    body = [f"# {title}", "",
+            f"*Rascunho criado pelo SupAux em {now:%d/%m/%Y %H:%M}: perguntada {count} vezes nos atendimentos.*", "",
+            "> **Antes de usar:** escreva a solução abaixo e apague este aviso.", "", "## Problema", "", example, ""]
+    others = [v for v in variants if v != example][:8]
+    if others:
+        body += ["Como as pessoas perguntaram:", ""] + [f"- {v[:200]}" for v in others] + [""]
+    body += ["## Solução", "", "*(escreva aqui o passo a passo correto)*", ""]
+    path.write_text("\n".join(body), encoding="utf-8")
+    return path
+
+
 def save_query(sql: str, arg: str, directory: Path = saved.QUERIES_DIR) -> str:
     """Trata `/salvar-consulta <nome> [descrição]` e devolve a resposta para o chat."""
     usage = ("Uso: `/salvar-consulta <nome> [descrição]` logo depois de um `/sql` que "

@@ -74,7 +74,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("relatorios", "📊 Relatórios e qualidade", [
         ("/hoje", "Painel do dia: atendimentos, lembretes, recebidos de colegas, monitores e avaliações"),
         ("/relatorio [mês|semana [anterior]] [xlsx|csv] [enviar <e-mail>]", "Relatório do mês (ou dos últimos 7 dias): atendimentos, tempo, clientes, avaliações, consultas e uso da IA; com xlsx/csv salva a planilha; com enviar manda por e-mail com a planilha anexada"),
-        ("/frequentes", "Perguntas que mais se repetem (30 dias): candidatas a documento na base"),
+        ("/frequentes [criar <nº>]", "Perguntas que mais se repetem (30 dias); `/frequentes criar <nº>` monta o rascunho de um documento para a base"),
         ("/painel-equipe [hoje|semana|mes|N]", "Painel do gestor: atendimentos, consultas e notas por analista e os clientes que mais voltaram"),
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
         ("/etiqueta [nomes|remover nome]", "Marca a conversa com etiquetas (ex.: `/etiqueta urgente nf-e`); o /relatorio conta por etiqueta"),

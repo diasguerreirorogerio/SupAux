@@ -106,9 +106,10 @@ def test_frequent_questions(tmp_path):
 
     text = report.frequent_questions(hist, NOW, feedback_file=fb)
     assert "(6 analisada(s))" in text
-    rows = [line for line in text.splitlines() if line.startswith("| ") and "Vezes" not in line]
-    assert rows[0].startswith("| 3 | Como liberar o usuário bloqueado?")
-    assert rows[1].startswith("| 2 | erro 1045 ao entrar") and rows[1].endswith("| sim |")
+    rows = [line for line in text.splitlines()
+            if line.startswith("| ") and "Vezes" not in line and "---" not in line]
+    assert rows[0].startswith("| 1 | 3 | Como liberar o usuário bloqueado?")
+    assert rows[1].startswith("| 2 | 2 | erro 1045 ao entrar") and rows[1].endswith("| sim |")
     assert "impressora" not in text  # só uma vez no período
 
 
