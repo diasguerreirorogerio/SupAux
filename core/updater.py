@@ -146,7 +146,10 @@ try {
     Log "Atualizando para $Version"
     if ($ProcessId -gt 0) { Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction SilentlyContinue }
     if (Test-Path $work) { Remove-Item $work -Recurse -Force }
-    Expand-Archive -Path $Zip -DestinationPath $work -Force
+    # Extração direta (sobrecarga de 2 argumentos): funciona no Windows PowerShell 5.1 (.NET Framework)
+    # e no PowerShell 7. O Expand-Archive -Force usa a sobrecarga de 3 argumentos, ausente no 5.1.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Zip, $work)
     $source = Join-Path $work "SupAux"
     if (-not (Test-Path (Join-Path $source "SupAux.exe"))) { throw "o pacote não tem SupAux\SupAux.exe" }
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
