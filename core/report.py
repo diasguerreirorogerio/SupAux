@@ -469,9 +469,10 @@ def _question_tokens(question: str) -> frozenset:
     return frozenset(t for t in tokenize(question) if len(t) > 2)
 
 
-def frequent_questions(history_dir: Path, now: datetime, days: int = 30,
-                       feedback_file: Path = FEEDBACK_FILE, top: int = 10) -> str:
-    """Agrupa perguntas parecidas dos últimos `days` dias (`/frequentes`)."""
+def frequent_groups(history_dir: Path, now: datetime, days: int = 30,
+                    top: int = 10) -> tuple[list[dict], int]:
+    """([grupos de perguntas repetidas, mais frequentes primeiro], total analisado). Cada grupo tem
+    'example', 'tokens', 'count' e 'variants' (as formas como perguntaram)."""
     history_dir = conv_store.resolve(history_dir)
     since = (now - timedelta(days=days)).strftime("%Y-%m-%d")
     files = sorted(history_dir.glob("*.md")) if history_dir.exists() else []
@@ -496,23 +497,32 @@ def frequent_questions(history_dir: Path, now: datetime, days: int = 30,
             inter = len(tokens & group["tokens"])
             if inter and inter / len(tokens | group["tokens"]) >= 0.5:
                 group["count"] += 1  # compara sempre com a 1ª pergunta do grupo
+                if msg not in group["variants"]:
+                    group["variants"].append(msg)
                 break
         else:
-            groups.append({"example": msg, "tokens": tokens, "count": 1})
+            groups.append({"example": msg, "tokens": tokens, "count": 1, "variants": [msg]})
     repeated = sorted((g for g in groups if g["count"] >= 2), key=lambda g: -g["count"])[:top]
+    return repeated, len(questions)
+
+
+def frequent_questions(history_dir: Path, now: datetime, days: int = 30,
+                       feedback_file: Path = FEEDBACK_FILE, top: int = 10) -> str:
+    """Agrupa perguntas parecidas dos últimos `days` dias (`/frequentes`)."""
+    repeated, analyzed = frequent_groups(history_dir, now, days, top)
     if not repeated:
         return (f"Nenhuma pergunta repetida nos últimos {days} dias "
-                f"({len(questions)} pergunta(s) analisada(s) no histórico).")
+                f"({analyzed} pergunta(s) analisada(s) no histórico).")
 
     negatives = [_question_tokens(str(e.get("pergunta", ""))) for e in load_feedback(feedback_file)
                  if e.get("avaliacao") == "negativa"]
     lines = [f"**Perguntas mais frequentes — últimos {days} dias** "
-             f"({len(questions)} analisada(s)):", "",
-             "| Vezes | Exemplo | 👎 |", "|---|---|---|"]
-    for g in repeated:
+             f"({analyzed} analisada(s)):", "",
+             "| Nº | Vezes | Exemplo | 👎 |", "|---|---|---|---|"]
+    for number, g in enumerate(repeated, 1):
         bad = any(n and len(n & g["tokens"]) / len(n | g["tokens"]) >= 0.5 for n in negatives)
         example = g["example"] if len(g["example"]) <= 100 else g["example"][:100] + "…"
-        lines.append(f"| {g['count']} | {example.replace('|', '/')} | {'sim' if bad else ''} |")
-    lines += ["", "Perguntas repetidas (principalmente as com 👎) são ótimas candidatas a um "
-              "documento ou solução na base de conhecimento."]
+        lines.append(f"| {number} | {g['count']} | {example.replace('|', '/')} | {'sim' if bad else ''} |")
+    lines += ["", "Perguntas repetidas (principalmente as com 👎) são ótimas candidatas a um documento "
+              "na base. Use `/frequentes criar <nº>` para montar o rascunho já com os exemplos."]
     return "\n".join(lines)

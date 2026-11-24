@@ -5,7 +5,9 @@
 # ============================================================
 
 # --- Interface grafica & System Tray -------------------------
-PyQt6>=6.6
+# Versao travada: o runtime PyQt6-Qt6 6.12.1 trava (core dump) no modo offscreen do autoteste/CI.
+PyQt6==6.12.0
+PyQt6-Qt6==6.12.0
 pynput>=1.7            # Atalho global de teclado (opcional, com fallback)
 
 # --- Configuracao --------------------------------------------

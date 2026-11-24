@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.81.0
+- **`/frequentes criar <nº>`:** monta o rascunho de um documento para a base a partir de uma pergunta frequente, já com todas as formas em que ela foi feita. A lista do `/frequentes` passa a ser numerada. Fecha o ciclo "vejo o que mais perguntam → viro documento na base", sem precisar de IA.
+- Versão do PyQt6 travada em 6.12.0: o runtime 6.12.1 (recém-lançado) travava ao abrir a janela em alguns ambientes. Quem instala do zero pega a versão estável.
+- Correção na atualização automática no Windows: a extração do pacote deixou de depender de uma sobrecarga que não existe no Windows PowerShell 5.1 (o padrão do Windows). O auto-update voltou a funcionar nessas máquinas.
+
 ## 0.80.0
 - **`/cliente` mostra os assuntos recorrentes do cliente:** as etiquetas mais usadas nos atendimentos que citam aquele cliente (ex.: "nf-e (3), certificado (2)"). Ajuda a ver num relance com o que ele mais abre chamado, junto das notas e do histórico que já apareciam.
 

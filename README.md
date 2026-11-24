@@ -176,7 +176,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/roteiros` | Lista os roteiros de diagnóstico da equipe |
 | `/roteiro <nome>` | Mostra o passo a passo de um roteiro |
 | `/para-cliente <texto>` | Reescreve um texto técnico em linguagem simples para o cliente (IA) |
-| `/frequentes` | Perguntas que mais se repetem nos últimos 30 dias |
+| `/frequentes [criar <nº>]` | Perguntas que mais se repetem nos últimos 30 dias; `criar <nº>` monta o rascunho de um documento para a base |
 | `/glossario` | Sinônimos usados na busca (ex.: NF = nota fiscal) |
 | `/sinonimo <termo> = <equivalente>` | Acrescenta sinônimos ao glossário |
 | `/hoje` | Painel do dia: atendimentos, lembretes, recebidos de colegas, monitores e avaliações |
