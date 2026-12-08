@@ -209,8 +209,8 @@ def tags_of(text: str) -> list[str]:
     return tags_from_messages(_USER_MSG.findall(text))
 
 
-def tag_line(conversations: list[Path]) -> str:
-    """"Etiquetas: urgente 5 (1 h 10 min), nf-e 3 (40 min)" — as 8 mais usadas."""
+def tag_counts(conversations: list[Path]) -> tuple[Counter, Counter]:
+    """(conversas por etiqueta, segundos de atendimento por etiqueta)."""
     counts: Counter[str] = Counter()
     seconds: Counter[str] = Counter()
     for path in conversations:
@@ -221,6 +221,12 @@ def tag_line(conversations: list[Path]) -> str:
         for tag in tags_of(text):
             counts[tag] += 1
             seconds[tag] += active_seconds(text)
+    return counts, seconds
+
+
+def tag_line(conversations: list[Path]) -> str:
+    """"Etiquetas: urgente 5 (1 h 10 min), nf-e 3 (40 min)" — as 8 mais usadas."""
+    counts, seconds = tag_counts(conversations)
     if not counts:
         return ""
     top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
@@ -327,6 +333,40 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
                           goal_minutes)
 
 
+def highlights(current: dict, previous: dict | None, tags: Counter, goal_minutes: int = 0,
+               inside_goal: tuple[int, int] | None = None, bad: int = 0, total_rated: int = 0) -> list[str]:
+    """Frases curtas sobre o que mudou ou chama atenção no período ('' sem nada relevante).
+
+    `current`/`previous`: saída de `period_numbers`. `tags`: conversas por etiqueta. `inside_goal`:
+    (dentro da meta, total). Só aparece o que passa de um limite, para o bloco não virar ruído."""
+    out: list[str] = []
+    if previous and previous.get("atendimentos") and current.get("atendimentos"):
+        before, now = previous["atendimentos"], current["atendimentos"]
+        change = round(100 * (now - before) / before)
+        if abs(change) >= 25 and max(now, before) >= 4:
+            out.append(f"{'📈' if change > 0 else '📉'} O volume de atendimentos "
+                       f"{'subiu' if change > 0 else 'caiu'} {abs(change)}% ({before} → {now}).")
+    if previous and current.get("media") is not None and previous.get("media") is not None:
+        delta = round(current["media"] / 60) - round(previous["media"] / 60)
+        if abs(delta) >= 3:
+            out.append(f"⏱ O tempo médio por atendimento {'subiu' if delta > 0 else 'caiu'} {abs(delta)} min "
+                       f"({describe_time(previous['media'])} → {describe_time(current['media'])}).")
+    if tags and current.get("atendimentos", 0) >= 4:
+        name, count = tags.most_common(1)[0]
+        share = round(100 * count / current["atendimentos"])
+        if share >= 40:
+            out.append(f"🏷 **{name}** está em {share}% dos atendimentos ({count} de {current['atendimentos']}): "
+                       "vale um documento ou um roteiro para esse assunto.")
+    if goal_minutes and inside_goal and inside_goal[1] >= 4:
+        inside, total = inside_goal
+        share = round(100 * inside / total)
+        if share < 60:
+            out.append(f"🎯 Só {share}% dos atendimentos ficaram dentro da meta de {goal_minutes} min.")
+    if total_rated >= 5 and bad * 100 // total_rated >= 30:
+        out.append(f"👎 {bad * 100 // total_rated}% das avaliações foram negativas: veja `/feedback` e `/lacunas`.")
+    return out
+
+
 def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
                    tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None,
                    goal_minutes: int = 0) -> str:
@@ -371,10 +411,18 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
     lines.append(f"| Soluções salvas na base | {len(solutions)} |")
     if tokens is not None:
         lines.append(f"| Uso da IA | {tokens.describe()} |")
+    current = period_numbers(conversations, feedback)
     if previous is not None:
-        compared = comparison_line(period_numbers(conversations, feedback), *previous)
+        compared = comparison_line(current, *previous)
         if compared:
             lines += ["", compared]
+    durations = _durations(conversations)
+    standout = highlights(
+        current, previous[0] if previous else None, tag_counts(conversations)[0], goal_minutes,
+        (sum(1 for s in durations if s <= goal_minutes * 60), len(durations)) if goal_minutes and durations else None,
+        bad, len(feedback))
+    if standout:
+        lines += ["", "**Destaques**", ""] + [f"- {item}" for item in standout]
     busy = busiest_lines(conversations)
     if busy:
         lines += [""] + busy

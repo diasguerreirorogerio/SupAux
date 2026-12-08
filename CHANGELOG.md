@@ -1,5 +1,8 @@
 # Novidades do SupAux
 
+## 0.82.0
+- **O `/relatorio` agora diz o que merece atenção.** Abaixo da tabela aparece um bloco **Destaques**, em frases curtas, só quando há algo relevante: o volume de atendimentos subiu ou caiu bastante, o tempo médio mudou, uma etiqueta domina os atendimentos (sinal de que falta um documento ou roteiro), poucos atendimentos ficaram dentro da meta, ou muitas avaliações foram negativas. Em período tranquilo o bloco nem aparece. Vale para o mês e para a semana.
+
 ## 0.81.0
 - **`/frequentes criar <nº>`:** monta o rascunho de um documento para a base a partir de uma pergunta frequente, já com todas as formas em que ela foi feita. A lista do `/frequentes` passa a ser numerada. Fecha o ciclo "vejo o que mais perguntam → viro documento na base", sem precisar de IA.
 - Versão do PyQt6 travada em 6.12.0: o runtime 6.12.1 (recém-lançado) travava ao abrir a janela em alguns ambientes. Quem instala do zero pega a versão estável.
