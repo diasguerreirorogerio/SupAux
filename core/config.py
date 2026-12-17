@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.83.0"
+APP_VERSION = "0.84.0"
 
 
 @dataclass
@@ -30,6 +30,8 @@ class AppSettings:
     save_history: bool = True  # salva as conversas em data/conversas/
     history_retention_days: int = 0  # apaga conversas mais antigas que isso (0 = nunca)
     attendance_goal_minutes: int = 0  # meta de tempo por atendimento no /relatorio (0 = sem meta)
+    satisfaction_survey: bool = True  # /encerrar monta o pedido de nota (1 a 5) para o cliente
+    satisfaction_link: str = ""  # formulário da empresa; aceita {analista}, {cliente}, {atendimento}
     team_retention_days: int = 0  # pasta da equipe: auditoria e itens lidos próprios (0 = nunca)
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
     theme: str = "escuro"      # "escuro" ou "claro"

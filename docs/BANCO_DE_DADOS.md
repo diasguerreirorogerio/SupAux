@@ -1,7 +1,7 @@
 # Banco de dados do SupAux
 
 O SupAux consulta o banco do **cliente** em leitura (Configurações → Banco de dados). Este documento trata de
-outro banco: o **do próprio SupAux**, onde ficam conversas, lembretes, notas de clientes, avaliações, etiquetas,
+outro banco: o **do próprio SupAux**, onde ficam conversas, lembretes, notas de clientes, avaliações, notas de satisfação, etiquetas,
 uso da base, lacunas, monitores, atalhos, consultas executadas e uso da IA.
 
 Sem esse banco o SupAux guarda tudo em arquivos na pasta `data\` (modo de sempre). Com ele, vários analistas
@@ -15,6 +15,7 @@ compartilham o mesmo servidor, cada um com os seus dados (identificados pelo usu
 | `conversas` | histórico de cada atendimento (texto Markdown, como no arquivo) | só o analista |
 | `lembretes` | lembretes e recorrentes, numerados por analista | só o analista |
 | `avaliacoes` | 👍/👎 das respostas | só o analista |
+| `satisfacao` | notas de 1 a 5 dos clientes (`/satisfacao`), com comentário | o analista; `/painel-equipe` mostra só a média e a quantidade de cada um |
 | `uso_base`, `uso_ia` | documentos usados nas respostas; tokens por mês | só o analista |
 | `monitores`, `atalhos` | monitores de consulta e atalhos de comando | só o analista |
 | `notas` | notas de clientes (aparece o nome de quem anotou) | **toda a equipe** |

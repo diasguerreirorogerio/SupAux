@@ -307,7 +307,8 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/adiar</code></td><td>Soneca: adia por 10 minutos o lembrete que acabou de tocar (<code>/adiar 30m</code>, <code>/adiar 14:30</code>). Para um pendente da lista: <code>/adiar #3 1h</code>.</td></tr>
   <tr><td><code>/celular</code></td><td>Mostra como estão os avisos no celular: lembretes que tocam, monitores que encontram algo e recados da equipe (<code>/avisar-equipe</code> e atendimentos passados para você) chegam também no Telegram e/ou no WhatsApp. Configure em Configurações → Celular. <code>/celular testar</code> manda uma mensagem de teste. Durante o <b>Não perturbe</b> nada vai para o celular; quando ele termina, chega um resumo com quantos avisos esperam no chat.</td></tr>
   <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
-  <tr><td><code>/encerrar resolvido</code></td><td>Fecha o atendimento: mostra o tempo, se ficou dentro da meta e as etiquetas (as que você escrever entram também). A próxima mensagem já começa um atendimento novo.</td></tr>
+  <tr><td><code>/encerrar resolvido</code></td><td>Fecha o atendimento: mostra o tempo, se ficou dentro da meta e as etiquetas (as que você escrever entram também), e monta um texto curto para você mandar ao cliente pedindo uma nota de 1 a 5 (com o link do formulário da empresa, se houver um em Configurações → Geral). A próxima mensagem já começa um atendimento novo.</td></tr>
+  <tr><td><code>/satisfacao 5 resolveu rápido</code></td><td>Registra a nota que o cliente deu (de 1 a 5, com o comentário se houver) no último atendimento encerrado. Sem nada, <code>/satisfacao</code> mostra a sua média e as últimas respostas. O <code>/relatorio</code> mostra a média do período, e o painel da equipe mostra só a média e a quantidade de cada analista (os comentários ficam com quem atendeu).</td></tr>
   <tr><td><code>/historico #urgente</code></td><td>Só as conversas com essa etiqueta (combina com termo e período: <code>/historico #nf-e semana</code>).</td></tr>
   <tr><td><code>/etiqueta urgente nf-e</code></td><td>Marca a conversa atual com etiquetas para classificar o atendimento (<code>/etiqueta remover urgente</code> tira). O <code>/relatorio</code> conta conversas e tempo por etiqueta.</td></tr>
   <tr><td><code>/relatorio-base</code></td><td>Como a base de conhecimento foi usada no mês: os documentos que mais ajudaram (com os 👍/👎), os que nunca são usados, as perguntas sem nada na base e as lacunas. <code>/relatorio-base anterior xlsx</code> salva em planilha.</td></tr>
@@ -387,7 +388,9 @@ volta sozinho). Quem tentar passar um atendimento para alguém ausente é avisad
 mesmo recado para todos, e <code>/meus-dados</code> mostra o que o SupAux guarda sobre você e quem mais vê.</p>
 
 <p>Quem coordena a equipe usa <code>/painel-equipe</code> (ou <code>/painel-equipe hoje</code>,
-<code>semana</code>, <code>mes</code>, <code>30</code> dias) para ver o que a equipe fez no período.</p>
+<code>semana</code>, <code>mes</code>, <code>30</code> dias) para ver o que a equipe fez no período. Com o banco do
+SupAux, o painel mostra também a nota média dos clientes de cada analista (<code>/satisfacao</code>): só a média e a
+quantidade, nunca os comentários.</p>
 <figure><img src="img/20_painel_equipe.png" alt="Painel da equipe com consultas e notas por analista">
 <figcaption>Consultas ao banco e notas por analista, consultas mais lentas e clientes com mais notas. <code>/exportar</code> leva a tabela para o Excel.</figcaption></figure>
 

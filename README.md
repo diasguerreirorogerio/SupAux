@@ -25,6 +25,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Botão Parar (interrompe a resposta) e ↑/↓ para repetir mensagens anteriores
 - [x] Resumo do atendimento (`/resumo`, `/enviar-resumo`), com ou sem IA
 - [x] Avaliação 👍/👎 das respostas e relatório de lacunas da base (`/feedback`)
+- [x] ⭐ Pesquisa de satisfação do cliente no `/encerrar` (nota de 1 a 5 com `/satisfacao`, média no `/relatorio`)
 - [x] Aviso na bandeja quando a resposta fica pronta com a janela escondida
 - [x] Citações clicáveis (abrem o documento original) e `/fontes`
 - [x] Busca offline entende plural/singular ("licenças" encontra "licença")
@@ -148,7 +149,8 @@ O cabeçalho do chat mostra o modo atual.
 | `/recebidos [nº\|limpar]` | O que colegas enviaram para você |
 | `/avisar-equipe <recado>` | O mesmo recado para todos os colegas (ex.: sistema fora do ar) |
 | `/quem` · `/ausente [motivo] [até 13:30]` · `/voltei` | Quem está com o SupAux aberto agora; marcar e desmarcar a sua ausência |
-| `/encerrar [etiquetas]` | Encerra o atendimento (tempo, meta e etiquetas); a próxima mensagem começa outro |
+| `/encerrar [etiquetas]` | Encerra o atendimento (tempo, meta e etiquetas) e monta o pedido de nota para o cliente; a próxima mensagem começa outro |
+| `/satisfacao [nota] [comentário]` | Registra a nota de 1 a 5 do cliente no último atendimento encerrado; sem nada, mostra a média e as últimas respostas |
 | `/painel-equipe [hoje\|semana\|mes\|N]` | Painel do gestor: consultas ao banco e notas por analista, na pasta da equipe |
 | `/equipe` | Mostra como este computador está ligado à pasta da equipe |
 | `/saude-banco [perfil]` | Check-up do banco: conexões, consultas longas, sessões bloqueadas, transações esquecidas, cache |
@@ -548,6 +550,15 @@ destinatário, usa o padrão de Configurações → E-mail.
 Em Configurações → Geral → **Meta de tempo por atendimento** (ex.: 20 min), o
 relatório mostra quantos atendimentos ficaram dentro da meta ("14 de 20 (70%) em até
 20 min").
+
+**Pesquisa de satisfação.** O `/encerrar` monta um texto curto pedindo ao cliente uma nota
+de 1 a 5 (com o link do formulário da empresa, se houver um em Configurações → Geral →
+**Link da pesquisa de satisfação**; o link aceita `{analista}`, `{cliente}` e
+`{atendimento}`). Quando ele responder, `/satisfacao 5 resolveu rápido` registra a nota
+nesse atendimento. O `/relatorio` mostra a média do período (e um destaque quando ela fica
+abaixo de 3,5), e o `/painel-equipe` mostra só a média e a quantidade de cada analista: os
+comentários ficam com quem atendeu. Para não pedir nota, desmarque **Pedir nota de 1 a 5
+ao cliente no /encerrar**.
 
 Para classificar os atendimentos, marque a conversa com `/etiqueta urgente nf-e`
 (`/etiqueta remover urgente` tira). O relatório conta as conversas e o tempo por

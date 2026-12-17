@@ -115,6 +115,16 @@ class SettingsDialog(QDialog):
                              specialValueText="sem meta")
         self.goal.setToolTip("O /relatorio mostra quantos atendimentos ficaram dentro deste tempo")
         form.addRow("Meta de tempo por atendimento:", self.goal)
+        self.satisfaction_survey = QCheckBox("Pedir nota de 1 a 5 ao cliente no /encerrar",
+                                             checked=s.satisfaction_survey)
+        self.satisfaction_survey.setToolTip("O /encerrar monta um texto pronto para mandar ao cliente; "
+                                            "a resposta entra com /satisfacao <nota> [comentário]")
+        form.addRow(self.satisfaction_survey)
+        self.satisfaction_link = QLineEdit(s.satisfaction_link)
+        self.satisfaction_link.setPlaceholderText("opcional: https://... (aceita {analista}, {cliente}, {atendimento})")
+        self.satisfaction_link.setToolTip("Link do formulário de satisfação da empresa, colocado no texto do "
+                                          "/encerrar. Deixe vazio para pedir a nota só pela conversa.")
+        form.addRow("Link da pesquisa de satisfação:", self.satisfaction_link)
         self.team_retention = QSpinBox(minimum=0, maximum=3650, value=s.team_retention_days,
                                        suffix=" dias", specialValueText="nunca")
         self.team_retention.setToolTip("Pasta da equipe: a auditoria das suas consultas e os "
@@ -523,6 +533,8 @@ class SettingsDialog(QDialog):
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),
             attendance_goal_minutes=self.goal.value(),
+            satisfaction_survey=self.satisfaction_survey.isChecked(),
+            satisfaction_link=self.satisfaction_link.text().strip(),
             team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),
             theme=self.theme_combo.currentData(),
