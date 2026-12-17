@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.84.0"
+APP_VERSION = "0.85.0"
 
 
 @dataclass
@@ -32,6 +32,7 @@ class AppSettings:
     attendance_goal_minutes: int = 0  # meta de tempo por atendimento no /relatorio (0 = sem meta)
     satisfaction_survey: bool = True  # /encerrar monta o pedido de nota (1 a 5) para o cliente
     satisfaction_link: str = ""  # formulário da empresa; aceita {analista}, {cliente}, {atendimento}
+    ocr_tesseract_path: str = ""  # Tesseract para ler prints sem IA (vazio = procura sozinho)
     team_retention_days: int = 0  # pasta da equipe: auditoria e itens lidos próprios (0 = nunca)
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
     theme: str = "escuro"      # "escuro" ou "claro"
@@ -103,7 +104,7 @@ class AppSettings:
 PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
                              "font_size", "show_tray_notifications", "chat_on_top",
                              "team_defaults_hash", "phone_telegram_chat",
-                             "phone_whatsapp_number", "phone_alert_events"})
+                             "phone_whatsapp_number", "phone_alert_events", "ocr_tesseract_path"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

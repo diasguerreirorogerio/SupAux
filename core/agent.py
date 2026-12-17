@@ -27,8 +27,8 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import (completion, diagnostics, export, logs, monitors, notes, phone_alerts, reminders, report,
-                  satisfaction, solutions)
+from core import (completion, diagnostics, export, logs, monitors, notes, ocr, phone_alerts, reminders,
+                  report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
 from core import license as licensing
 from core import license_client
@@ -468,11 +468,10 @@ class HybridAgent:
             reply = self._invoke_llm(text, images)
             if self._kb_hits is not None:
                 kb_usage.record(text, self._kb_hits)
+        elif images:
+            reply = self._offline_images(text, images)
         else:
             reply = self._offline_answer(text) if text else ""
-            if images:
-                reply = ("⚠ *Sem IA não consigo ler imagens. Digite o texto do erro que aparece "
-                         "no print para eu buscar na base.*" + ("\n\n" + reply if reply else ""))
         if not text.startswith("/"):
             reply = self._with_hints(text, reply)
         self._record("SupAux", reply)
@@ -602,6 +601,22 @@ class HybridAgent:
     def _for_llm(self, text: str) -> str:
         """Conteúdo que vai para a OpenAI: mascara dados pessoais se configurado (LGPD)."""
         return mask_sensitive(text) if self.settings.mask_personal_data else text
+
+    def _offline_images(self, text: str, images: list[bytes]) -> str:
+        """Sem IA: lê o texto dos prints com o Tesseract (se instalado) e busca na base."""
+        self._progress("Lendo o texto do print")
+        read, problem = ocr.read_images(images, getattr(self.settings, "ocr_tesseract_path", ""))
+        if problem:
+            reply = self._offline_answer(text) if text else ""
+            return ("⚠ *Sem IA não consigo ler imagens. Digite o texto do erro que aparece no print para eu "
+                    f"buscar na base.* {ocr.DOWNLOAD_HINT}" + ("\n\n" + reply if reply else ""))
+        if not read:
+            reply = self._offline_answer(text) if text else ""
+            return ("⚠ *Não consegui ler texto no print (imagem pequena ou sem texto). Digite o erro que aparece "
+                    "nele para eu buscar na base.*" + ("\n\n" + reply if reply else ""))
+        query = " ".join(x for x in (text, ocr.query_from(read)) if x)
+        return ("🔎 **Texto lido do print** (OCR local, sem IA; confira se está certo):\n\n"
+                + ocr.quoted(read) + "\n\n" + self._offline_answer(query))
 
     def _offline_answer(self, text: str) -> str:
         results = self.kb.search(text, k=3)
@@ -1826,6 +1841,8 @@ class HybridAgent:
                                                       "(Configurações → Banco do SupAux)"))
         ok, msg = phone_alerts.diagnostic(self.settings)
         rows.append(line(ok, "Avisos no celular", msg))
+        ok, msg = ocr.diagnostic(getattr(self.settings, "ocr_tesseract_path", ""))
+        rows.append(line(ok, "Leitura de prints sem IA (OCR)", msg))
         if self.settings.smtp_host:
             ok, msg = diagnostics.check_smtp(self.settings)
             rows.append(line(ok, "E-mail (SMTP)", msg))
