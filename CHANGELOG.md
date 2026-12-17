@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.83.0
+- **Avisos no celular pelo Telegram e/ou WhatsApp.** Lembretes que tocam, monitores que encontram algo e recados da equipe (`/avisar-equipe` e atendimentos passados para você) chegam também no celular, para quando você sai de perto do computador. Configure em **Configurações → Celular**: Telegram por um bot seu, WhatsApp pela CallMeBot (grátis, para o seu próprio número) ou pela Evolution API (servidor da empresa). Token e chave ficam só no `.env` (`SUPAUX_TELEGRAM_TOKEN`, `SUPAUX_WHATSAPP_API_KEY`), nunca nas configurações, no backup ou no relato.
+- Durante o **Não perturbe** nada vai para o celular; quando ele termina, chega um resumo com quantos avisos esperam no chat. Com "mascarar dados pessoais" ligado, CPF, e-mail e telefone saem mascarados, e dos monitores só vai a primeira linha (nunca os dados do banco).
+- **`/celular`** mostra a configuração e o que falta; **`/celular testar`** manda uma mensagem de teste. O `/diagnostico` também mostra a situação dos avisos.
+
 ## 0.82.0
 - **O `/relatorio` agora diz o que merece atenção.** Abaixo da tabela aparece um bloco **Destaques**, em frases curtas, só quando há algo relevante: o volume de atendimentos subiu ou caiu bastante, o tempo médio mudou, uma etiqueta domina os atendimentos (sinal de que falta um documento ou roteiro), poucos atendimentos ficaram dentro da meta, ou muitas avaliações foram negativas. Em período tranquilo o bloco nem aparece. Vale para o mês e para a semana.
 

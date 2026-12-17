@@ -157,6 +157,7 @@ def _tray_stub():
     stub.tray = type("T", (), {"isVisible": lambda self: True,
                                "showMessage": lambda self, title, text, *a: shown.append(text)})()
     stub._dnd_until, stub._dnd_missed = None, 0
+    stub._phone_held, stub.to_phone = 0, lambda event, text: None  # 0.83: celular (test_v083)
     stub.dnd_menu = type("M", (), {"setTitle": lambda self, t: shown.append(("title", t))})()
     stub.dnd_off_action = type("A", (), {"setEnabled": lambda self, v: None})()
     stub._update_tooltip = lambda: None

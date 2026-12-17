@@ -305,6 +305,7 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes, o que colegas mandaram para você e avisos.</td></tr>
   <tr><td><code>/lembretes</code></td><td>Lista os lembretes pendentes; <code>/lembretes cancelar 2</code> cancela o nº 2.</td></tr>
   <tr><td><code>/adiar</code></td><td>Soneca: adia por 10 minutos o lembrete que acabou de tocar (<code>/adiar 30m</code>, <code>/adiar 14:30</code>). Para um pendente da lista: <code>/adiar #3 1h</code>.</td></tr>
+  <tr><td><code>/celular</code></td><td>Mostra como estão os avisos no celular: lembretes que tocam, monitores que encontram algo e recados da equipe (<code>/avisar-equipe</code> e atendimentos passados para você) chegam também no Telegram e/ou no WhatsApp. Configure em Configurações → Celular. <code>/celular testar</code> manda uma mensagem de teste. Durante o <b>Não perturbe</b> nada vai para o celular; quando ele termina, chega um resumo com quantos avisos esperam no chat.</td></tr>
   <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
   <tr><td><code>/encerrar resolvido</code></td><td>Fecha o atendimento: mostra o tempo, se ficou dentro da meta e as etiquetas (as que você escrever entram também). A próxima mensagem já começa um atendimento novo.</td></tr>
   <tr><td><code>/historico #urgente</code></td><td>Só as conversas com essa etiqueta (combina com termo e período: <code>/historico #nf-e semana</code>).</td></tr>
@@ -430,6 +431,14 @@ responsável pela ferramenta; o dia a dia não exige mexer aqui.</p>
 <h3>E-mail / Chamados</h3>
 <figure><img src="img/17_config_email.png" alt="Aba E-mail e Chamados das configurações">
 <figcaption>Servidor de e-mail, destinatário padrão e o endereço do sistema de chamados.</figcaption></figure>
+<h3>Celular</h3>
+<p>Para receber os avisos no celular. <b>Telegram</b>: crie um bot com o @BotFather, mande uma
+mensagem para ele, coloque o seu id (o @userinfobot mostra) e o token do bot em
+<code>SUPAUX_TELEGRAM_TOKEN</code> no <code>.env</code>. <b>WhatsApp</b>: escolha a CallMeBot (grátis,
+só para o seu próprio número) ou a Evolution API (servidor da empresa), informe o número com DDI e DDD
+e coloque a chave em <code>SUPAUX_WHATSAPP_API_KEY</code>. Marque o que deve ir (lembretes, monitores,
+recados da equipe) e use <b>Enviar teste</b>. Com <b>mascarar dados pessoais</b> ligado, CPF, e-mail e
+telefone saem mascarados; dos monitores só vai a primeira linha, nunca os dados do banco.</p>
 <h3>Trabalhando em equipe</h3>
 <p>A <b>pasta da equipe</b> e os dados compartilhados têm capítulo próprio: veja
 <a href="#equipe">Trabalhando em equipe</a>. Em Geral, o campo <b>Apagar dados da equipe com mais

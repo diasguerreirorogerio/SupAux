@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import appdb, autostart, handoff, llm_config, manual, team, updater
+from core import appdb, autostart, handoff, llm_config, manual, phone_alerts, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
 from core import reminders as reminders_mod
@@ -92,6 +92,8 @@ class TrayApp(QObject):
         self._online: bool | None = None  # status refletido no ícone da bandeja
         self._dnd_until: datetime | None = None  # "Não perturbe": segura os avisos até lá
         self._dnd_missed = 0
+        self._phone_held = 0  # avisos para o celular segurados pelo "Não perturbe"
+        self._phone_error_shown = False  # falha do celular aparece no chat uma vez por sessão
 
         # Reindexação automática: compara uma "assinatura" barata da pasta
         # (caminho, tamanho, data) periodicamente; a reindexação em si roda no worker.
@@ -270,6 +272,9 @@ class TrayApp(QObject):
         self._dnd_until = until
         if until is None:
             missed, self._dnd_missed = self._dnd_missed, 0
+            held, self._phone_held = self._phone_held, 0
+            if held:
+                self._send_to_phone(f"Não perturbe terminou: {held} aviso(s) esperando no chat.")
             if missed and self.tray.isVisible():
                 self.tray.showMessage(
                     "SupAux", f"Não perturbe terminou: {missed} aviso(s) esperando no chat.",
@@ -619,6 +624,7 @@ class TrayApp(QObject):
             late = now - reminder.due
             suffix = f" (era para {reminder.due:%H:%M})" if late.total_seconds() > 120 else ""
             self.chat.add_message(reminders_mod.fired_message(reminder, now), "bot")
+            self.to_phone("lembretes", f"⏰ Lembrete: {reminder.text}{suffix}")
             # lembrete foi pedido explicitamente: avisa mesmo com as notificações desligadas
             if quiet:
                 self._dnd_missed += 1
@@ -632,6 +638,7 @@ class TrayApp(QObject):
     def _on_monitor_alert(self, text: str) -> None:
         """Monitor encontrou algo: avisa sempre (foi pedido explicitamente com /monitorar)."""
         first = text.split("\n", 1)[0].replace("*", "").replace("`", "")
+        self.to_phone("monitores", first)  # só a primeira linha: as linhas do banco ficam no chat
         if self.do_not_disturb():
             self._dnd_missed += 1
         elif self.tray.isVisible():
@@ -656,6 +663,11 @@ class TrayApp(QObject):
                 self._inbox_notified.add(str(item.path or f"caixa:{item.id}"))
                 arrived.append(item)
         fresh = [i for i in arrived if i.kind != handoff.KIND_REMINDER]
+        phone_lines = [i.text if i.kind == handoff.KIND_NOTICE else
+                       f"📨 {i.sender} passou um atendimento para você (veja com /recebidos)."
+                       for i in fresh]
+        if phone_lines:
+            self.to_phone("equipe", "\n".join(phone_lines))
         if fresh:
             self.chat.add_message(handoff.notice(handoff.pending(team_dir, team.user_name())), "bot")
         if arrived:
@@ -732,6 +744,31 @@ class TrayApp(QObject):
             return
         log.info("Instalando a atualização %s; encerrando.", info["versao"])
         self.quit()
+
+    def to_phone(self, event: str, text: str) -> None:
+        """Manda o aviso também para o celular (Telegram/WhatsApp), se este tipo estiver ligado.
+
+        No "Não perturbe" nada sai: quando ele termina, vai um resumo com a quantidade."""
+        if not phone_alerts.PhoneConfig.from_settings(self.settings).wants(event):
+            return
+        if self.do_not_disturb():
+            self._phone_held += 1
+            return
+        self._send_to_phone(text)
+
+    def _send_to_phone(self, text: str) -> None:
+        cfg = phone_alerts.PhoneConfig.from_settings(self.settings)
+        if not cfg.enabled:
+            return
+
+        def done(results) -> None:
+            failed = str(results) if isinstance(results, Exception) else phone_alerts.failures(results)
+            if failed and not self._phone_error_shown:
+                self._phone_error_shown = True
+                self.chat.add_message(f"⚠ Um aviso não chegou no celular: {failed}. Veja `/celular`.",
+                                      "error")
+
+        run_in_background(lambda: phone_alerts.send(text, cfg), done, owner=self)
 
     def notify(self, message: str) -> None:
         if self.settings.show_tray_notifications and self.tray.isVisible() \

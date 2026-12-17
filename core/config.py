@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.82.0"
+APP_VERSION = "0.83.0"
 
 
 @dataclass
@@ -71,6 +71,14 @@ class AppSettings:
     app_db_user: str = "supaux_app"
     app_db_schema: str = "supaux"
     app_db_sslmode: str = "prefer"
+    # Avisos no celular (/celular): token do bot em SUPAUX_TELEGRAM_TOKEN e chave do WhatsApp em
+    # SUPAUX_WHATSAPP_API_KEY (.env)
+    phone_telegram_chat: str = ""        # id da conversa (ou @canal) que recebe; vazio = sem Telegram
+    phone_whatsapp_provider: str = ""    # "", "callmebot" ou "evolution"
+    phone_whatsapp_number: str = ""      # DDI + DDD + número, ex.: 5562999998888
+    phone_whatsapp_url: str = ""         # só Evolution API: endereço do servidor
+    phone_whatsapp_instance: str = ""    # só Evolution API: instância conectada que envia
+    phone_alert_events: str = "lembretes,monitores,equipe"
 
     @classmethod
     def load(cls) -> "AppSettings":
@@ -92,7 +100,8 @@ class AppSettings:
 # Preferências pessoais de cada analista: não vão para o arquivo da equipe
 PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
                              "font_size", "show_tray_notifications", "chat_on_top",
-                             "team_defaults_hash"})
+                             "team_defaults_hash", "phone_telegram_chat",
+                             "phone_whatsapp_number", "phone_alert_events"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

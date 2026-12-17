@@ -122,6 +122,7 @@ def test_tray_imports_reminders_and_notifies(workdir, monkeypatch):
     stub.chat = type("C", (), {"add_message": lambda self, t, r: messages.append(t)})()
     stub.notify = notes.append
     stub._inbox_notified = set()
+    stub.to_phone = lambda event, text: None  # 0.83: avisos no celular (testados em test_v083)
     tray_app.TrayApp.check_team_inbox(stub)
     assert [r.text for r in stub.reminders.pending()] == ["ligar (de ana)"]
     assert any("criou um lembrete para você" in m for m in messages)

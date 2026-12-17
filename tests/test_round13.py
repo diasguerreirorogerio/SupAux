@@ -185,6 +185,7 @@ def test_tray_monitor_alert_notification(app):
     stub.tray = type("T", (), {"isVisible": lambda self: True,
                                "showMessage": lambda self, title, text, *a: shown.append(text)})()
     stub.do_not_disturb = lambda: False
+    stub.to_phone = lambda event, text: None  # 0.83: avisos no celular (testados em test_v083)
     tray_app.TrayApp._on_monitor_alert(stub, "🔔 **Monitor `x`:** 2 linha(s)\n\n| a |")
     assert shown == ["🔔 Monitor x: 2 linha(s)"]
 
