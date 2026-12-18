@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics, llm_config, phone_alerts
+from core import autostart, diagnostics, llm_config, ocr, phone_alerts
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -125,6 +125,12 @@ class SettingsDialog(QDialog):
         self.satisfaction_link.setToolTip("Link do formulário de satisfação da empresa, colocado no texto do "
                                           "/encerrar. Deixe vazio para pedir a nota só pela conversa.")
         form.addRow("Link da pesquisa de satisfação:", self.satisfaction_link)
+        self.ocr_path = QLineEdit(s.ocr_tesseract_path)
+        self.ocr_path.setPlaceholderText("automático (PATH ou C:\\Program Files\\Tesseract-OCR)")
+        self.ocr_path.setToolTip("Opcional. Com o Tesseract OCR instalado, o SupAux lê o texto dos prints "
+                                 "mesmo sem IA e busca na base. Deixe vazio para procurar sozinho.")
+        form.addRow("Tesseract (ler prints sem IA):", self.ocr_path)
+        form.addRow(self._check_row(ocr.check, "Testar OCR"))
         self.team_retention = QSpinBox(minimum=0, maximum=3650, value=s.team_retention_days,
                                        suffix=" dias", specialValueText="nunca")
         self.team_retention.setToolTip("Pasta da equipe: a auditoria das suas consultas e os "
@@ -535,6 +541,7 @@ class SettingsDialog(QDialog):
             attendance_goal_minutes=self.goal.value(),
             satisfaction_survey=self.satisfaction_survey.isChecked(),
             satisfaction_link=self.satisfaction_link.text().strip(),
+            ocr_tesseract_path=self.ocr_path.text().strip().strip('"'),
             team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),
             theme=self.theme_combo.currentData(),

@@ -36,6 +36,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Vários bancos (perfis Produção, Homologação...) com senha própria e troca por `/banco`
 - [x] Versão do app e "Sobre o SupAux" no menu da bandeja
 - [x] Prints de tela: cole com Ctrl+V (ou arraste a imagem) e a IA lê o erro
+- [x] Sem IA, lê o texto dos prints com o Tesseract OCR local (opcional) e busca na base
 - [x] Modelos de resposta ao cliente (`/modelos`, `/modelo`), também usados pela IA
 - [x] IA consulta outro perfil de banco sem trocar o ativo (comparar ambientes)
 - [x] Base de conhecimento lê páginas HTML salvas, e-mails `.eml` e planilhas `.xlsx`
@@ -305,8 +306,12 @@ Configurações, `.env`, `.venv` e tudo em `data\` ficam como estão: dos exempl
   arquivo `.png`/`.jpg` para a janela. Ela fica anexada à próxima mensagem, e dá
   para enviar só a imagem. A IA lê o erro e busca a explicação na base. São no
   máximo 3 imagens por mensagem, reduzidas para economizar tokens. Sem IA, o
-  app avisa que não consegue ler imagens. **Atenção:** o mascaramento de dados
-  pessoais vale só para texto.
+  SupAux lê o texto do print com o **Tesseract OCR**, se ele estiver instalado
+  no computador (opcional e gratuito; tudo local, nada sai da máquina), mostra o
+  que leu e busca na base e nas conversas anteriores. Sem o Tesseract, avisa que
+  não consegue ler imagens. O caminho do Tesseract pode ser informado em
+  Configurações → Geral (vazio = procura sozinho), e o `/diagnostico` mostra se
+  ele foi encontrado. **Atenção:** o mascaramento de dados pessoais vale só para texto.
 - **Modelos de resposta:** cada `.md` em `data/modelos/` é um texto pronto. A
   primeira linha `# Título` é a descrição, e campos como `{cliente}` são
   preenchidos no uso. `{data}` e `{hora}` são automáticos:

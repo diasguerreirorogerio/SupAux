@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.85.0
+- **Prints lidos mesmo sem IA.** No modo offline, se o **Tesseract OCR** estiver instalado no computador (opcional e gratuito), o SupAux lê o texto do print colado ou capturado, mostra o que entendeu e busca esse texto na base de conhecimento e nas suas conversas anteriores. Tudo roda no próprio computador: a imagem não sai da máquina. Sem o Tesseract, segue como antes: avisa e pede o texto do erro.
+- Em **Configurações → Geral** dá para informar onde o Tesseract está (vazio = procura sozinho no PATH e nas pastas de instalação do Windows) e testar com **Testar OCR**. O **`/diagnostico`** mostra se ele foi encontrado e com quais idiomas.
+
 ## 0.84.0
 - **Pesquisa de satisfação do cliente.** O `/encerrar` agora monta um texto curto, pronto para copiar, pedindo ao cliente uma nota de 1 a 5. Se a empresa tiver um formulário, coloque o link em **Configurações → Geral → Link da pesquisa de satisfação** (aceita `{analista}`, `{cliente}` e `{atendimento}`). Para não pedir nota, desmarque a opção logo acima.
 - **`/satisfacao 5 resolveu rápido`** registra a nota do cliente no último atendimento encerrado; **`/satisfacao`** sozinho mostra a sua média e as últimas respostas.

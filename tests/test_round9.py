@@ -46,7 +46,8 @@ def test_image_without_text_gets_a_default_instruction(workdir, monkeypatch):
     assert len(content) == 1 + agent_mod.MAX_IMAGES  # excesso de imagens é descartado
 
 
-def test_image_offline_explains_it_cannot_read_images(workdir, no_openai_key):
+def test_image_offline_explains_it_cannot_read_images(workdir, no_openai_key, monkeypatch):
+    monkeypatch.setattr(agent_mod.ocr, "find_tesseract", lambda *a, **k: None)  # sem o Tesseract (0.85)
     agent = agent_mod.build_agent(AppSettings(save_history=False))
     reply = agent.invoke("erro 1045", images=[PNG])
     assert "Sem IA não consigo ler imagens" in reply and "manual_login.md" in reply
