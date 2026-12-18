@@ -71,7 +71,8 @@ from tools.email_tools import EmailDraft
 from gui import theme
 from gui.screen_capture import RegionSelector, grab_screen_under_cursor
 from gui.screen_recorder import ScreenRecorder, capturable_windows
-from core import recordings
+from gui.voice_recorder import VoiceRecorder
+from core import dictation, recordings
 
 log = logging.getLogger(__name__)
 
@@ -292,6 +293,31 @@ class AgentWorker(QObject):
 # --------------------------------------------------------------------------- #
 # Widgets auxiliares
 # --------------------------------------------------------------------------- #
+class DictationJob(QThread):
+    """Transcreve o áudio do ditado fora da thread da GUI e apaga o arquivo no fim."""
+    done = pyqtSignal(str, str)  # texto, erro
+
+    def __init__(self, path: str, settings, online: bool, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self.path, self.settings, self.online = path, settings, online
+
+    def run(self) -> None:
+        text, error = "", ""
+        try:
+            text = dictation.transcribe(Path(self.path), self.settings, self.online)
+        except dictation.DictationError as exc:
+            error = str(exc)
+        except Exception as exc:  # noqa: BLE001 - nunca derruba a janela
+            log.exception("Ditado falhou")
+            error = f"Não foi possível transcrever o áudio: {exc}"
+        finally:
+            try:
+                Path(self.path).unlink(missing_ok=True)
+            except OSError:
+                pass
+        self.done.emit(text, error)
+
+
 def _file_link(path: Path) -> str:
     """URL `file:///` com espaços e acentos codificados (senão o link do Markdown quebra)."""
     return bytes(QUrl.fromLocalFile(str(path.resolve())).toEncoded()).decode("ascii")
@@ -650,6 +676,8 @@ class ChatWindow(QWidget):
         self._bubbles: list[MessageBubble] = []
         self._privacy = False
         self._at_bottom = True
+        self._agent_ref = agent  # só para ler as configurações do ditado
+        self._dictation_job: DictationJob | None = None
 
         self._build_ui()
         self._setup_worker(agent)
@@ -788,9 +816,18 @@ class ChatWindow(QWidget):
         self.pause_btn.hide()  # só aparece enquanto grava
         self.recorder.finished.connect(self._on_recording_finished)
         self.recorder.failed.connect(self._on_recording_failed)
+        self.mic_btn = QPushButton("🎤", objectName="IconButton",
+                                   toolTip="Ditar por voz (clique de novo para parar e transcrever)")
+        self.mic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mic_btn.clicked.connect(self.toggle_dictation)
+        self.voice = VoiceRecorder(parent=self)
+        self.voice.elapsed.connect(lambda sec: self.mic_btn.setText(f"⏹ {sec}s"))
+        self.voice.finished.connect(self._on_voice_recorded)
+        self.voice.failed.connect(self._on_voice_failed)
         b.addWidget(capture_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.record_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.pause_btn, alignment=Qt.AlignmentFlag.AlignBottom)
+        b.addWidget(self.mic_btn, alignment=Qt.AlignmentFlag.AlignBottom)
         b.addWidget(self.input, 1)
         b.addWidget(self.send_btn, alignment=Qt.AlignmentFlag.AlignBottom)
 
@@ -896,6 +933,7 @@ class ChatWindow(QWidget):
     def set_agent(self, agent: SupportAgent) -> None:
         """Troca o backend (ex.: após mudar o modelo). Aplicado na thread do worker,
         depois de qualquer mensagem em andamento; a conversa recomeça do zero."""
+        self._agent_ref = agent
         self._agent_changed.emit(agent)
         self.add_message("*Configurações aplicadas. Nova conversa iniciada.*", "bot")
 
@@ -1152,6 +1190,8 @@ class ChatWindow(QWidget):
     def _on_status_changed(self, text: str, online: bool) -> None:
         self._status_text, self._online = text, online
         self.online_changed.emit(online, text)
+        if not self.voice.recording and self._dictation_job is None:
+            self._reset_mic()
         if not self._busy:
             self._show_idle_status()
 
@@ -1521,6 +1561,9 @@ class ChatWindow(QWidget):
 
     def hide_to_tray(self) -> None:
         self.completer.hide()
+        if self.voice.recording:  # o microfone não fica ligado com a janela escondida
+            self.voice.cancel()
+            self._reset_mic()
         self.hide()
         self.hidden_to_tray.emit()
 
@@ -1537,6 +1580,67 @@ class ChatWindow(QWidget):
         )
 
     # ------------------------------ eventos ------------------------------ #
+    # ------------------------------ ditado ------------------------------ #
+    def _dictation_settings(self):
+        return getattr(self._agent_ref, "settings", None)
+
+    def dictation_mode(self) -> tuple[str, str]:
+        settings = self._dictation_settings()
+        if settings is None:
+            return "", "O ditado por voz não está disponível nesta configuração."
+        return dictation.mode(settings, self._online)
+
+    def toggle_dictation(self) -> None:
+        if self._dictation_job is not None:
+            return  # ainda transcrevendo o áudio anterior
+        if self.voice.recording:
+            self.voice.stop()
+            self.mic_btn.setText("⏳")
+            self.mic_btn.setEnabled(False)
+            self.mic_btn.setToolTip("Transcrevendo o áudio…")
+            return
+        chosen, why = self.dictation_mode()
+        if not chosen:
+            self.add_message(f"🎤 {why}", "bot")
+            return
+        if self.voice.start():
+            self.mic_btn.setText("⏹")
+            self.mic_btn.setToolTip(f"Gravando. Clique para parar e transcrever. {why}")
+
+    def _reset_mic(self) -> None:
+        self.mic_btn.setText("🎤")
+        self.mic_btn.setEnabled(True)
+        self.mic_btn.setToolTip("Ditar por voz (clique de novo para parar e transcrever). "
+                                + self.dictation_mode()[1])
+
+    @pyqtSlot(str)
+    def _on_voice_recorded(self, path: str) -> None:
+        settings = self._dictation_settings()
+        job = DictationJob(path, settings, self._online, self)
+        job.done.connect(self._on_dictation_done)
+        job.finished.connect(job.deleteLater)
+        self._dictation_job = job
+        job.start()
+
+    @pyqtSlot(str, str)
+    def _on_dictation_done(self, text: str, error: str) -> None:
+        self._dictation_job = None
+        self._reset_mic()
+        if error:
+            self.add_message(f"🎤 {error}", "bot")
+            return
+        current = self.input.toPlainText()
+        cursor = self.input.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        self.input.setTextCursor(cursor)
+        self.input.insertPlainText((" " if current and not current.endswith((" ", "\n")) else "") + text)
+        self.input.setFocus()  # o analista confere e envia; nada sai sozinho
+
+    @pyqtSlot(str)
+    def _on_voice_failed(self, message: str) -> None:
+        self._reset_mic()
+        self.add_message(f"🎤 {message}", "bot")
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         # "X" não encerra o app: apenas volta para a bandeja
         event.ignore()
@@ -1553,6 +1657,9 @@ class ChatWindow(QWidget):
     def shutdown(self) -> None:
         """Encerra a thread do worker (chamado apenas no 'Sair' real)."""
         self.recorder.stop_and_wait()  # não deixa o vídeo pela metade
+        self.voice.cancel()
+        if self._dictation_job is not None:
+            self._dictation_job.wait(3000)
         self._worker.cancel_pending()
         self._worker.cancel_current()
         self._thread.quit()

@@ -37,6 +37,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Versão do app e "Sobre o SupAux" no menu da bandeja
 - [x] Prints de tela: cole com Ctrl+V (ou arraste a imagem) e a IA lê o erro
 - [x] Sem IA, lê o texto dos prints com o Tesseract OCR local (opcional) e busca na base
+- [x] Ditado por voz no chat (🎤), pela IA ou local com o faster-whisper (opcional)
 - [x] Modelos de resposta ao cliente (`/modelos`, `/modelo`), também usados pela IA
 - [x] IA consulta outro perfil de banco sem trocar o ativo (comparar ambientes)
 - [x] Base de conhecimento lê páginas HTML salvas, e-mails `.eml` e planilhas `.xlsx`
@@ -315,6 +316,13 @@ Configurações, `.env`, `.venv` e tudo em `data\` ficam como estão: dos exempl
   não consegue ler imagens. O caminho do Tesseract pode ser informado em
   Configurações → Geral (vazio = procura sozinho), e o `/diagnostico` mostra se
   ele foi encontrado. **Atenção:** o mascaramento de dados pessoais vale só para texto.
+- **Ditado por voz:** o botão 🎤 ao lado da caixa de mensagem grava a sua voz (até 2
+  minutos; clique de novo para parar) e escreve o texto na caixa, para você conferir e
+  enviar. A transcrição usa a IA configurada (Whisper da OpenAI ou o servidor
+  compatível; o áudio é enviado e apagado em seguida). Para ditar sem internet, instale
+  o pacote opcional `faster-whisper` e informe o modelo (ex.: `small`) em Configurações →
+  Geral: aí o áudio não sai do computador. Sem IA e sem o modelo local, o botão explica
+  por que não dá para ditar. Fechar o chat no meio da gravação descarta o áudio.
 - **Modelos de resposta:** cada `.md` em `data/modelos/` é um texto pronto. A
   primeira linha `# Título` é a descrição, e campos como `{cliente}` são
   preenchidos no uso. `{data}` e `{hora}` são automáticos:
@@ -878,6 +886,7 @@ core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
 core/report.py          Relatório do mês (/relatorio)
 core/notes.py           Notas por cliente (/nota, /cliente)
 core/remote_access.py   Acesso remoto pelo RGConnect (/acessar)
+core/dictation.py       Transcrição do ditado por voz (IA ou faster-whisper local)
 core/backup.py          Backup dos dados em .zip (sem o .env)
 rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
 core/logs.py            Análise de arquivos de log (/log)

@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.87.0"
+APP_VERSION = "0.88.0"
 
 
 @dataclass
@@ -34,6 +34,9 @@ class AppSettings:
     satisfaction_link: str = ""  # formulário da empresa; aceita {analista}, {cliente}, {atendimento}
     rgconnect_domain: str = "rgconnect.internal"  # /acessar: nome sem ponto ganha este domínio
     rgconnect_panel_url: str = ""  # endereço do painel do RGConnect, mostrado no /acessar
+    dictation_enabled: bool = True  # botão 🎤 do chat
+    dictation_model: str = "whisper-1"  # modelo de transcrição na IA (OpenAI ou servidor compatível)
+    dictation_local_model: str = ""  # faster-whisper (opcional), ex.: "small"; vazio = só pela IA
     ocr_tesseract_path: str = ""  # Tesseract para ler prints sem IA (vazio = procura sozinho)
     team_retention_days: int = 0  # pasta da equipe: auditoria e itens lidos próprios (0 = nunca)
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda

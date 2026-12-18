@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics, llm_config, ocr, phone_alerts
+from core import autostart, diagnostics, dictation, llm_config, ocr, phone_alerts
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -133,6 +133,19 @@ class SettingsDialog(QDialog):
         self.rgconnect_panel.setPlaceholderText("opcional: https://... (painel do RGConnect)")
         self.rgconnect_panel.setToolTip("Mostrado no /acessar, para conferir a máquina no painel")
         form.addRow("Painel do RGConnect:", self.rgconnect_panel)
+        self.dictation_enabled = QCheckBox("Permitir ditar por voz pelo botão 🎤 do chat",
+                                           checked=s.dictation_enabled)
+        form.addRow(self.dictation_enabled)
+        self.dictation_model = QLineEdit(s.dictation_model)
+        self.dictation_model.setToolTip("Modelo de transcrição na IA configurada (OpenAI: whisper-1). "
+                                        "Com a IA, o áudio é enviado para transcrição e apagado em seguida.")
+        form.addRow("Modelo de transcrição (IA):", self.dictation_model)
+        self.dictation_local = QLineEdit(s.dictation_local_model)
+        self.dictation_local.setPlaceholderText("opcional: small (precisa do pacote faster-whisper)")
+        self.dictation_local.setToolTip("Transcreve no próprio computador, sem internet; o áudio não sai da "
+                                        "máquina. Tem preferência sobre a IA quando está disponível.")
+        form.addRow("Ditado sem internet (modelo local):", self.dictation_local)
+        form.addRow(self._check_row(dictation.check, "Testar ditado"))
         self.ocr_path = QLineEdit(s.ocr_tesseract_path)
         self.ocr_path.setPlaceholderText("automático (PATH ou C:\\Program Files\\Tesseract-OCR)")
         self.ocr_path.setToolTip("Opcional. Com o Tesseract OCR instalado, o SupAux lê o texto dos prints "
@@ -551,6 +564,9 @@ class SettingsDialog(QDialog):
             satisfaction_link=self.satisfaction_link.text().strip(),
             rgconnect_domain=self.rgconnect_domain.text().strip().strip("."),
             rgconnect_panel_url=self.rgconnect_panel.text().strip(),
+            dictation_enabled=self.dictation_enabled.isChecked(),
+            dictation_model=self.dictation_model.text().strip() or "whisper-1",
+            dictation_local_model=self.dictation_local.text().strip(),
             ocr_tesseract_path=self.ocr_path.text().strip().strip('"'),
             team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),

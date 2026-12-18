@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import (completion, diagnostics, export, logs, monitors, notes, ocr, phone_alerts, reminders,
+from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
 from core import license as licensing
@@ -1878,6 +1878,8 @@ class HybridAgent:
         rows.append(line(ok, "Avisos no celular", msg))
         ok, msg = ocr.diagnostic(getattr(self.settings, "ocr_tesseract_path", ""))
         rows.append(line(ok, "Leitura de prints sem IA (OCR)", msg))
+        chosen, msg = dictation.mode(self.settings, online=True)
+        rows.append(line(True if chosen else None, "Ditado por voz (🎤)", msg))
         if self.settings.smtp_host:
             ok, msg = diagnostics.check_smtp(self.settings)
             rows.append(line(ok, "E-mail (SMTP)", msg))
