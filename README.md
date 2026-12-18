@@ -50,6 +50,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/salvar-consulta`: o último `/sql` vira consulta salva da equipe
 - [x] Monitores: consulta salva roda sozinha e avisa na bandeja (`/monitorar bloqueios 5m`)
 - [x] `/relatorio [mês]`: atendimentos, avaliações, consultas e uso da IA no mês
+- [x] 📊 Relatório mensal automático: o do mês que passou sai sozinho no dia 1, por e-mail e/ou celular (`/relatorio automatico`)
 - [x] Exportar/importar configurações da equipe (sem senhas)
 - [x] Base de conhecimento da equipe: documentos em `<pasta da equipe>/base` entram na busca de todos
 - [x] Notas por cliente (`/nota`, `/cliente`), também consultadas pela IA
@@ -176,6 +177,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`), com um bloco **Destaques** em frases curtas quando algo muda ou chama atenção |
 | `/revisar-base [meses] [xlsx\|csv]` | Documentos da base para revisar: mal avaliados, muito usados e antigos, ou sem uso há meses (padrão 6), com a sugestão do que fazer |
+| `/relatorio automatico [agora]` | Relatório mensal automático, ligado em Configurações → E-mail / Chamados: no dia 1 o do mês que passou sai sozinho, por e-mail (com a planilha) e/ou um resumo no celular, sem pedir confirmação; `agora` manda já o do mês passado |
 | `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |

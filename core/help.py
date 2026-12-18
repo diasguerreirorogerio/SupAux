@@ -83,6 +83,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
         ("/etiqueta [nomes|remover nome]", "Marca a conversa com etiquetas (ex.: `/etiqueta urgente nf-e`); o /relatorio conta por etiqueta"),
         ("/revisar-base [meses] [xlsx|csv]", "Documentos da base para revisar: mal avaliados, muito usados e antigos, ou sem uso há meses (padrão 6), com a sugestão do que fazer"),
+        ("/relatorio automatico [agora]", "Relatório mensal automático (ligado em Configurações → E-mail / Chamados): o do mês que passou sai sozinho no dia 1, por e-mail e/ou celular; `agora` manda já"),
         ("/relatorio-base [mês] [xlsx|csv]", "Relatório da base: documentos mais usados (com 👍/👎), nunca usados, perguntas sem resposta e lacunas"),
         ("/lacunas [criar <nº> [título]|ignorar <nº>]", "Perguntas que receberam 👎 várias vezes: monta o rascunho do documento que falta na base"),
     ]),

@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.91.0"
+APP_VERSION = "0.92.0"
 
 
 @dataclass
@@ -73,6 +73,8 @@ class AppSettings:
     email_default_to: str = ""
     ticket_webhook_url: str = ""  # sistema de chamados (POST JSON); token em TICKET_TOKEN (.env)
     email_allowed_domains: str = ""  # ex.: "empresa.com, cliente.com.br"; vazio = qualquer
+    auto_report_channel: str = ""  # relatório do mês no dia 1: "" (desligado), "email", "celular" ou "ambos"
+    auto_report_to: str = ""       # e-mail do relatório automático (vazio = destinatário padrão)
     # Banco do próprio SupAux (PostgreSQL central: conversas, lembretes, notas...); senha em SUPAUX_APP_DB_PASSWORD (.env)
     app_db_host: str = ""            # vazio = sem banco: usa os arquivos em data\\
     app_db_port: int = 5432
@@ -116,7 +118,7 @@ PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "th
                              "font_size", "show_tray_notifications", "chat_on_top",
                              "team_defaults_hash", "phone_telegram_chat",
                              "phone_whatsapp_number", "phone_alert_events", "ocr_tesseract_path",
-                             "sefaz_watch_minutes"})
+                             "sefaz_watch_minutes", "auto_report_channel", "auto_report_to"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

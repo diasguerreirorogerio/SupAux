@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.92.0
+- **Relatório mensal automático.** No dia 1, o `/relatorio` do mês que passou sai sozinho: por **e-mail** (o relatório no corpo e a planilha com um atendimento por linha anexada), por um **resumo no celular** (Telegram/WhatsApp do `/celular`) ou pelos dois. Ligue em **Configurações → E-mail / Chamados → Relatório mensal automático** e escolha o destinatário (vazio = o destinatário padrão).
+- Esse envio não pede confirmação a cada mês: ligar a opção é a confirmação. Os domínios permitidos do e-mail continuam valendo. Se o computador estiver desligado no dia 1, sai na primeira vez que o SupAux abrir depois; se falhar, tenta de novo de hora em hora e avisa no chat. O primeiro sai no dia 1 seguinte a ligar a opção.
+- **`/relatorio automatico`** mostra como está e qual foi o último enviado; **`/relatorio automatico agora`** manda já o do mês passado (o e-mail pede confirmação, como sempre).
+
 ## 0.91.0
 - **Prazo de atendimento por cliente.** A meta geral continua em Configurações → Geral, e agora um cliente pode ter o próprio prazo: `/prazo Padaria Silva 30 min` (ou `1h30`, `2h`). Ele fica guardado como nota comum do cliente; `/prazo Padaria Silva padrão` volta para a meta geral, `/prazo Padaria Silva` mostra e `/prazo` lista todos.
 - Quando a conversa cita um cliente com prazo próprio, o cabeçalho (`⏱ 25 min / prazo Padaria Silva 30 min`), o `/encerrar` e o `/relatorio` (linha **Prazo por cliente**) usam esse prazo. Sem cliente citado, vale a meta geral, como antes.

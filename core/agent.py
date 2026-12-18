@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import certificates, deadlines, sefaz
+from core import auto_report, certificates, deadlines, sefaz
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -201,6 +201,7 @@ class HybridAgent:
         self.sefaz_watch = sefaz.Watch()  # /sefaz vigiar: última situação conhecida (em memória)
         self.cert_watch = certificates.Watch()  # vencimento dos certificados: confere uma vez por dia
         self.deadline_warner = deadlines.Warner()  # perto do prazo / estourou, uma vez por atendimento
+        self.auto_report = auto_report.State()  # /relatorio do mês que passou, sozinho no dia 1
         self._deadline_cache: tuple[float, str, tuple[int, str]] = (0.0, "", (0, ""))
 
         self._graph = None
@@ -1122,8 +1123,59 @@ class HybridAgent:
             return f"✅ {message[0].upper()}{message[1:]}: {draft.title}"
         return f"⚠ Não foi possível abrir o chamado: {message}.\n\n" + tickets.as_text(draft)
 
+    def _month_report_parts(self, key: str) -> tuple[str, Path | None]:
+        """Texto do /relatorio do mês e a planilha com um atendimento por linha (para o envio automático)."""
+        names = self._notebook().names()
+        text = report.monthly_report(key, HISTORY_DIR, kb_dir=Path(self.settings.knowledge_base_dir),
+                                     client_names=names, goal_minutes=self.settings.attendance_goal_minutes,
+                                     satisfaction_entries=satisfaction.load(),
+                                     client_goals=deadlines.goals_by_client(self._notebook()))
+        path = None
+        if not text.startswith("Nada registrado"):
+            table = report.conversations_table(key, HISTORY_DIR, client_names=names)
+            path = export.export_result(table, "xlsx", label=f"atendimentos {key}") if table.rows else None
+        return text, path
+
+    def _auto_report_phone(self, text: str) -> str:
+        cfg = phone_alerts.PhoneConfig.from_settings(self.settings)
+        if not cfg.enabled:
+            return "celular não configurado (`/celular`)"
+        return phone_alerts.failures(phone_alerts.send(text, cfg))
+
+    def _auto_report_due(self, now: datetime | None = None) -> list[str]:
+        """O relatório do mês que passou, no dia 1: o envio não pede confirmação porque o
+        usuário ligou a opção e escolheu o destinatário nas Configurações."""
+        return auto_report.run_due(
+            self.auto_report, self.settings, self._month_report_parts,
+            lambda text, path, to: self._send_report(text, path, to, confirm=lambda _draft: True),
+            self._auto_report_phone, report.month_label, now)
+
+    def _cmd_auto_report(self, arg: str) -> str:
+        """/relatorio automatico [agora]"""
+        if arg.strip().lower() != "agora":
+            return auto_report.status(self.auto_report, self.settings, report.month_label)
+        if not auto_report.channel(self.settings):
+            return auto_report.status(self.auto_report, self.settings, report.month_label)
+        key = auto_report.previous_month(datetime.now())
+        ok, went, problems = auto_report.send(
+            key, self.settings, self._month_report_parts,
+            lambda text, path, to: self._send_report(text, path, to),
+            self._auto_report_phone)
+        if ok and not went:
+            return f"Nada registrado em **{report.month_label(key)}**: nada para enviar."
+        if ok:
+            self.auto_report.load()
+            self.auto_report.last, self.auto_report.last_try = max(self.auto_report.last, key), ""
+            self.auto_report.sent_to = ", ".join(went)
+            self.auto_report.save()
+            return (f"📊 Relatório de {report.month_label(key)} enviado para {', '.join(went)}."
+                    + (f" ⚠ Não foi: {problems}." if problems else ""))
+        return f"⚠ O relatório de {report.month_label(key)} não saiu: {problems}."
+
     def _cmd_monthly_report(self, arg: str) -> str:
         words = arg.split()
+        if words and words[0].lower() in ("automatico", "automático", "auto"):
+            return self._cmd_auto_report(" ".join(words[1:]))
         send_to = None  # "/relatorio semana enviar gestor@empresa.com": texto no corpo, planilha anexada
         lowered = [w.lower() for w in words]
         if "enviar" in lowered:
@@ -1180,7 +1232,8 @@ class HybridAgent:
             "\n\n⚠ O histórico está desligado (Configurações → Geral): sem ele as etiquetas não entram no relatório.")
         return f"🏷 Etiquetas desta conversa: **{', '.join(tags) if tags else 'nenhuma'}**." + note
 
-    def _send_report(self, text: str, attachment: Path | None, recipients: str) -> str:
+    def _send_report(self, text: str, attachment: Path | None, recipients: str,
+                     confirm: ConfirmEmailFn | None = None) -> str:
         """Relatório no corpo do e-mail (sem marcação) e a planilha anexada, com a confirmação de sempre."""
         if text.startswith("Nada registrado"):
             return text + "\n\n*Nada para enviar.*"
@@ -1190,7 +1243,7 @@ class HybridAgent:
                                              if attachment else "")
         draft = mail.EmailDraft(mail.parse_recipients(recipients), f"{title} — SupAux", body,
                                 attachment_path=str(attachment) if attachment else None)
-        return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+        return mail.send_email(draft, self.smtp_cfg, confirm or self.confirm_email)
 
     def _cmd_kb_review(self, arg: str) -> str:
         """/revisar-base [meses] [xlsx|csv]: documentos antigos, sem uso ou mal avaliados."""
@@ -1695,6 +1748,7 @@ class HybridAgent:
         alerts += sefaz.run_due(self.sefaz_watch, self.settings)
         alerts += self.cert_watch.run_due(self._notebook(), self.settings)
         alerts += self._deadline_alerts()
+        alerts += self._auto_report_due()
         return alerts
 
     def _deadline_alerts(self, now: datetime | None = None) -> list[str]:
@@ -1828,7 +1882,7 @@ class HybridAgent:
                 "/nota": clients,
                 "/prazo": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
-                "/relatorio": [("anterior", "mês passado")],
+                "/relatorio": [("anterior", "mês passado"), ("automatico", "o envio sozinho no dia 1")],
                 "/certificados": [("30", "vencem em até 30 dias"), ("60", "vencem em até 60 dias")],
                 "/sefaz": [("vigiar", "confere sozinho e avisa quando cair"), ("parar", "desliga o vigia")],
                 "/recebidos": [("limpar", "marca tudo como lido")],

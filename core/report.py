@@ -50,6 +50,9 @@ def _label(key: str) -> str:
     return f"{MONTHS[int(month) - 1]} de {year}"
 
 
+month_label = _label  # "novembro de 2026" (usado também pelo relatório automático)
+
+
 def active_seconds(text: str, gap: timedelta = IDLE_GAP) -> int:
     """Tempo de atendimento de uma conversa: soma os trechos entre mensagens, sem as pausas longas.
 
