@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import certificates, sefaz
+from core import certificates, deadlines, sefaz
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -200,6 +200,8 @@ class HybridAgent:
         self.monitors = monitors.MonitorStore()
         self.sefaz_watch = sefaz.Watch()  # /sefaz vigiar: última situação conhecida (em memória)
         self.cert_watch = certificates.Watch()  # vencimento dos certificados: confere uma vez por dia
+        self.deadline_warner = deadlines.Warner()  # perto do prazo / estourou, uma vez por atendimento
+        self._deadline_cache: tuple[float, str, tuple[int, str]] = (0.0, "", (0, ""))
 
         self._graph = None
         self._llm = None
@@ -289,16 +291,49 @@ class HybridAgent:
             return 0
         return report.active_seconds("\n".join(f"### {who} — {stamp}" for stamp, who, _ in self.transcript))
 
+    def running_seconds(self, now: datetime | None = None) -> int:
+        """Como attendance_seconds, mas o relógio continua andando desde a última mensagem
+        (até 30 min parado, como no /relatorio): é o que o aviso de prazo usa."""
+        seconds = self.attendance_seconds()
+        if not seconds and not any(who == "Usuário" and not t.strip().startswith("/")
+                                   for _, who, t in self.transcript):
+            return 0
+        try:
+            last = datetime.strptime(self.transcript[-1][0], "%d/%m/%Y %H:%M:%S")
+        except (IndexError, ValueError):
+            return seconds
+        idle = ((now or datetime.now()) - last).total_seconds()
+        return seconds + int(idle) if 0 < idle <= report.IDLE_GAP.total_seconds() else seconds
+
+    def attendance_deadline(self) -> tuple[int, str]:
+        """(minutos, cliente) do prazo deste atendimento: o prazo próprio do cliente citado
+        (`/prazo`) ou a meta geral (Configurações → Geral). Guardado por um minuto."""
+        goal = int(getattr(self.settings, "attendance_goal_minutes", 0) or 0)
+        said = " ".join(t for _, who, t in self.transcript if who == "Usuário" and not t.strip().startswith("/"))
+        at, cached_said, cached = self._deadline_cache
+        if cached_said == f"{goal}|{said}" and time.monotonic() - at < 60:
+            return cached
+        try:
+            found = deadlines.effective(said, self._notebook(), self._known_clients(), goal)
+        except Exception:  # noqa: BLE001 - notas fora do ar: fica a meta geral
+            log.warning("Falha ao ler o prazo do cliente", exc_info=True)
+            found = (goal, "")
+        self._deadline_cache = (time.monotonic(), f"{goal}|{said}", found)
+        return found
+
     def _clock_mark(self) -> str:
-        """' · ⏱ 12 min' no cabeçalho; com meta (Configurações → Geral), avisa quando passou dela."""
+        """' · ⏱ 12 min' no cabeçalho; com meta (Configurações → Geral) ou prazo do cliente
+        (`/prazo`), avisa quando passou dele."""
         seconds = self.attendance_seconds()
         if seconds < 60:
             return ""
         minutes = round(seconds / 60)
-        goal = int(getattr(self.settings, "attendance_goal_minutes", 0) or 0)
-        if goal and minutes > goal:
-            return f" · ⏱ {report.describe_time(seconds)} ⚠ meta {goal} min"
-        return f" · ⏱ {report.describe_time(seconds)}" + (f" / meta {goal} min" if goal else "")
+        goal, client = self.attendance_deadline()
+        if not goal:
+            return f" · ⏱ {report.describe_time(seconds)}"
+        if minutes > goal:
+            return f" · ⏱ {report.describe_time(seconds)} ⚠ {deadlines.label(goal, client)}"
+        return f" · ⏱ {report.describe_time(seconds)} / {deadlines.label(goal, client)}"
 
     def _storage_mark(self) -> str:
         """Onde os dados estão indo: '' sem banco configurado (o modo de sempre, em arquivos)."""
@@ -704,6 +739,8 @@ class HybridAgent:
             "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
             "/acessar": ("Procurando a máquina do cliente no RGConnect", self._remote_access),
+            "/prazo": (None, lambda arg: deadlines.command(
+                arg, self._notebook(), int(self.settings.attendance_goal_minutes or 0))),
             "/certificados": (None, lambda arg: certificates.report(
                 certificates.from_notes(self._notebook()), arg, alert_days=self.settings.cert_alert_days)),
             "/lembrar": (None, lambda arg: reminders.create(
@@ -1107,7 +1144,8 @@ class HybridAgent:
             key, paths = f"semana {days[0]}", report.period_paths(HISTORY_DIR, days)
             text = report.weekly_report(days, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
                                         goal_minutes=self.settings.attendance_goal_minutes,
-                                        satisfaction_entries=satisfaction.load())
+                                        satisfaction_entries=satisfaction.load(),
+                                        client_goals=deadlines.goals_by_client(self._notebook()))
             hint = "`/relatorio semana xlsx`"
         else:
             try:
@@ -1117,7 +1155,8 @@ class HybridAgent:
             paths = None
             text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
                                          goal_minutes=self.settings.attendance_goal_minutes,
-                                         satisfaction_entries=satisfaction.load())
+                                         satisfaction_entries=satisfaction.load(),
+                                         client_goals=deadlines.goals_by_client(self._notebook()))
             hint = "`/relatorio [mês] xlsx`"
         if not fmt:
             return (text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`). "
@@ -1466,10 +1505,12 @@ class HybridAgent:
             return "Ainda não há atendimento para encerrar: a próxima pergunta já começa um novo."
         seconds = self.attendance_seconds()
         tags = report.tags_from_messages([t for _, who, t in self.transcript if who == "Usuário"])
-        goal = int(getattr(self.settings, "attendance_goal_minutes", 0) or 0)
+        goal, client = self.attendance_deadline()
+        self.deadline_warner.done(self._thread_id)
         parts = [f"⏱ {report.describe_time(seconds)}" if seconds >= 60 else "⏱ menos de 1 min"]
         if goal:
-            parts.append(f"{'✅ dentro' if round(seconds / 60) <= goal else '⚠ acima'} da meta de {goal} min")
+            limit = f"do prazo de {client} ({deadlines.describe(goal)})" if client else f"da meta de {goal} min"
+            parts.append(f"{'✅ dentro' if round(seconds / 60) <= goal else '⚠ acima'} {limit}")
         parts.append(f"🏷 {', '.join(tags)}" if tags else "sem etiquetas")
         text = "✅ **Atendimento encerrado** · " + " · ".join(parts) + "."
         if self.settings.save_history:
@@ -1653,7 +1694,19 @@ class HybridAgent:
         alerts = monitors.run_due(self.monitors, self.db_cfg, self._queries())
         alerts += sefaz.run_due(self.sefaz_watch, self.settings)
         alerts += self.cert_watch.run_due(self._notebook(), self.settings)
+        alerts += self._deadline_alerts()
         return alerts
+
+    def _deadline_alerts(self, now: datetime | None = None) -> list[str]:
+        """Aviso de prazo do atendimento aberto (perto do prazo e quando estoura)."""
+        percent = int(getattr(self.settings, "deadline_warn_percent", deadlines.DEFAULT_WARN_PERCENT) or 0)
+        if percent <= 0 or not self.transcript:
+            return []
+        seconds = self.running_seconds(now)
+        if seconds < 60:
+            return []
+        goal, client = self.attendance_deadline()
+        return self.deadline_warner.check(self._thread_id, seconds, goal, client, percent)
 
     def _keep(self, label: str, sql: str = "") -> Callable[[db.QueryResult], None]:
         """Guarda o resultado bruto (para `/exportar`) e o SQL (para `/salvar-consulta`)."""
@@ -1773,6 +1826,7 @@ class HybridAgent:
                 "/cliente": clients,
                 "/acessar": clients,
                 "/nota": clients,
+                "/prazo": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
                 "/certificados": [("30", "vencem em até 30 dias"), ("60", "vencem em até 60 dias")],

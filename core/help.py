@@ -48,6 +48,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última)"),
         ("/cliente [nome]", "Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes)"),
         ("/acessar [cliente]", "Abre a máquina do cliente pelo RGConnect: confere se responde e dá o link da Área de Trabalho Remota (cadastre com `/nota cliente | rgconnect: caixa01`)"),
+        ("/prazo [cliente] [tempo|padrão]", "Prazo de atendimento próprio do cliente (`/prazo Padaria Silva 30 min`); o cabeçalho, o `/encerrar` e o `/relatorio` usam ele, e o SupAux avisa perto de estourar"),
         ("/certificados [dias]", "Validade do certificado digital de cada cliente (anote com `/nota cliente | certificado: vence 15/03/2027`); avisa no chat e no celular 30 e 7 dias antes"),
         ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),

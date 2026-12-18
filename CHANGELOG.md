@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.91.0
+- **Prazo de atendimento por cliente.** A meta geral continua em Configurações → Geral, e agora um cliente pode ter o próprio prazo: `/prazo Padaria Silva 30 min` (ou `1h30`, `2h`). Ele fica guardado como nota comum do cliente; `/prazo Padaria Silva padrão` volta para a meta geral, `/prazo Padaria Silva` mostra e `/prazo` lista todos.
+- Quando a conversa cita um cliente com prazo próprio, o cabeçalho (`⏱ 25 min / prazo Padaria Silva 30 min`), o `/encerrar` e o `/relatorio` (linha **Prazo por cliente**) usam esse prazo. Sem cliente citado, vale a meta geral, como antes.
+- **Aviso perto do prazo.** O SupAux avisa no chat, na bandeja e no celular (`/celular`, junto com os monitores) quando o atendimento passa de 80% do prazo e quando estoura, uma vez cada por atendimento. A porcentagem fica em **Configurações → Geral** (`não avisar` desliga). Vale também para a meta geral.
+
 ## 0.90.0
 - **Vencimento do certificado digital de cada cliente.** Anote a validade numa nota comum: `/nota Padaria Silva | certificado: vence 15/03/2027`. Quando o cliente renovar, uma nota nova com a data nova vale no lugar da antiga.
 - **`/certificados`** lista todos, do que vence primeiro ao último, com quantos dias faltam (`/certificados 60` mostra só os próximos 60 dias). O `/cliente` também mostra a validade.

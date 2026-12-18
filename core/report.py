@@ -96,6 +96,28 @@ def goal_line(paths: list[Path], goal_minutes: int) -> str:
     return f"{inside} de {len(durations)} ({round(100 * inside / len(durations))}%) em até {goal_minutes} min"
 
 
+def deadline_line(paths: list[Path], client_goals: dict[str, int] | None) -> str:
+    """"4 de 5 (80%) dentro do prazo do cliente" — só os atendimentos de clientes com prazo próprio."""
+    if not client_goals:
+        return ""
+    names = list(client_goals)
+    inside = total = 0
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        client = client_of(text, names)
+        seconds = active_seconds(text)
+        if not client or seconds <= 0:
+            continue
+        total += 1
+        inside += seconds <= client_goals[client] * 60
+    if not total:
+        return ""
+    return f"{inside} de {total} ({round(100 * inside / total)}%) dentro do prazo próprio do cliente"
+
+
 def time_line(paths: list[Path]) -> str:
     durations = _durations(paths)
     if not durations:
@@ -300,8 +322,10 @@ def comparison_line(current: dict, previous: dict, previous_label: str) -> str:
 def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                    feedback_file: Path = FEEDBACK_FILE, usage_file: Path = USAGE_FILE,
                    kb_dir: Path | None = None, client_names: list[str] | None = None,
-                   goal_minutes: int = 0, satisfaction_entries: list[dict] | None = None) -> str:
-    """`satisfaction_entries`: notas de `/satisfacao` (todas; o relatório filtra o mês)."""
+                   goal_minutes: int = 0, satisfaction_entries: list[dict] | None = None,
+                   client_goals: dict[str, int] | None = None) -> str:
+    """`satisfaction_entries`: notas de `/satisfacao` (todas; o relatório filtra o mês).
+    `client_goals`: {cliente: minutos} dos clientes com prazo próprio (`/prazo`)."""
     history_dir = conv_store.resolve(history_dir)
     conversations = sorted(history_dir.glob(f"{key}-*.md")) if history_dir.exists() else []
     feedback = [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(key)]
@@ -313,12 +337,13 @@ def monthly_report(key: str, history_dir: Path = HISTORY_DIR,
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", "")).startswith(before)])
     return _period_report(_label(key), conversations, feedback, solutions,
                           UsageTracker(usage_file).month(key), client_names, (previous, _label(before)),
-                          goal_minutes, satisfaction.in_period(satisfaction_entries or [], key))
+                          goal_minutes, satisfaction.in_period(satisfaction_entries or [], key), client_goals)
 
 
 def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_file: Path = FEEDBACK_FILE,
                   kb_dir: Path | None = None, client_names: list[str] | None = None,
-                  goal_minutes: int = 0, satisfaction_entries: list[dict] | None = None) -> str:
+                  goal_minutes: int = 0, satisfaction_entries: list[dict] | None = None,
+                  client_goals: dict[str, int] | None = None) -> str:
     """`/relatorio semana`: os mesmos números do mês, para 7 dias (sem o uso da IA, contado por mês)."""
     history_dir = conv_store.resolve(history_dir)
     wanted = set(days)
@@ -332,7 +357,8 @@ def weekly_report(days: list[str], history_dir: Path = HISTORY_DIR, feedback_fil
                               [e for e in load_feedback(feedback_file) if str(e.get("quando", ""))[:10] in before])
     return _period_report(f"semana de {_week_label(days)}", period_paths(history_dir, days), feedback,
                           solutions, None, client_names, (previous, f"a semana anterior ({_week_label(before_days)})"),
-                          goal_minutes, satisfaction.in_period(satisfaction_entries or [], days=wanted))
+                          goal_minutes, satisfaction.in_period(satisfaction_entries or [], days=wanted),
+                          client_goals)
 
 
 def highlights(current: dict, previous: dict | None, tags: Counter, goal_minutes: int = 0,
@@ -371,7 +397,8 @@ def highlights(current: dict, previous: dict | None, tags: Counter, goal_minutes
 
 def _period_report(label: str, conversations: list[Path], feedback: list[dict], solutions: list[Path],
                    tokens, client_names: list[str] | None, previous: tuple[dict, str] | None = None,
-                   goal_minutes: int = 0, rated: list[dict] | None = None) -> str:
+                   goal_minutes: int = 0, rated: list[dict] | None = None,
+                   client_goals: dict[str, int] | None = None) -> str:
     questions = 0
     commands: Counter[str] = Counter()
     queries: Counter[str] = Counter()
@@ -405,6 +432,8 @@ def _period_report(label: str, conversations: list[Path], feedback: list[dict], 
              f"| Tempo de atendimento | {time_line(conversations)} |",
              *([f"| Dentro da meta | {goal_line(conversations, goal_minutes)} |"]
                if goal_line(conversations, goal_minutes) else []),
+             *([f"| Prazo por cliente | {deadline_line(conversations, client_goals)} |"]
+               if deadline_line(conversations, client_goals) else []),
              f"| Comandos usados | {sum(commands.values())} |"]
     if feedback:
         lines.append(f"| Avaliações | 👍 {good} · 👎 {bad} ({good * 100 // len(feedback)}% positivas) |")
