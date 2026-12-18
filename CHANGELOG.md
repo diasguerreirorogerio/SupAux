@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.88.0
+- **Ditado por voz no chat.** O botão 🎤 ao lado da caixa de mensagem grava a sua voz (até 2 minutos; clique de novo para parar) e escreve o texto na caixa. Você confere e envia: nada sai sozinho.
+- A transcrição usa a IA configurada (Whisper da OpenAI ou o servidor compatível); o áudio é enviado só para isso e o arquivo é apagado em seguida. Para ditar **sem internet**, instale o pacote opcional `faster-whisper` e informe o modelo (ex.: `small`) em **Configurações → Geral**: aí o áudio não sai do computador.
+- Sem IA e sem o modelo local, o botão explica por que não dá para ditar. O **`/diagnostico`** mostra qual caminho será usado, e **Testar ditado** nas Configurações faz o mesmo antes de salvar.
+
 ## 0.87.0
 - **`/acessar`: entrar na máquina do cliente pelo RGConnect.** Cadastre a máquina numa nota comum, como `/nota Padaria Silva | rgconnect: caixa01` (o nome no RGConnect ou o IP 100.64.x.x; dá para listar mais de uma separadas por vírgula). `/acessar Padaria Silva` confere se cada máquina responde e mostra um link que abre a **Área de Trabalho Remota** já apontada para ela. O Windows pede usuário e senha da máquina: o SupAux não guarda senha nem conecta sozinho.
 - Quando a máquina não responde, a resposta diz o provável motivo (nome não encontrado, RGConnect desligado, Área de Trabalho Remota desativada ou firewall bloqueando a rede 100.64.0.0/10). `/acessar` sem nome lista os clientes com máquina cadastrada.
