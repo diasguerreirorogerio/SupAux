@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, certificates, diagnostics, dictation, llm_config, ocr, phone_alerts, sefaz
+from core import auto_report, autostart, certificates, diagnostics, dictation, llm_config, ocr, phone_alerts, sefaz
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -420,9 +420,21 @@ class SettingsDialog(QDialog):
         form.addRow("Remetente:", self.smtp_from)
         form.addRow("Destinatário padrão:", self.email_to)
         form.addRow("Domínios permitidos:", self.email_domains)
-        form.addRow(_hint("Ex.: empresa.com, cliente.com.br. Todo envio pede confirmação. "
+        form.addRow(_hint("Ex.: empresa.com, cliente.com.br. Todo envio pede confirmação, menos o "
+                          "relatório mensal automático abaixo. "
                           "Usuário e senha SMTP ficam no .env (SMTP_USER / SMTP_PASSWORD)."))
         form.addRow(self._check_row(diagnostics.check_smtp, "Testar SMTP"))
+        self.auto_report_channel = QComboBox()
+        for key, label in auto_report.CHANNELS.items():
+            self.auto_report_channel.addItem(label.capitalize(), key)
+        self.auto_report_channel.setCurrentIndex(
+            max(0, self.auto_report_channel.findData(auto_report.channel(s))))
+        self.auto_report_to = QLineEdit(s.auto_report_to)
+        self.auto_report_to.setPlaceholderText("vazio = destinatário padrão")
+        form.addRow("Relatório mensal automático:", self.auto_report_channel)
+        form.addRow("Enviar o relatório para:", self.auto_report_to)
+        form.addRow(_hint("No dia 1, o /relatorio do mês que passou sai sozinho, sem pedir confirmação: "
+                          "por e-mail (com a planilha anexada) e/ou um resumo no celular (aba Celular)."))
         self.ticket_url = QLineEdit(s.ticket_webhook_url)
         self.ticket_url.setPlaceholderText("opcional, ex.: https://chamados.empresa/api/novo")
         form.addRow("Sistema de chamados (webhook):", self.ticket_url)
@@ -626,6 +638,8 @@ class SettingsDialog(QDialog):
             smtp_use_tls=self.smtp_tls.isChecked(),
             smtp_from=self.smtp_from.text().strip(),
             email_default_to=self.email_to.text().strip(),
+            auto_report_channel=self.auto_report_channel.currentData() or "",
+            auto_report_to=self.auto_report_to.text().strip(),
             ticket_webhook_url=self.ticket_url.text().strip(),
             email_allowed_domains=self.email_domains.text().strip(),
             app_db_host=self.app_db_host.text().strip(),
