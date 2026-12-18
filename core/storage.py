@@ -29,7 +29,7 @@ def importer(name: str):
 # Arquivos e pastas de `data\\` que os importadores conhecem (o que sobra deles, com o banco ligado,
 # foi gravado enquanto o banco estava fora do ar e ainda não entrou nele)
 PENDING_FILES = ("lembretes.json", "feedback.jsonl", "uso_base.jsonl", "usage.json", "lacunas.json",
-                 "monitores.json", "atalhos.txt", "consultas_executadas.jsonl")
+                 "monitores.json", "atalhos.txt", "consultas_executadas.jsonl", "satisfacao.jsonl")
 PENDING_DIRS = ("conversas", "notas")
 
 
@@ -168,6 +168,8 @@ _MINE = [  # (rótulo, tabela, coluna de data, condição, quem mais vê)
     ("Conversas", "conversas", "iniciada", "analista = %(me)s", "só você"),
     ("Lembretes", "lembretes", "quando", "analista = %(me)s", "só você"),
     ("Avaliações 👍/👎", "avaliacoes", "quando", "analista = %(me)s", "só você (o painel da equipe mostra a contagem)"),
+    ("Notas de satisfação", "satisfacao", "quando", "analista = %(me)s",
+     "você (o painel da equipe mostra só a média e a quantidade)"),
     ("Uso da base", "uso_base", "quando", "analista = %(me)s", "só você"),
     ("Notas de clientes", "notas", "quando", "analista = %(me)s", "toda a equipe, com o seu nome"),
     ("Consultas executadas", "consultas_executadas", "quando", "analista = %(me)s",

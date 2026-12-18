@@ -197,6 +197,19 @@ MIGRATIONS: list[tuple[int, str, str]] = [
     (6, "lembrete_da_conversa", """
         ALTER TABLE lembretes ADD COLUMN conversa text NOT NULL DEFAULT '';
     """),
+    (7, "satisfacao", """
+        CREATE TABLE satisfacao (
+            id         bigserial PRIMARY KEY,
+            analista   text NOT NULL,
+            maquina    text NOT NULL DEFAULT '',
+            quando     timestamp NOT NULL,
+            nota       smallint NOT NULL CHECK (nota BETWEEN 1 AND 5),
+            comentario text NOT NULL DEFAULT '',
+            conversa   text NOT NULL DEFAULT '',
+            cliente    text NOT NULL DEFAULT ''
+        );
+        CREATE INDEX satisfacao_analista ON satisfacao (analista, quando);
+    """),
 ]
 
 

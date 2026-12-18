@@ -1,8 +1,8 @@
 """`/painel-equipe`: visão do gestor a partir da pasta da equipe ou do banco do SupAux.
 
 Usa a auditoria das consultas ao banco e as notas de clientes. Com o banco do SupAux, mostra também,
-por analista, quantos atendimentos houve, o tempo de atendimento e as avaliações 👍/👎: só os números,
-nunca o conteúdo das conversas. Não mostra resultados de consultas.
+por analista, quantos atendimentos houve, o tempo de atendimento, as avaliações 👍/👎 e a nota média
+dos clientes (`/satisfacao`): só os números, nunca o conteúdo das conversas nem os comentários. Não mostra resultados de consultas.
 
     /painel-equipe            últimos 7 dias
     /painel-equipe hoje | semana | mes | <N dias>
@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from core import notes as notes_mod
+from core import satisfaction
 from core.query_log import QueryLog, _when
 from tools.database_tools import QueryResult
 
@@ -132,9 +133,12 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
     attendance = collect_attendance(qlog.db, since, clients, mentions)
     for name in attendance:
         people[name]  # analista que só atendeu (sem consultas nem notas) também aparece
+    scores = satisfaction.team_averages(qlog.db, since)  # LGPD: só média e quantidade
+    for name in scores:
+        people[name]
 
     header = f"## 📊 Painel da equipe — {label} (desde {since:%d/%m/%Y})"
-    if not queries and not team_notes and not attendance:
+    if not queries and not team_notes and not attendance and not scores:
         return (header + "\n\nNenhuma atividade registrada no período "
                 "(consultas ao banco, notas de clientes e atendimentos).",
                 QueryResult(["analista"], [], False))
@@ -152,17 +156,26 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
 
         blank = {"atendimentos": 0, "segundos": 0, "positivas": 0, "negativas": 0}
         stats = [attendance.get(r[0], blank) for r in rows]
-        rows = [r + (a["atendimentos"], round(a["segundos"] / 60), a["positivas"], a["negativas"])
+        rows = [r + (a["atendimentos"], round(a["segundos"] / 60), a["positivas"], a["negativas"],
+                     round(scores[r[0]][0], 1) if r[0] in scores else None, scores.get(r[0], (0, 0))[1])
                 for r, a in zip(rows, stats)]
-        columns += ["atendimentos", "minutos_atendimento", "positivas", "negativas"]
+        columns += ["atendimentos", "minutos_atendimento", "positivas", "negativas",
+                    "satisfacao_media", "satisfacao_respostas"]
         total = sum(a["atendimentos"] for a in attendance.values())
         summary += (f" **{total}** atendimento(s) em "
                     f"{describe_time(sum(a['segundos'] for a in attendance.values()))}.")
         lines = [header, "", summary, "",
-                 "| Analista | Atendimentos | Tempo | 👍 | 👎 | Consultas | Pela IA | Com erro | Tempo médio | Notas |",
-                 "|---|---|---|---|---|---|---|---|---|---|"]
-        lines += [f"| {n} | {at} | {describe_time(mins * 60) if at else '—'} | {pos} | {neg} | {c} | {ia} | {er} "
-                  f"| {ms} ms | {nt} |" for n, c, ia, er, ms, nt, at, mins, pos, neg in rows]
+                 "| Analista | Atendimentos | Tempo | 👍 | 👎 | Satisfação | Consultas | Pela IA | Com erro "
+                 "| Tempo médio | Notas |",
+                 "|---|---|---|---|---|---|---|---|---|---|---|"]
+        lines += [f"| {n} | {at} | {describe_time(mins * 60) if at else '—'} | {pos} | {neg} "
+                  f"| {_score(avg, k)} | {c} | {ia} | {er} | {ms} ms | {nt} |"
+                  for n, c, ia, er, ms, nt, at, mins, pos, neg, avg, k in rows]
+        if scores:
+            everyone = sum(k for _, k in scores.values())
+            mean = sum(a * k for a, k in scores.values()) / everyone
+            lines += ["", f"**Satisfação dos clientes:** {satisfaction.fmt_average(mean)} de 5 em "
+                      f"{everyone} resposta(s) (só a média de cada analista; os comentários ficam com ele)."]
     else:
         lines = [header, "", summary, "",
                  "| Analista | Consultas | Pela IA | Com erro | Tempo médio | Notas |",
@@ -198,6 +211,10 @@ def build(qlog: QueryLog, team_dir: Path | None, days: int, label: str,
     lines += ["", f"*Dados {where}. Use `/exportar` para levar a tabela por "
               "analista ao Excel; detalhes em `/consultas-executadas equipe`.*"]
     return "\n".join(lines), table
+
+
+def _score(avg: float | None, count: int) -> str:
+    return f"{satisfaction.fmt_average(avg)} ({count})" if avg is not None else "—"
 
 
 def _short(sql: str, limit: int = 70) -> str:

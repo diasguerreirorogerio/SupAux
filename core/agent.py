@@ -27,7 +27,8 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import completion, diagnostics, export, logs, monitors, notes, phone_alerts, reminders, report, solutions
+from core import (completion, diagnostics, export, logs, monitors, notes, phone_alerts, reminders, report,
+                  satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
 from core import license as licensing
 from core import license_client
@@ -178,6 +179,7 @@ class HybridAgent:
         self._history_file: Path | None = None
         self._close_after_reply = False  # /encerrar: a próxima mensagem começa outro atendimento
         self._last_qa: tuple[str, str] | None = None  # última (pergunta, resposta) para /solucao
+        self._last_closed: tuple[str, str] = ("", "")  # (conversa, cliente) do último /encerrar
         self._hint_stem: str | None = None  # dicas automáticas já mostradas nesta conversa
         self._hints_shown: set[str] = set()
         self._client_names: tuple[float, list[str]] = (0.0, [])
@@ -693,6 +695,7 @@ class HybridAgent:
             "/avisar-equipe": (None, self._notify_team),
             "/celular": ("Falando com o celular", lambda arg: phone_alerts.command(arg, self.settings)),
             "/encerrar": (None, self._close_attendance),
+            "/satisfacao": (None, self._satisfaction),
             "/meus-dados": (None, lambda arg: storage.my_data(self.appdb, self.settings)),
             "/continuar": (None, self._continue),
             "/salvar-conversa": (None, self._save_conversation),
@@ -1080,7 +1083,8 @@ class HybridAgent:
             days = report.week_days(datetime.now(), back)
             key, paths = f"semana {days[0]}", report.period_paths(HISTORY_DIR, days)
             text = report.weekly_report(days, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
-                                        goal_minutes=self.settings.attendance_goal_minutes)
+                                        goal_minutes=self.settings.attendance_goal_minutes,
+                                        satisfaction_entries=satisfaction.load())
             hint = "`/relatorio semana xlsx`"
         else:
             try:
@@ -1089,7 +1093,8 @@ class HybridAgent:
                 return f"⚠ {exc} — ou `semana` para os últimos 7 dias"
             paths = None
             text = report.monthly_report(key, HISTORY_DIR, kb_dir=kb_dir, client_names=names,
-                                         goal_minutes=self.settings.attendance_goal_minutes)
+                                         goal_minutes=self.settings.attendance_goal_minutes,
+                                         satisfaction_entries=satisfaction.load())
             hint = "`/relatorio [mês] xlsx`"
         if not fmt:
             return (text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`). "
@@ -1432,7 +1437,35 @@ class HybridAgent:
         if self.settings.save_history:
             text += " Fica no histórico (`/historico`)."
         self._close_after_reply = True  # a resposta ainda entra nesta conversa; depois começa outra
+        said = " ".join(asked)
+        clients = notes.find_clients(said, self._known_clients(), limit=2) if said else []
+        stem = getattr(self._history_file, "stem", "") or ""
+        self._last_closed = (stem, clients[0] if len(clients) == 1 else "")
+        if getattr(self.settings, "satisfaction_survey", True):
+            survey = satisfaction.survey_text(getattr(self.settings, "satisfaction_link", ""),
+                                              team.user_name(), self._last_closed[1], stem)
+            text += ("\n\n⭐ **Pesquisa de satisfação** (copie para o cliente):\n\n> " + survey
+                     + "\n\nQuando ele responder, registre com `/satisfacao <1 a 5> [comentário]`.")
         return text + "\n\n*A próxima mensagem começa um novo atendimento (⟲ limpa a tela).*"
+
+    def _satisfaction(self, arg: str) -> str:
+        """/satisfacao [nota] [comentário]: registra a nota do cliente no último atendimento encerrado."""
+        arg = arg.strip()
+        if not arg:
+            return satisfaction.report(satisfaction.load())
+        parsed = satisfaction.parse(arg)
+        if parsed is None:
+            return ("Uso: `/satisfacao 5 muito rápido` (nota de 1 a 5 e, se quiser, o comentário do cliente). "
+                    "Sem nada, `/satisfacao` mostra a média e as últimas respostas.")
+        score, comment = parsed
+        stem, client = self._last_closed
+        if not stem:
+            stem = getattr(self._history_file, "stem", "") or ""
+        if not satisfaction.record(score, comment, conversation=stem, client=client):
+            return "⚠ Não consegui registrar a nota (banco do SupAux e pasta `data` sem resposta)."
+        where = f" de **{client}**" if client else ""
+        return (f"⭐ Nota {score} de 5{where} registrada" + (" com o comentário." if comment else ".")
+                + " Veja a média em `/satisfacao` ou no `/relatorio`.")
 
     def _team_panel(self, arg: str) -> str:
         """/painel-equipe [hoje|semana|mes|N]: visão do gestor (pasta da equipe)."""

@@ -65,6 +65,14 @@ def export_analyst(db, folder: Path) -> dict[str, int]:
               "resposta": r["resposta"]} for r in rows]))
     done["avaliações"] = len(rows)
 
+    rows = db.query("SELECT quando, nota, comentario, conversa, cliente FROM satisfacao WHERE analista = %s "
+                    "ORDER BY quando, id", (me,))
+    if rows:
+        _write(folder / "satisfacao.jsonl", _jsonl(
+            [{"quando": _iso(r["quando"]), "nota": int(r["nota"]), "comentario": r["comentario"],
+              "conversa": r["conversa"], "cliente": r["cliente"]} for r in rows]))
+    done["notas de satisfação"] = len(rows)
+
     rows = db.query("SELECT quando, pergunta, fontes FROM uso_base WHERE analista = %s ORDER BY quando, id", (me,))
     if rows:
         _write(folder / "uso_base.jsonl", _jsonl(

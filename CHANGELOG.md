@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.84.0
+- **Pesquisa de satisfação do cliente.** O `/encerrar` agora monta um texto curto, pronto para copiar, pedindo ao cliente uma nota de 1 a 5. Se a empresa tiver um formulário, coloque o link em **Configurações → Geral → Link da pesquisa de satisfação** (aceita `{analista}`, `{cliente}` e `{atendimento}`). Para não pedir nota, desmarque a opção logo acima.
+- **`/satisfacao 5 resolveu rápido`** registra a nota do cliente no último atendimento encerrado; **`/satisfacao`** sozinho mostra a sua média e as últimas respostas.
+- O **`/relatorio`** (mês e semana) ganha a linha **Satisfação do cliente** com a média do período, e um destaque quando ela fica abaixo de 3,5. O **`/painel-equipe`** mostra a média e a quantidade de respostas de cada analista: só os números, os comentários ficam com quem atendeu (LGPD). O `/meus-dados` e o backup também incluem as notas.
+
 ## 0.83.0
 - **Avisos no celular pelo Telegram e/ou WhatsApp.** Lembretes que tocam, monitores que encontram algo e recados da equipe (`/avisar-equipe` e atendimentos passados para você) chegam também no celular, para quando você sai de perto do computador. Configure em **Configurações → Celular**: Telegram por um bot seu, WhatsApp pela CallMeBot (grátis, para o seu próprio número) ou pela Evolution API (servidor da empresa). Token e chave ficam só no `.env` (`SUPAUX_TELEGRAM_TOKEN`, `SUPAUX_WHATSAPP_API_KEY`), nunca nas configurações, no backup ou no relato.
 - Durante o **Não perturbe** nada vai para o celular; quando ele termina, chega um resumo com quantos avisos esperam no chat. Com "mascarar dados pessoais" ligado, CPF, e-mail e telefone saem mascarados, e dos monitores só vai a primeira linha (nunca os dados do banco).
