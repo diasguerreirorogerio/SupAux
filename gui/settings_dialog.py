@@ -1,6 +1,7 @@
 """Diálogo de configurações (preferências não sensíveis)."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
@@ -481,6 +482,16 @@ class SettingsDialog(QDialog):
             self.phone_events[key] = box
             form.addRow(box)
         form.addRow(self._check_row(phone_alerts.check, "Enviar teste"))
+        self.telegram_questions = QCheckBox("Responder perguntas pelo Telegram (só a base de conhecimento)",
+                                            checked=s.telegram_questions)
+        self.telegram_questions.setToolTip("O bot dos avisos responde perguntas usando a base de conhecimento. "
+                                           "Nenhum comando roda pelo Telegram e nenhuma conversa é lida.")
+        form.addRow(self.telegram_questions)
+        self.telegram_allowed_chats = QLineEdit(s.telegram_allowed_chats)
+        self.telegram_allowed_chats.setPlaceholderText("vazio = só o id do Telegram acima; ex.: 123456789, 987654321")
+        form.addRow("Chats autorizados:", self.telegram_allowed_chats)
+        form.addRow(_hint("Só esses ids recebem resposta. O SupAux precisa estar aberto neste computador e "
+                          "confere as mensagens de minuto em minuto. /telegram mostra a situação."))
         return w
 
     def _fiscal_tab(self) -> QWidget:
@@ -649,6 +660,9 @@ class SettingsDialog(QDialog):
             app_db_schema=self.app_db_schema.text().strip().lower() or AppSettings.app_db_schema,
             app_db_sslmode=self.app_db_sslmode.currentData(),
             phone_telegram_chat=self.phone_telegram_chat.text().strip(),
+            telegram_questions=self.telegram_questions.isChecked(),
+            telegram_allowed_chats=", ".join(c for c in re.split(r"[\s,;]+", self.telegram_allowed_chats.text())
+                                             if c),
             phone_whatsapp_provider=self.phone_whatsapp_provider.currentData(),
             phone_whatsapp_number=self.phone_whatsapp_number.text().strip(),
             phone_whatsapp_url=self.phone_whatsapp_url.text().strip(),
