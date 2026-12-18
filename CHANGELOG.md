@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.93.0
+- **Perguntas pelo Telegram.** O bot dos avisos (`/celular`) agora também responde: mande uma pergunta em texto pelo celular e o SupAux responde usando a **base de conhecimento**, com as fontes. Ligue em **Configurações → Celular → Responder perguntas pelo Telegram**. O SupAux precisa estar aberto no computador; ele confere as mensagens de minuto em minuto.
+- **Só conversas autorizadas** recebem resposta: os ids em **Chats autorizados** (vazio = só o id dos avisos). Para outra conversa, o bot diz que ela não está autorizada e mostra o id, para quem quiser liberar.
+- Por lá **só a base responde**: nenhum comando roda pelo Telegram (nada de `/sql`, `/nota`, `/lembrar`...), a IA não recebe as ferramentas de banco, notas ou conversas, e nenhum atendimento é lido. Com "mascarar dados pessoais" ligado, a pergunta vai mascarada para a IA e a resposta sai mascarada. Sem IA, o bot manda os trechos da base.
+- **`/telegram`** mostra se está ligado, quem pode perguntar e quantas perguntas foram respondidas.
+
 ## 0.92.0
 - **Relatório mensal automático.** No dia 1, o `/relatorio` do mês que passou sai sozinho: por **e-mail** (o relatório no corpo e a planilha com um atendimento por linha anexada), por um **resumo no celular** (Telegram/WhatsApp do `/celular`) ou pelos dois. Ligue em **Configurações → E-mail / Chamados → Relatório mensal automático** e escolha o destinatário (vazio = o destinatário padrão).
 - Esse envio não pede confirmação a cada mês: ligar a opção é a confirmação. Os domínios permitidos do e-mail continuam valendo. Se o computador estiver desligado no dia 1, sai na primeira vez que o SupAux abrir depois; se falhar, tenta de novo de hora em hora e avisa no chat. O primeiro sai no dia 1 seguinte a ligar a opção.

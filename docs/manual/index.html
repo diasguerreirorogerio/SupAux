@@ -317,6 +317,7 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/hoje</code></td><td>Painel do dia: atendimentos, lembretes, o que colegas mandaram para você e avisos.</td></tr>
   <tr><td><code>/lembretes</code></td><td>Lista os lembretes pendentes; <code>/lembretes cancelar 2</code> cancela o nº 2.</td></tr>
   <tr><td><code>/adiar</code></td><td>Soneca: adia por 10 minutos o lembrete que acabou de tocar (<code>/adiar 30m</code>, <code>/adiar 14:30</code>). Para um pendente da lista: <code>/adiar #3 1h</code>.</td></tr>
+  <tr><td><code>/telegram</code></td><td>Mostra se as perguntas pelo Telegram estão ligadas, quem pode perguntar e quantas perguntas foram respondidas. Ligue em Configurações → Celular → <b>Responder perguntas pelo Telegram</b>: o mesmo bot dos avisos passa a responder perguntas em texto usando a base de conhecimento, com as fontes. Só as conversas em <b>Chats autorizados</b> recebem resposta (vazio = só o id dos avisos); outra conversa recebe o aviso de que não está autorizada, com o id dela. Por lá nenhum comando roda (nem <code>/sql</code>), a IA não recebe as ferramentas de banco, notas ou conversas, e nenhum atendimento é lido. O SupAux precisa estar aberto no computador.</td></tr>
   <tr><td><code>/celular</code></td><td>Mostra como estão os avisos no celular: lembretes que tocam, monitores que encontram algo e recados da equipe (<code>/avisar-equipe</code> e atendimentos passados para você) chegam também no Telegram e/ou no WhatsApp. Configure em Configurações → Celular. <code>/celular testar</code> manda uma mensagem de teste. Durante o <b>Não perturbe</b> nada vai para o celular; quando ele termina, chega um resumo com quantos avisos esperam no chat.</td></tr>
   <tr><td><code>/sefaz</code></td><td>Mostra se a NF-e e a NFC-e da SEFAZ estão no ar (padrão GO; a UF fica em Configurações → Fiscal). A NF-e vem do Portal Nacional da NF-e; da NFC-e, que não aparece no portal, o SupAux confere se o servidor da SEFAZ responde. Sem certificado digital, é isso que dá para ver. <code>/sefaz vigiar</code> confere sozinho a cada 10 minutos (<code>/sefaz vigiar 30</code> muda o intervalo) e avisa no chat, na bandeja e no celular quando cair ou voltar; <code>/sefaz parar</code> desliga.</td></tr>
   <tr><td><code>/monitorar</code> e <code>/monitores</code></td><td>Repetem uma consulta pronta sozinhos e avisam na bandeja quando ela encontrar algo; <code>/monitores</code> lista e <code>/monitores parar nome</code> para.</td></tr>
@@ -462,6 +463,9 @@ só para o seu próprio número) ou a Evolution API (servidor da empresa), infor
 e coloque a chave em <code>SUPAUX_WHATSAPP_API_KEY</code>. Marque o que deve ir (lembretes, monitores,
 recados da equipe) e use <b>Enviar teste</b>. Com <b>mascarar dados pessoais</b> ligado, CPF, e-mail e
 telefone saem mascarados; dos monitores só vai a primeira linha, nunca os dados do banco.</p>
+<p><b>Responder perguntas pelo Telegram</b>: o bot passa a responder perguntas usando só a base de
+conhecimento. Em <b>Chats autorizados</b>, os ids que podem perguntar (vazio = só o id acima). Nenhum
+comando roda pelo Telegram.</p>
 <h3>Fiscal</h3>
 <p>A UF que o <code>/sefaz</code> confere (padrão GO), o endereço do serviço da NFC-e (vazio usa o
 conhecido de GO) e o intervalo do vigia da SEFAZ (desligado = não confere sozinho). Também os dias
