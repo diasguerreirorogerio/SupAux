@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.90.0
+- **Vencimento do certificado digital de cada cliente.** Anote a validade numa nota comum: `/nota Padaria Silva | certificado: vence 15/03/2027`. Quando o cliente renovar, uma nota nova com a data nova vale no lugar da antiga.
+- **`/certificados`** lista todos, do que vence primeiro ao último, com quantos dias faltam (`/certificados 60` mostra só os próximos 60 dias). O `/cliente` também mostra a validade.
+- O SupAux confere uma vez por dia e avisa no chat, na bandeja e no celular (`/celular`, junto com os monitores) quando faltam **30 e 7 dias** e no dia do vencimento. Cada aviso sai uma vez só. Os dias de antecedência ficam em **Configurações → Fiscal**.
+
 ## 0.89.0
 - **`/sefaz`: a SEFAZ está no ar?** Mostra a situação da **NF-e** pelo Portal Nacional da NF-e (a bolinha verde, amarela ou vermelha de cada serviço da UF) e confere se o servidor da **NFC-e** da SEFAZ responde. O padrão é Goiás; a UF fica em **Configurações → Fiscal**. Sem o certificado digital do cliente, isso é o que dá para ver de fora: o serviço de status de verdade exige certificado.
 - **`/sefaz vigiar`** confere sozinho a cada 10 minutos (`/sefaz vigiar 30` muda o intervalo) e avisa no chat, na bandeja e no celular (`/celular`, junto com os monitores) quando a NF-e ou a NFC-e cair, ficar instável ou voltar. `/sefaz parar` desliga. Se nem o portal nem o servidor responderem, o mais provável é a internet daqui: aí ele não avisa nada.

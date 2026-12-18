@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics, dictation, llm_config, ocr, phone_alerts, sefaz
+from core import autostart, certificates, diagnostics, dictation, llm_config, ocr, phone_alerts, sefaz
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -484,6 +484,11 @@ class SettingsDialog(QDialog):
         form.addRow(_hint("O /sefaz mostra a NF-e pelo Portal Nacional da NF-e e confere se o servidor "
                           "da NFC-e responde (sem certificado digital, só isso é público). O vigia "
                           "avisa no chat e no celular quando cair ou voltar."))
+        self.cert_alert_days = QLineEdit(s.cert_alert_days)
+        self.cert_alert_days.setPlaceholderText("ex.: 30,7 (vazio = só no dia)")
+        form.addRow("Avisar certificado antes (dias):", self.cert_alert_days)
+        form.addRow(_hint("Validade anotada numa nota do cliente: /nota Cliente | certificado: vence "
+                          "15/03/2027. O /certificados lista todos; o aviso vai para o chat e o celular."))
         return w
 
     # ------------------------- testes de conexão ------------------------- #
@@ -632,4 +637,5 @@ class SettingsDialog(QDialog):
             sefaz_nfce_url=self.sefaz_nfce_url.text().strip(),
             sefaz_watch_minutes=(0 if not self.sefaz_watch.value()
                                  else max(sefaz.MIN_WATCH_MIN, self.sefaz_watch.value())),
+            cert_alert_days=",".join(str(d) for d in certificates.thresholds(self.cert_alert_days.text())),
         )
