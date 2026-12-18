@@ -114,8 +114,14 @@ class SettingsDialog(QDialog):
         form.addRow("Apagar conversas com mais de:", self.retention)
         self.goal = QSpinBox(minimum=0, maximum=480, value=s.attendance_goal_minutes, suffix=" min",
                              specialValueText="sem meta")
-        self.goal.setToolTip("O /relatorio mostra quantos atendimentos ficaram dentro deste tempo")
+        self.goal.setToolTip("O /relatorio mostra quantos atendimentos ficaram dentro deste tempo; "
+                             "um cliente pode ter prazo próprio com /prazo")
         form.addRow("Meta de tempo por atendimento:", self.goal)
+        self.deadline_warn = QSpinBox(minimum=0, maximum=99, value=s.deadline_warn_percent, suffix=" %",
+                                      specialValueText="não avisar")
+        self.deadline_warn.setToolTip("Avisa (chat, bandeja e celular) quando o atendimento passa desta parte "
+                                      "da meta ou do prazo próprio do cliente (/prazo), e quando estoura")
+        form.addRow("Avisar perto do prazo em:", self.deadline_warn)
         self.satisfaction_survey = QCheckBox("Pedir nota de 1 a 5 ao cliente no /encerrar",
                                              checked=s.satisfaction_survey)
         self.satisfaction_survey.setToolTip("O /encerrar monta um texto pronto para mandar ao cliente; "
@@ -587,6 +593,7 @@ class SettingsDialog(QDialog):
             save_history=self.save_history.isChecked(),
             history_retention_days=self.retention.value(),
             attendance_goal_minutes=self.goal.value(),
+            deadline_warn_percent=self.deadline_warn.value(),
             satisfaction_survey=self.satisfaction_survey.isChecked(),
             satisfaction_link=self.satisfaction_link.text().strip(),
             rgconnect_domain=self.rgconnect_domain.text().strip().strip("."),
