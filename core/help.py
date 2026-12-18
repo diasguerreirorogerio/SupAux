@@ -47,6 +47,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`); `{analista}` e o `{cliente}` da conversa entram sozinhos"),
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última)"),
         ("/cliente [nome]", "Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes)"),
+        ("/acessar [cliente]", "Abre a máquina do cliente pelo RGConnect: confere se responde e dá o link da Área de Trabalho Remota (cadastre com `/nota cliente | rgconnect: caixa01`)"),
         ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
         ("/adiar [#nº] [quando]", "Adia o último lembrete que tocou (10 min, `30m`, `14:30`…) ou um pendente (`/adiar #3 1h`)"),

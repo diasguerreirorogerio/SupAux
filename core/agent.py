@@ -36,7 +36,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import conversations, hints, kb_review, kb_usage, presence, storage
+from core import conversations, hints, kb_review, kb_usage, presence, remote_access, storage
 from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -700,6 +700,7 @@ class HybridAgent:
             "/modelo": (None, self._use_template),
             "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
+            "/acessar": ("Procurando a máquina do cliente no RGConnect", self._remote_access),
             "/lembrar": (None, lambda arg: reminders.create(
                 self.reminders, arg, conversation=getattr(self._history_file, "stem", "") or "")),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
@@ -1605,6 +1606,23 @@ class HybridAgent:
             text += f"\n\n🏷 **Assuntos recorrentes deste cliente:** {top}."
         return text + "\n\n" + history
 
+    def _remote_access(self, arg: str) -> str:
+        """`/acessar <cliente>`: abre a máquina do cliente pelo RGConnect (nota `rgconnect: ...`)."""
+        domain = self.settings.rgconnect_domain
+        panel = remote_access.panel_link(self.settings.rgconnect_panel_url)
+        book = self._notebook()
+        name = " ".join(arg.split())
+        if not name:
+            return remote_access.catalog(
+                [(title, remote_access.machines_in([t for _, t in entries], domain))
+                 for title, entries in (book.load(key) for key in book.keys())])
+        title, entries = book.load(name)
+        hosts = remote_access.machines_in([t for _, t in entries], domain)
+        token = name.lower()
+        if not entries and remote_access.valid_host(token) and "." in token:
+            title, hosts = token, [remote_access.normalize(token, domain)]
+        return remote_access.report(title, hosts, panel)
+
     def _client_tags(self, name: str, limit: int = 5) -> list[tuple[str, int]]:
         """Etiquetas mais usadas nos atendimentos que citam o cliente (dos últimos meses)."""
         from collections import Counter
@@ -1741,6 +1759,7 @@ class HybridAgent:
                 "/roteiro": [(n, t.title) for n, t in self._playbooks().items()],
                 "/banco": [(p.name, f"{p.host}/{p.database}") for p in load_profiles(self.settings)],
                 "/cliente": clients,
+                "/acessar": clients,
                 "/nota": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],

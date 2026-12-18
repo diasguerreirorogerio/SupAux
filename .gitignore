@@ -12,6 +12,7 @@ data/exportacoes/
 data/lembretes.json
 data/monitores.json
 data/notas/
+data/rgconnect/
 data/glossario.txt
 data/fontes_web.json
 data/versao_vista.txt

@@ -52,6 +52,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] Exportar/importar configurações da equipe (sem senhas)
 - [x] Base de conhecimento da equipe: documentos em `<pasta da equipe>/base` entram na busca de todos
 - [x] Notas por cliente (`/nota`, `/cliente`), também consultadas pela IA
+- [x] Acesso remoto à máquina do cliente pelo RGConnect (`/acessar`)
 - [x] "Não perturbe" no menu da bandeja (segura os avisos por 30 min, 1 h ou até amanhã)
 - [x] "Reescrever para o cliente": resposta técnica vira texto simples e cordial (IA)
 - [x] `/hoje`: painel do dia com atendimentos, lembretes, monitores e avaliações
@@ -165,6 +166,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/fontes` | Lista os documentos da base, com links para abrir |
 | `/nota <cliente> \| <texto>` | Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última) |
 | `/cliente [nome]` | Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes) |
+| `/acessar [cliente]` | Abre a máquina do cliente pelo RGConnect: confere se responde e dá o link da Área de Trabalho Remota (cadastre com `/nota cliente \| rgconnect: caixa01`) |
 | `/monitorar <consulta> <intervalo> [param=valor]` | Roda uma consulta salva sozinha e avisa quando retornar linhas |
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |
@@ -520,6 +522,18 @@ com há quantos dias). Na lista de conversas aparece a duração de cada uma e o
 atendimento com o cliente (pausas de mais de 30 minutos não contam). O mesmo vale
 para `/historico <termo>`.
 
+### Acesso remoto pelo RGConnect
+
+Cadastre a máquina do cliente numa nota comum: `/nota Padaria Silva | rgconnect: caixa01,
+servidor01` (o nome da máquina no RGConnect ou o IP 100.64.x.x). Depois,
+`/acessar Padaria Silva` confere se cada máquina responde na porta da Área de Trabalho
+Remota e mostra um link que abre o `mstsc` já apontado para ela; o Windows pede usuário e
+senha, que o SupAux não guarda. Nome sem ponto ganha o domínio do RGConnect
+(`caixa01.rgconnect.internal`), que dá para trocar em Configurações → Geral, junto com o
+endereço do painel. `/acessar` sem nome lista os clientes com máquina cadastrada.
+Para funcionar, o RGConnect precisa estar ligado nos dois computadores, a Área de Trabalho
+Remota ativada na máquina do cliente e o firewall do Windows liberando a rede 100.64.0.0/10.
+
 ## Monitores
 
 Um monitor roda uma consulta salva de tempos em tempos e avisa na bandeja quando
@@ -863,6 +877,7 @@ core/solutions.py       Salvar resposta na base e /salvar-consulta
 core/monitors.py        Monitores de consultas salvas (/monitorar, /monitores)
 core/report.py          Relatório do mês (/relatorio)
 core/notes.py           Notas por cliente (/nota, /cliente)
+core/remote_access.py   Acesso remoto pelo RGConnect (/acessar)
 core/backup.py          Backup dos dados em .zip (sem o .env)
 rag/glossary.py         Glossário de sinônimos da busca (/glossario, /sinonimo)
 core/logs.py            Análise de arquivos de log (/log)

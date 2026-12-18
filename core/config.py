@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.86.0"
+APP_VERSION = "0.87.0"
 
 
 @dataclass
@@ -32,6 +32,8 @@ class AppSettings:
     attendance_goal_minutes: int = 0  # meta de tempo por atendimento no /relatorio (0 = sem meta)
     satisfaction_survey: bool = True  # /encerrar monta o pedido de nota (1 a 5) para o cliente
     satisfaction_link: str = ""  # formulário da empresa; aceita {analista}, {cliente}, {atendimento}
+    rgconnect_domain: str = "rgconnect.internal"  # /acessar: nome sem ponto ganha este domínio
+    rgconnect_panel_url: str = ""  # endereço do painel do RGConnect, mostrado no /acessar
     ocr_tesseract_path: str = ""  # Tesseract para ler prints sem IA (vazio = procura sozinho)
     team_retention_days: int = 0  # pasta da equipe: auditoria e itens lidos próprios (0 = nunca)
     auto_reindex: bool = True  # reindexa sozinho quando a pasta de documentos muda
