@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import completion, diagnostics, export, logs, monitors, notes, reminders, report, solutions
+from core import completion, diagnostics, export, logs, monitors, notes, phone_alerts, reminders, report, solutions
 from core.config import APP_VERSION, AppSettings
 from core import license as licensing
 from core import license_client
@@ -691,6 +691,7 @@ class HybridAgent:
             "/ausente": (None, lambda arg: presence.away_command(self.appdb, arg)),
             "/voltei": (None, lambda arg: presence.back_command(self.appdb)),
             "/avisar-equipe": (None, self._notify_team),
+            "/celular": ("Falando com o celular", lambda arg: phone_alerts.command(arg, self.settings)),
             "/encerrar": (None, self._close_attendance),
             "/meus-dados": (None, lambda arg: storage.my_data(self.appdb, self.settings)),
             "/continuar": (None, self._continue),
@@ -1790,6 +1791,8 @@ class HybridAgent:
         else:
             rows.append(line(None, "Banco do SupAux", "não configurado: dados em arquivos na pasta data "
                                                       "(Configurações → Banco do SupAux)"))
+        ok, msg = phone_alerts.diagnostic(self.settings)
+        rows.append(line(ok, "Avisos no celular", msg))
         if self.settings.smtp_host:
             ok, msg = diagnostics.check_smtp(self.settings)
             rows.append(line(ok, "E-mail (SMTP)", msg))

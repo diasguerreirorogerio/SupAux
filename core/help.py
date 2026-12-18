@@ -89,6 +89,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/meus-dados", "O que o SupAux guarda sobre você, quem mais vê e por quanto tempo (LGPD)"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
+        ("/celular [testar]", "Avisos no celular (Telegram/WhatsApp) de lembretes, monitores e recados da equipe; `testar` manda uma mensagem de teste"),
         ("/online", "Tenta reconectar à OpenAI agora"),
         ("/novidades", "Mostra o que mudou nas últimas versões do SupAux"),
         ("/atalhos", "Lista os atalhos de comando (ex.: `/sl` = `/rodar sessoes_lentas`)"),

@@ -203,6 +203,7 @@ def test_tray_shows_due_reminders(app, workdir):
     stub = type("Stub", (), {})()
     stub.chat, stub.tray, stub.reminders = FakeChat(), FakeTray(), store
     stub.do_not_disturb = lambda: False
+    stub.to_phone = lambda event, text: None  # 0.83: avisos no celular (testados em test_v083)
     tray_app.TrayApp.check_reminders(stub)
     assert len(added) == 1 and "ligar para o cliente" in added[0] and "era para" in added[0]
     assert shown and "ligar para o cliente" in shown[0]

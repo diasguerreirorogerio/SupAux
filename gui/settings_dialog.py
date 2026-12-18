@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics, llm_config
+from core import autostart, diagnostics, llm_config, phone_alerts
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -51,6 +51,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._db_tab(), "Banco de dados")
         tabs.addTab(self._appdb_tab(), "Banco do SupAux")
         tabs.addTab(self._email_tab(), "E-mail / Chamados")
+        tabs.addTab(self._phone_tab(), "Celular")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -385,6 +386,47 @@ class SettingsDialog(QDialog):
                           "TICKET_TOKEN no .env; formato do JSON em data/chamado_modelo.json."))
         return w
 
+    def _phone_tab(self) -> QWidget:
+        """Avisos no celular (Telegram e/ou WhatsApp): lembretes, monitores e recados da equipe."""
+        s = self._settings
+        w = QWidget()
+        form = QFormLayout(w)
+        form.addRow(_hint("Lembretes, monitores e recados da equipe também chegam no celular. "
+                          "Nada é enviado durante o \"Não perturbe\". Com \"mascarar dados pessoais\" "
+                          "ligado (IA / RAG), CPF, e-mail e telefone saem mascarados."))
+        self.phone_telegram_chat = QLineEdit(s.phone_telegram_chat)
+        self.phone_telegram_chat.setPlaceholderText("vazio = sem Telegram; ex.: 123456789")
+        form.addRow("Telegram (id da conversa):", self.phone_telegram_chat)
+        form.addRow(_hint(f"Crie um bot com o @BotFather, mande uma mensagem para ele e use o seu id "
+                          f"(o @userinfobot mostra). Token do bot no .env: {phone_alerts.TELEGRAM_TOKEN_ENV}."))
+        self.phone_whatsapp_provider = QComboBox()
+        self.phone_whatsapp_provider.addItem("Desligado", "")
+        for key in phone_alerts.WHATSAPP_PROVIDERS:
+            self.phone_whatsapp_provider.addItem(phone_alerts.PROVIDER_LABELS[key], key)
+        index = self.phone_whatsapp_provider.findData(s.phone_whatsapp_provider)
+        self.phone_whatsapp_provider.setCurrentIndex(max(index, 0))
+        self.phone_whatsapp_number = QLineEdit(s.phone_whatsapp_number)
+        self.phone_whatsapp_number.setPlaceholderText("DDI + DDD + número, ex.: 5562999998888")
+        self.phone_whatsapp_url = QLineEdit(s.phone_whatsapp_url)
+        self.phone_whatsapp_url.setPlaceholderText("só Evolution API, ex.: https://evolution.empresa.com")
+        self.phone_whatsapp_instance = QLineEdit(s.phone_whatsapp_instance)
+        self.phone_whatsapp_instance.setPlaceholderText("só Evolution API")
+        form.addRow("WhatsApp:", self.phone_whatsapp_provider)
+        form.addRow("Número:", self.phone_whatsapp_number)
+        form.addRow("Endereço da Evolution API:", self.phone_whatsapp_url)
+        form.addRow("Instância:", self.phone_whatsapp_instance)
+        form.addRow(_hint(f"Chave no .env: {phone_alerts.WHATSAPP_KEY_ENV}. A CallMeBot é grátis e só "
+                          "envia para o seu próprio número (ative em callmebot.com); a Evolution API "
+                          "é um servidor seu, com um WhatsApp conectado que envia."))
+        events = set(s.phone_alert_events.split(","))
+        self.phone_events = {}
+        for key, label in phone_alerts.EVENTS.items():
+            box = QCheckBox(f"Enviar {label}", checked=key in events)
+            self.phone_events[key] = box
+            form.addRow(box)
+        form.addRow(self._check_row(phone_alerts.check, "Enviar teste"))
+        return w
+
     # ------------------------- testes de conexão ------------------------- #
     def _check_row(self, check, label: str) -> QWidget:
         """Botão que testa a conexão com os valores ATUAIS do formulário (sem salvar)."""
@@ -513,4 +555,10 @@ class SettingsDialog(QDialog):
             app_db_user=self.app_db_user.text().strip() or AppSettings.app_db_user,
             app_db_schema=self.app_db_schema.text().strip().lower() or AppSettings.app_db_schema,
             app_db_sslmode=self.app_db_sslmode.currentData(),
+            phone_telegram_chat=self.phone_telegram_chat.text().strip(),
+            phone_whatsapp_provider=self.phone_whatsapp_provider.currentData(),
+            phone_whatsapp_number=self.phone_whatsapp_number.text().strip(),
+            phone_whatsapp_url=self.phone_whatsapp_url.text().strip(),
+            phone_whatsapp_instance=self.phone_whatsapp_instance.text().strip(),
+            phone_alert_events=",".join(k for k, box in self.phone_events.items() if box.isChecked()),
         )
