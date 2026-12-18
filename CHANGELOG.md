@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.86.0
+- **`/revisar-base`: o que da base merece revisão.** Lista, dos mais urgentes para os menos, os documentos com mais 👎 que 👍, os muito usados que não são alterados há mais de um ano, os sem uso há mais de 6 meses (ou que nunca entraram numa resposta) e os antigos pouco usados. Cada um vem com o último uso, a data em que o arquivo foi alterado e a sugestão do que fazer (corrigir, conferir, melhorar o título ou arquivar).
+- `/revisar-base 3` olha 3 meses em vez de 6; `/revisar-base xlsx` (ou `csv`) salva a lista inteira em planilha. O comando só lê: nenhum documento é alterado ou apagado.
+
 ## 0.85.0
 - **Prints lidos mesmo sem IA.** No modo offline, se o **Tesseract OCR** estiver instalado no computador (opcional e gratuito), o SupAux lê o texto do print colado ou capturado, mostra o que entendeu e busca esse texto na base de conhecimento e nas suas conversas anteriores. Tudo roda no próprio computador: a imagem não sai da máquina. Sem o Tesseract, segue como antes: avisa e pede o texto do erro.
 - Em **Configurações → Geral** dá para informar onde o Tesseract está (vazio = procura sozinho no PATH e nas pastas de instalação do Windows) e testar com **Testar OCR**. O **`/diagnostico`** mostra se ele foi encontrado e com quais idiomas.

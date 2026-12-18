@@ -79,6 +79,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/painel-equipe [hoje|semana|mes|N]", "Painel do gestor: atendimentos, consultas e notas por analista e os clientes que mais voltaram"),
         ("/feedback", "Mostra as avaliações 👍/👎 e as perguntas mal respondidas"),
         ("/etiqueta [nomes|remover nome]", "Marca a conversa com etiquetas (ex.: `/etiqueta urgente nf-e`); o /relatorio conta por etiqueta"),
+        ("/revisar-base [meses] [xlsx|csv]", "Documentos da base para revisar: mal avaliados, muito usados e antigos, ou sem uso há meses (padrão 6), com a sugestão do que fazer"),
         ("/relatorio-base [mês] [xlsx|csv]", "Relatório da base: documentos mais usados (com 👍/👎), nunca usados, perguntas sem resposta e lacunas"),
         ("/lacunas [criar <nº> [título]|ignorar <nº>]", "Perguntas que receberam 👎 várias vezes: monta o rascunho do documento que falta na base"),
     ]),
