@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core import autostart, diagnostics, dictation, llm_config, ocr, phone_alerts
+from core import autostart, diagnostics, dictation, llm_config, ocr, phone_alerts, sefaz
 from core.config import AppSettings, export_settings, import_settings
 from core.db_profiles import DbProfile, find_profile, load_profiles, password_env_var, store_profiles
 from gui import theme
@@ -52,6 +52,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._appdb_tab(), "Banco do SupAux")
         tabs.addTab(self._email_tab(), "E-mail / Chamados")
         tabs.addTab(self._phone_tab(), "Celular")
+        tabs.addTab(self._fiscal_tab(), "Fiscal")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -464,6 +465,27 @@ class SettingsDialog(QDialog):
         form.addRow(self._check_row(phone_alerts.check, "Enviar teste"))
         return w
 
+    def _fiscal_tab(self) -> QWidget:
+        """SEFAZ (/sefaz)."""
+        s = self._settings
+        w = QWidget()
+        form = QFormLayout(w)
+        self.sefaz_uf = QLineEdit(s.sefaz_uf)
+        self.sefaz_uf.setMaxLength(4)
+        self.sefaz_uf.setPlaceholderText("GO")
+        form.addRow("UF da SEFAZ:", self.sefaz_uf)
+        self.sefaz_nfce_url = QLineEdit(s.sefaz_nfce_url)
+        self.sefaz_nfce_url.setPlaceholderText("vazio = endereço conhecido (GO)")
+        form.addRow("Serviço da NFC-e:", self.sefaz_nfce_url)
+        self.sefaz_watch = QSpinBox(minimum=0, maximum=sefaz.MAX_WATCH_MIN, value=s.sefaz_watch_minutes,
+                                    suffix=" min")
+        self.sefaz_watch.setSpecialValueText("desligado")
+        form.addRow("Vigiar a SEFAZ a cada:", self.sefaz_watch)
+        form.addRow(_hint("O /sefaz mostra a NF-e pelo Portal Nacional da NF-e e confere se o servidor "
+                          "da NFC-e responde (sem certificado digital, só isso é público). O vigia "
+                          "avisa no chat e no celular quando cair ou voltar."))
+        return w
+
     # ------------------------- testes de conexão ------------------------- #
     def _check_row(self, check, label: str) -> QWidget:
         """Botão que testa a conexão com os valores ATUAIS do formulário (sem salvar)."""
@@ -606,4 +628,8 @@ class SettingsDialog(QDialog):
             phone_whatsapp_url=self.phone_whatsapp_url.text().strip(),
             phone_whatsapp_instance=self.phone_whatsapp_instance.text().strip(),
             phone_alert_events=",".join(k for k, box in self.phone_events.items() if box.isChecked()),
+            sefaz_uf=self.sefaz_uf.text().strip().upper() or AppSettings.sefaz_uf,
+            sefaz_nfce_url=self.sefaz_nfce_url.text().strip(),
+            sefaz_watch_minutes=(0 if not self.sefaz_watch.value()
+                                 else max(sefaz.MIN_WATCH_MIN, self.sefaz_watch.value())),
         )
