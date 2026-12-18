@@ -1,4 +1,5 @@
 """v0.85.0: OCR local dos prints com o Tesseract (opcional) no modo offline."""
+import sys
 import shutil
 import subprocess
 from pathlib import Path
@@ -36,7 +37,7 @@ def which_none(name):
 
 # ---------------------------------- encontrar ---------------------------------- #
 def test_find_configured_file_and_folder(tmp_path):
-    exe = tmp_path / "tesseract"
+    exe = tmp_path / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
     exe.write_text("")
     assert ocr.find_tesseract(str(exe), which_none, env={}) == str(exe)
     assert ocr.find_tesseract(f'"{exe}"', which_none, env={}) == str(exe)  # aspas copiadas do Explorer
