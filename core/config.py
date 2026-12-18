@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.88.0"
+APP_VERSION = "0.89.0"
 
 
 @dataclass
@@ -87,6 +87,10 @@ class AppSettings:
     phone_whatsapp_url: str = ""         # só Evolution API: endereço do servidor
     phone_whatsapp_instance: str = ""    # só Evolution API: instância conectada que envia
     phone_alert_events: str = "lembretes,monitores,equipe"
+    # Fiscal (/sefaz)
+    sefaz_uf: str = "GO"             # UF conferida pelo /sefaz
+    sefaz_nfce_url: str = ""         # serviço da NFC-e da UF; vazio = endereço conhecido (GO)
+    sefaz_watch_minutes: int = 0     # vigia da SEFAZ (/sefaz vigiar): a cada N min; 0 = desligado
 
     @classmethod
     def load(cls) -> "AppSettings":
@@ -109,7 +113,8 @@ class AppSettings:
 PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "theme",
                              "font_size", "show_tray_notifications", "chat_on_top",
                              "team_defaults_hash", "phone_telegram_chat",
-                             "phone_whatsapp_number", "phone_alert_events", "ocr_tesseract_path"})
+                             "phone_whatsapp_number", "phone_alert_events", "ocr_tesseract_path",
+                             "sefaz_watch_minutes"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 

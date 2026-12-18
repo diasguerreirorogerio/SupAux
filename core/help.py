@@ -92,6 +92,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/status", "Mostra o estado da IA, base e configurações"),
         ("/meus-dados", "O que o SupAux guarda sobre você, quem mais vê e por quanto tempo (LGPD)"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
+        ("/sefaz [vigiar [min]|parar]", "Situação da NF-e e da NFC-e na SEFAZ (padrão GO); `vigiar` confere sozinho e avisa no chat e no celular quando cair ou voltar"),
         ("/celular [testar]", "Avisos no celular (Telegram/WhatsApp) de lembretes, monitores e recados da equipe; `testar` manda uma mensagem de teste"),
         ("/online", "Tenta reconectar à OpenAI agora"),
         ("/novidades", "Mostra o que mudou nas últimas versões do SupAux"),

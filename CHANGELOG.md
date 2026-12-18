@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.89.0
+- **`/sefaz`: a SEFAZ está no ar?** Mostra a situação da **NF-e** pelo Portal Nacional da NF-e (a bolinha verde, amarela ou vermelha de cada serviço da UF) e confere se o servidor da **NFC-e** da SEFAZ responde. O padrão é Goiás; a UF fica em **Configurações → Fiscal**. Sem o certificado digital do cliente, isso é o que dá para ver de fora: o serviço de status de verdade exige certificado.
+- **`/sefaz vigiar`** confere sozinho a cada 10 minutos (`/sefaz vigiar 30` muda o intervalo) e avisa no chat, na bandeja e no celular (`/celular`, junto com os monitores) quando a NF-e ou a NFC-e cair, ficar instável ou voltar. `/sefaz parar` desliga. Se nem o portal nem o servidor responderem, o mais provável é a internet daqui: aí ele não avisa nada.
+
 ## 0.88.0
 - **Ditado por voz no chat.** O botão 🎤 ao lado da caixa de mensagem grava a sua voz (até 2 minutos; clique de novo para parar) e escreve o texto na caixa. Você confere e envia: nada sai sozinho.
 - A transcrição usa a IA configurada (Whisper da OpenAI ou o servidor compatível); o áudio é enviado só para isso e o arquivo é apagado em seguida. Para ditar **sem internet**, instale o pacote opcional `faster-whisper` e informe o modelo (ex.: `small`) em **Configurações → Geral**: aí o áudio não sai do computador.
