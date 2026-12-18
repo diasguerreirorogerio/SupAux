@@ -67,8 +67,8 @@ def test_missing_file_is_not_called_old(tmp_path):
 def test_report_texts(tmp_path):
     assert "vazia" in kb_review.report([], 0, [])
     assert "✅ Nenhum documento" in kb_review.report([], 3, [_use("a", 400)])
-    _doc(tmp_path, "equipe/x|y.md", 1)
-    items = kb_review.review(["equipe:x|y.md"], [], [], lambda s: tmp_path / "equipe" / s.split(":", 1)[1], now=NOW)
+    _doc(tmp_path, "equipe/xy.md", 1)  # "|" não vale em nome de arquivo no Windows: só o nome exibido tem
+    items = kb_review.review(["equipe:x|y.md"], [], [], lambda s: tmp_path / "equipe" / "xy.md", now=NOW)
     text = kb_review.report(items, 1, [], now=NOW)
     assert "🧹 Revisar a base — 1 de 1" in text and "👥 x\\|y.md" in text
     assert "ainda não registrou nenhum uso" in text and "Nada foi alterado" in text
