@@ -169,6 +169,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/monitores [parar nome]` | Lista ou para os monitores |
 | `/etiqueta urgente nf-e` | Marca a conversa com etiquetas (`/etiqueta remover urgente` tira); o `/relatorio` conta por etiqueta |
 | `/relatorio [mês]` | Relatório do mês (`/relatorio anterior`, `/relatorio 09/2026`), com um bloco **Destaques** em frases curtas quando algo muda ou chama atenção |
+| `/revisar-base [meses] [xlsx\|csv]` | Documentos da base para revisar: mal avaliados, muito usados e antigos, ou sem uso há meses (padrão 6), com a sugestão do que fazer |
 | `/relatorio-base [mês] [xlsx\|csv]` | Uso da base no mês: documentos mais e nunca usados, 👍/👎, perguntas sem resposta |
 | `/salvar-consulta <nome> [descrição]` | Guarda o último `/sql` como consulta salva |
 | `/explicar-sql [SELECT… \| consulta param=valor]` | Explica a consulta (tabelas, filtros, junções) e o plano do banco (EXPLAIN, sem executar), com alertas de lentidão |
@@ -590,6 +591,14 @@ da conversa) em `data/exportacoes`. Usa só os dados locais (histórico, avalia�
 `/relatorio-base anterior xlsx` (ou `csv`) salva a planilha com uma linha por
 documento em `data/exportacoes`. O registro de uso fica em `data/uso_base.jsonl`,
 só neste computador, com a mesma retenção do histórico.
+
+`/revisar-base` olha a base inteira, não só o mês, e lista o que merece revisão, os
+mais urgentes primeiro: documentos com mais 👎 que 👍, documentos muito usados que não
+são alterados há mais de um ano, documentos sem uso há mais de 6 meses (ou que nunca
+entraram numa resposta) e documentos antigos pouco usados. Cada um vem com a data do
+último uso, a data da última alteração do arquivo e a sugestão do que fazer.
+`/revisar-base 3` muda o prazo para 3 meses e `/revisar-base xlsx` salva a lista
+inteira em planilha. Só lê: nada é alterado nem apagado.
 
 ## Configurações da equipe
 

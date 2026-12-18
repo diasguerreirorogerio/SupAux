@@ -36,7 +36,7 @@ from core.db_profiles import find_profile, load_profiles, password_env_var, stor
 from core import knowledge_gaps
 from core import recordings
 from core import updater
-from core import conversations, hints, kb_usage, presence, storage
+from core import conversations, hints, kb_review, kb_usage, presence, storage
 from core import appdb as appdb_module
 from core.feedback import feedback_report, load_feedback
 from core.history import continue_menu, history_report, parse_conversation, purge_old, recent_conversations
@@ -730,6 +730,7 @@ class HybridAgent:
                 inbox=self._inbox_for_today())),
             "/relatorio": (None, self._cmd_monthly_report),
             "/relatorio-base": (None, self._cmd_kb_report),
+            "/revisar-base": ("Conferindo a base de conhecimento", self._cmd_kb_review),
             "/etiqueta": (None, self._cmd_tag),
             "/frequentes": (None, self._frequent),
             "/feedback": (None, lambda arg: feedback_report()),
@@ -1144,6 +1145,21 @@ class HybridAgent:
         draft = mail.EmailDraft(mail.parse_recipients(recipients), f"{title} — SupAux", body,
                                 attachment_path=str(attachment) if attachment else None)
         return mail.send_email(draft, self.smtp_cfg, self.confirm_email)
+
+    def _cmd_kb_review(self, arg: str) -> str:
+        """/revisar-base [meses] [xlsx|csv]: documentos antigos, sem uso ou mal avaliados."""
+        parsed = kb_review.parse_args(arg)
+        if isinstance(parsed, str):
+            return parsed
+        months, fmt = parsed
+        self.kb.ensure_loaded()
+        indexed = sorted({c.source for c in self.kb.chunks})
+        usage = kb_usage.load()
+        items = kb_review.review(indexed, usage, load_feedback(), self._source_path, months)
+        exported = None
+        if fmt and items:
+            exported = export.export_result(kb_review.table(items), fmt, label="revisar base")
+        return kb_review.report(items, len(indexed), usage, months, exported)
 
     def _cmd_kb_report(self, arg: str) -> str:
         words = arg.split()
