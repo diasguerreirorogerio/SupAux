@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.87.0
+- **`/acessar`: entrar na máquina do cliente pelo RGConnect.** Cadastre a máquina numa nota comum, como `/nota Padaria Silva | rgconnect: caixa01` (o nome no RGConnect ou o IP 100.64.x.x; dá para listar mais de uma separadas por vírgula). `/acessar Padaria Silva` confere se cada máquina responde e mostra um link que abre a **Área de Trabalho Remota** já apontada para ela. O Windows pede usuário e senha da máquina: o SupAux não guarda senha nem conecta sozinho.
+- Quando a máquina não responde, a resposta diz o provável motivo (nome não encontrado, RGConnect desligado, Área de Trabalho Remota desativada ou firewall bloqueando a rede 100.64.0.0/10). `/acessar` sem nome lista os clientes com máquina cadastrada.
+- Em **Configurações → Geral**: o domínio que completa o nome da máquina (padrão `rgconnect.internal`) e, opcional, o endereço do painel do RGConnect, mostrado junto.
+
 ## 0.86.0
 - **`/revisar-base`: o que da base merece revisão.** Lista, dos mais urgentes para os menos, os documentos com mais 👎 que 👍, os muito usados que não são alterados há mais de um ano, os sem uso há mais de 6 meses (ou que nunca entraram numa resposta) e os antigos pouco usados. Cada um vem com o último uso, a data em que o arquivo foi alterado e a sugestão do que fazer (corrigir, conferir, melhorar o título ou arquivar).
 - `/revisar-base 3` olha 3 meses em vez de 6; `/revisar-base xlsx` (ou `csv`) salva a lista inteira em planilha. O comando só lê: nenhum documento é alterado ou apagado.

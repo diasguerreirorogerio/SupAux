@@ -125,6 +125,14 @@ class SettingsDialog(QDialog):
         self.satisfaction_link.setToolTip("Link do formulário de satisfação da empresa, colocado no texto do "
                                           "/encerrar. Deixe vazio para pedir a nota só pela conversa.")
         form.addRow("Link da pesquisa de satisfação:", self.satisfaction_link)
+        self.rgconnect_domain = QLineEdit(s.rgconnect_domain)
+        self.rgconnect_domain.setToolTip("O /acessar completa o nome da máquina com este domínio "
+                                         "(caixa01 vira caixa01.rgconnect.internal). Vazio = usa o nome como está.")
+        form.addRow("Domínio do RGConnect:", self.rgconnect_domain)
+        self.rgconnect_panel = QLineEdit(s.rgconnect_panel_url)
+        self.rgconnect_panel.setPlaceholderText("opcional: https://... (painel do RGConnect)")
+        self.rgconnect_panel.setToolTip("Mostrado no /acessar, para conferir a máquina no painel")
+        form.addRow("Painel do RGConnect:", self.rgconnect_panel)
         self.ocr_path = QLineEdit(s.ocr_tesseract_path)
         self.ocr_path.setPlaceholderText("automático (PATH ou C:\\Program Files\\Tesseract-OCR)")
         self.ocr_path.setToolTip("Opcional. Com o Tesseract OCR instalado, o SupAux lê o texto dos prints "
@@ -541,6 +549,8 @@ class SettingsDialog(QDialog):
             attendance_goal_minutes=self.goal.value(),
             satisfaction_survey=self.satisfaction_survey.isChecked(),
             satisfaction_link=self.satisfaction_link.text().strip(),
+            rgconnect_domain=self.rgconnect_domain.text().strip().strip("."),
+            rgconnect_panel_url=self.rgconnect_panel.text().strip(),
             ocr_tesseract_path=self.ocr_path.text().strip().strip('"'),
             team_retention_days=self.team_retention.value(),
             auto_reindex=self.auto_reindex.isChecked(),
