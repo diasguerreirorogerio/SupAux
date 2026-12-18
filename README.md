@@ -69,6 +69,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/diagnostico`: testa IA, banco, e-mail, pastas e disco
 - [x] 📱 Avisos no celular pelo Telegram e/ou WhatsApp (CallMeBot ou Evolution API): lembretes, monitores e recados da equipe (`/celular`)
 - [x] 🧾 `/sefaz`: NF-e e NFC-e da SEFAZ (GO) no ar ou não, com vigia que avisa no celular quando cai
+- [x] 📜 `/certificados`: validade do certificado digital de cada cliente, com aviso 30 e 7 dias antes
 - [x] `/continuar`: retoma uma conversa anterior com o contexto para a IA
 - [x] 📷 Capturar uma área da tela e anexar ao chat
 - [x] ⏺ Gravar a tela em vídeo (MP4) para mostrar um erro ou um passo a passo
@@ -199,6 +200,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/solucao [título]` | Salva a última resposta do chat na base de conhecimento (compartilhada com a equipe) |
 | `/nova` | Começa um atendimento novo (a anterior fica no histórico) |
 | `/diagnostico` | Testa IA, banco, e-mail, pastas e disco (quando algo não funciona) |
+| `/certificados [dias]` | Validade do certificado digital de cada cliente, anotada em nota (`/nota cliente \| certificado: vence 15/03/2027`); aviso no chat e no celular 30 e 7 dias antes e no dia |
 | `/sefaz [vigiar [min]\|parar]` | Situação da NF-e (Portal Nacional) e da NFC-e (servidor da SEFAZ) da UF configurada; `vigiar` avisa no chat e no celular quando cair ou voltar |
 | `/celular [testar]` | Avisos no celular (Telegram e/ou WhatsApp) de lembretes, monitores e recados da equipe; `testar` manda uma mensagem de teste |
 | `/atalhos` / `/atalho <nome> = /comando` | Lista ou cria atalhos (ex.: `/sl` = `/rodar sessoes_lentas minutos=5`) |

@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.89.0"
+APP_VERSION = "0.90.0"
 
 
 @dataclass
@@ -91,6 +91,7 @@ class AppSettings:
     sefaz_uf: str = "GO"             # UF conferida pelo /sefaz
     sefaz_nfce_url: str = ""         # serviço da NFC-e da UF; vazio = endereço conhecido (GO)
     sefaz_watch_minutes: int = 0     # vigia da SEFAZ (/sefaz vigiar): a cada N min; 0 = desligado
+    cert_alert_days: str = "30,7"    # /certificados: avisa com esses dias de antecedência (vazio = só no dia)
 
     @classmethod
     def load(cls) -> "AppSettings":

@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import sefaz
+from core import certificates, sefaz
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -199,6 +199,7 @@ class HybridAgent:
         self._commands = self._build_commands()
         self.monitors = monitors.MonitorStore()
         self.sefaz_watch = sefaz.Watch()  # /sefaz vigiar: última situação conhecida (em memória)
+        self.cert_watch = certificates.Watch()  # vencimento dos certificados: confere uma vez por dia
 
         self._graph = None
         self._llm = None
@@ -703,6 +704,8 @@ class HybridAgent:
             "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
             "/acessar": ("Procurando a máquina do cliente no RGConnect", self._remote_access),
+            "/certificados": (None, lambda arg: certificates.report(
+                certificates.from_notes(self._notebook()), arg, alert_days=self.settings.cert_alert_days)),
             "/lembrar": (None, lambda arg: reminders.create(
                 self.reminders, arg, conversation=getattr(self._history_file, "stem", "") or "")),
             "/lembretes": (None, lambda arg: reminders.report(self.reminders, arg)),
@@ -1607,6 +1610,9 @@ class HybridAgent:
         if tags:
             top = ", ".join(f"{t} ({n})" for t, n in tags)
             text += f"\n\n🏷 **Assuntos recorrentes deste cliente:** {top}."
+        cert = certificates.client_line(self._notebook(), name)
+        if cert:
+            text += "\n\n" + cert
         return text + "\n\n" + history
 
     def _remote_access(self, arg: str) -> str:
@@ -1646,6 +1652,7 @@ class HybridAgent:
         self._open_appdb()
         alerts = monitors.run_due(self.monitors, self.db_cfg, self._queries())
         alerts += sefaz.run_due(self.sefaz_watch, self.settings)
+        alerts += self.cert_watch.run_due(self._notebook(), self.settings)
         return alerts
 
     def _keep(self, label: str, sql: str = "") -> Callable[[db.QueryResult], None]:
@@ -1768,6 +1775,7 @@ class HybridAgent:
                 "/nota": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado")],
+                "/certificados": [("30", "vencem em até 30 dias"), ("60", "vencem em até 60 dias")],
                 "/sefaz": [("vigiar", "confere sozinho e avisa quando cair"), ("parar", "desliga o vigia")],
                 "/recebidos": [("limpar", "marca tudo como lido")],
                 "/passar": colleagues,
