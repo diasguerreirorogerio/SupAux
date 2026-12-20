@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.99.0
+- **Escala de plantão.** `/plantao 24/12 ana` coloca a Ana de plantão no dia 24 (também `hoje`, `amanhã` ou um período: `/plantao 24/12 a 31/12 joao`); `/plantao sábado maria` vale para todo sábado sem escala própria; `/plantao eu` é você hoje; `/plantao remover 24/12` tira. `/plantao` sozinho mostra quem fica hoje e nos próximos 7 dias.
+- **Fora do horário, só quem está de plantão recebe no celular.** Fora do horário de atendimento (padrão **seg-sex 08:00-18:00**, em **Configurações → Celular**; dá para ter mais de uma faixa, como `seg-sex 08:00-18:00; sab 08:00-12:00`), os avisos de monitores, SEFAZ, certificados, prazos e banco de horas e os recados da equipe vão só para o celular de quem está de plantão naquele dia. Lembretes continuam indo para quem criou. Dia sem ninguém na escala: todo mundo recebe, como antes.
+- A escala é da equipe: fica no banco do SupAux ou na pasta da equipe (sem nenhum dos dois, só neste computador). Os nomes são os mesmos do `/quem`. O `/celular` mostra o horário usado.
+
 ## 0.98.0
 - **Banco de horas por cliente.** `/horas Padaria Silva 10h` anota as horas contratadas por mês (fica como nota comum do cliente; `/horas Padaria Silva padrão` tira). O SupAux soma o tempo dos atendimentos do mês que citam o cliente, medido como no `/relatorio` (pausas de mais de 30 minutos não contam).
 - **`/horas`** mostra todos os clientes com banco de horas: contratado, usado, quantos atendimentos e quanto falta (`/horas anterior` para o mês passado); `/horas Padaria Silva` mostra só ele. O `/cliente` e o `/relatorio` do mês também mostram o uso.

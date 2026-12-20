@@ -487,6 +487,11 @@ class SettingsDialog(QDialog):
             self.phone_events[key] = box
             form.addRow(box)
         form.addRow(self._check_row(phone_alerts.check, "Enviar teste"))
+        self.business_hours = QLineEdit(s.business_hours)
+        self.business_hours.setPlaceholderText("ex.: seg-sex 08:00-18:00; sab 08:00-12:00")
+        form.addRow("Horário de atendimento:", self.business_hours)
+        form.addRow(_hint("Fora desse horário, avisos de monitores e recados da equipe só vão para o celular de "
+                          "quem está de plantão no dia (/plantao). Dia sem escala: todos recebem."))
         self.telegram_questions = QCheckBox("Responder perguntas pelo Telegram (só a base de conhecimento)",
                                             checked=s.telegram_questions)
         self.telegram_questions.setToolTip("O bot dos avisos responde perguntas usando a base de conhecimento. "
@@ -679,6 +684,7 @@ class SettingsDialog(QDialog):
             phone_whatsapp_url=self.phone_whatsapp_url.text().strip(),
             phone_whatsapp_instance=self.phone_whatsapp_instance.text().strip(),
             phone_alert_events=",".join(k for k, box in self.phone_events.items() if box.isChecked()),
+            business_hours=self.business_hours.text().strip(),
             sefaz_uf=self.sefaz_uf.text().strip().upper() or AppSettings.sefaz_uf,
             sefaz_nfce_url=self.sefaz_nfce_url.text().strip(),
             sefaz_watch_minutes=(0 if not self.sefaz_watch.value()
