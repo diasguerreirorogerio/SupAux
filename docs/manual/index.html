@@ -336,6 +336,13 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><td><code>/lacunas</code></td><td>As perguntas parecidas que receberam 👎 três vezes ou mais sem uma boa resposta depois: são o que falta na base. <code>/lacunas criar 1</code> monta o rascunho do documento (em <code>data/lacunas</code>) para você completar e mover para a base; <code>/lacunas ignorar 1</code> encerra o caso. Quando uma lacuna nova aparece, o SupAux avisa ao abrir.</td></tr>
 </table>
 
+<h3>Ferramentas fiscais</h3>
+<p>Para os atendimentos de nota fiscal. Funcionam sem IA, e o que o comando recebe fica no computador.</p>
+<table>
+  <tr><th>Comando</th><th>O que faz</th></tr>
+  <tr><td><code>/xml arquivo</code></td><td>Arraste o XML de uma NF-e ou NFC-e para a janela (ou use <code>/xml C:\notas\nota.xml</code>). O SupAux mostra emitente, destinatário, valores, impostos, pagamento, a chave de acesso e o protocolo da SEFAZ, e logo abaixo o que costuma dar rejeição: soma dos itens diferente do total, pagamento que não fecha, CNPJ, CPF ou GTIN com dígito errado, NCM ou CFOP fora do formato, chave que não bate com os dados da nota, homologação, sem assinatura, sem QR Code ou sem protocolo. Outros arquivos .xml arrastados continuam indo para a base.</td></tr>
+</table>
+
 <!-- ===================================================================== -->
 <h2 id="email"><span class="num">9</span>E-mails e chamados</h2>
 <p>O SupAux pode enviar e-mails e abrir chamados no sistema da empresa. <b>Sempre</b> aparece

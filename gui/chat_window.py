@@ -135,9 +135,21 @@ WELCOME_MESSAGE = (
 )
 
 
+def _is_nfe_xml(path: str) -> bool:
+    """O começo do arquivo parece de uma NF-e/NFC-e? (só lê os primeiros 64 KB)"""
+    from core import nfe_xml
+
+    try:
+        with open(path, "rb") as fh:
+            return nfe_xml.looks_like_nfe(fh.read(64 * 1024))
+    except OSError:
+        return False
+
+
 # --------------------------------------------------------------------------- #
 # Worker: executa o agente fora da thread da GUI
 # --------------------------------------------------------------------------- #
+
 class ConfirmationRequest:
     """Pergunta da thread do worker para a GUI; o worker aguarda a resposta."""
 
@@ -1154,6 +1166,13 @@ class ChatWindow(QWidget):
             if len(log_files) > 1:
                 self.add_message("*Analiso um log por vez: arraste os outros depois.*", "bot")
         documents = [p for p in documents if p not in log_files]
+        # XML de NF-e/NFC-e é lido pelo /xml; os outros .xml continuam indo para a base
+        nfe_files = [p for p in documents if p.lower().endswith(".xml") and _is_nfe_xml(p)]
+        if nfe_files:
+            self.read_nfe_xml(nfe_files[0])
+            if len(nfe_files) > 1:
+                self.add_message("*Leio um XML de nota por vez: arraste os outros depois.*", "bot")
+        documents = [p for p in documents if p not in nfe_files]
         if documents:
             self.files_dropped.emit(documents)
 
@@ -1509,6 +1528,12 @@ class ChatWindow(QWidget):
     def _on_recording_failed(self, message: str) -> None:
         self._recording_ended()
         self.add_message(f"⚠ {message}", "error")
+
+    def read_nfe_xml(self, path: str) -> None:
+        """Pede ao agente a leitura do XML de uma NF-e/NFC-e arrastado para a janela."""
+        path = str(Path(path))
+        self.show_and_raise()
+        self.run_command(f'/xml "{path}"', f"🧾 Ler o XML {Path(path).name}")
 
     def analyze_log(self, path: str) -> None:
         """Pede ao agente a análise de um arquivo de log (arrastado ou escolhido no menu)."""

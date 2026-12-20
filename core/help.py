@@ -69,6 +69,9 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/historico [termo] [#etiqueta]", "Lista (ou busca) as conversas anteriores, com link para abrir; `#urgente` filtra pela etiqueta"),
         ("/salvar-conversa [html|md]", "Salva esta conversa num arquivo para anexar ao chamado ou e-mail"),
     ]),
+    ("fiscal", "🧾 Fiscal (NF-e e NFC-e)", [
+        ("/xml <arquivo>", "Lê o XML de uma NF-e ou NFC-e (ou arraste o .xml para o chat): emitente, destinatário, valores, impostos, chave, protocolo e o que pode dar rejeição"),
+    ]),
     ("email", "✉ E-mail e chamados", [
         ("/email <dest> | <assunto> | <texto>", "Envia um e-mail (com confirmação)"),
         ("/enviar-log <dest>", "Envia o histórico deste atendimento por e-mail"),
