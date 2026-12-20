@@ -27,7 +27,8 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, sefaz, sefaz_rejections, telegram_bot
+from core import (auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, sefaz,
+                  sefaz_rejections, store_down, telegram_bot)
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -213,6 +214,7 @@ class HybridAgent:
         self.deadline_warner = deadlines.Warner()  # perto do prazo / estourou, uma vez por atendimento
         self.auto_report = auto_report.State()  # /relatorio do mês que passou, sozinho no dia 1
         self.telegram = telegram_bot.State()  # perguntas pelo Telegram: ponto de leitura
+        self._telegram_notices: list[str] = []  # atendimentos abertos por aviso encaminhado (vão para o chat)
         self._deadline_cache: tuple[float, str, tuple[int, str]] = (0.0, "", (0, ""))
 
         self._graph = None
@@ -512,6 +514,8 @@ class HybridAgent:
             reply = self._handle_command(text)
             if images:
                 reply += "\n\n*As imagens anexadas foram ignoradas: comandos não usam imagens.*"
+        elif not images and store_down.looks_like_alert(text):  # aviso do RGConnect colado no chat
+            reply = self._store_down_here(text)
         elif self.llm_available and self._license().allowed:
             self._progress("Analisando a imagem" if images else "Pensando")
             self._kb_hits = None  # a ferramenta de busca preenche: uso da base nesta pergunta
@@ -754,6 +758,7 @@ class HybridAgent:
             "/modelo": (None, self._use_template),
             "/nota": (None, lambda arg: self._notebook().add(arg)),
             "/cliente": (None, self._client_report),
+            "/loja-caiu": (None, self._store_down_here),
             "/acessar": ("Procurando a máquina do cliente no RGConnect", self._remote_access),
             "/telegram": (None, lambda arg: telegram_bot.status(self.telegram, self.settings)),
             "/prazo": (None, lambda arg: deadlines.command(
@@ -1797,10 +1802,54 @@ class HybridAgent:
         alerts += self.hours_watch.run_due(self._notebook(), int(getattr(self.settings, "hours_warn_percent", 0) or 0),
                                            db=self.appdb, history_dir=HISTORY_DIR)
         alerts += self._auto_report_due()
-        problem = telegram_bot.poll(self.telegram, self.settings, self.telegram_answer)
+        problem = telegram_bot.poll(self.telegram, self.settings, self.telegram_answer,
+                                    on_alert=self.telegram_store_down)
         if problem:
             log.info("Perguntas pelo Telegram: %s", problem)
+        alerts += self._telegram_notices
+        self._telegram_notices = []
         return alerts
+
+    def _store_down_here(self, text: str) -> str:
+        """Aviso do RGConnect colado no chat (ou `/loja-caiu`): esta conversa vira o atendimento da loja."""
+        alert = store_down.parse(text)
+        if alert is None:
+            return store_down.USAGE if not text.strip() else (
+                "Não reconheci um aviso de máquina ou rede offline do RGConnect nesse texto.\n\n" + store_down.USAGE)
+        book = self._notebook()
+        client, how = store_down.find_client(alert, book, self.settings.rgconnect_domain)
+        notes_text = store_down.last_notes(book, client) if client else ""
+        return store_down.reply(alert, client, how, notes_text)
+
+    def telegram_store_down(self, text: str) -> str:
+        """Aviso do RGConnect encaminhado ao bot: abre um atendimento novo no histórico (sem mexer na conversa
+        aberta) e deixa o aviso para o chat. Devolve a resposta do bot no Telegram."""
+        alert = store_down.parse(text)
+        if alert is None:
+            return "Não reconheci o aviso do RGConnect."
+        book = self._notebook()
+        client, how = store_down.find_client(alert, book, self.settings.rgconnect_domain)
+        who = client or alert.network
+        stem = ""
+        if self.settings.save_history:
+            now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+            try:
+                conv = conversations.append_message(None, "Usuário", now, store_down.opening_text(alert, client, how),
+                                                    HISTORY_DIR)
+                body = store_down.reply(alert, client, how, store_down.last_notes(book, client) if client else "",
+                                        via_telegram=True)
+                conv = conversations.append_message(conv, "SupAux", now, body, HISTORY_DIR)
+                stem = getattr(conv, "stem", "") or Path(str(conv)).stem
+            except Exception:  # noqa: BLE001 - sem histórico: o aviso ainda vai para o chat
+                log.warning("Não foi possível gravar o atendimento do aviso do RGConnect", exc_info=True)
+        resume = f" Para entrar nele: `/continuar {stem}`." if stem else ""
+        self._telegram_notices.append(
+            f"🔴 **Loja fora do ar: {who}** (aviso do RGConnect encaminhado pelo Telegram): {alert.describe()}. "
+            f"Abri um atendimento{' com o cliente das notas' if client else ''}.{resume}")
+        if client:
+            return f"Atendimento aberto no SupAux para {client}. {store_down._plain(alert.describe())}."
+        return (f"Atendimento aberto no SupAux, mas não achei o cliente da rede {alert.network} nas notas. "
+                f"Anote no computador: /nota <cliente> | rede rgconnect: {alert.network}")
 
     def telegram_answer(self, question: str) -> str:
         """Resposta para uma pergunta que chegou pelo Telegram: SÓ a base de conhecimento.

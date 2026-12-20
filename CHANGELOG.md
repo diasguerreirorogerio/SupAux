@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.100.0
+- **Loja caiu no RGConnect? O atendimento já abre com o cliente certo.** Cole no chat o aviso do RGConnect de máquina ou rede offline (ou use `/loja-caiu <aviso>`): a conversa vira o atendimento daquela loja, com o cliente encontrado nas notas, as últimas notas dele e os próximos passos (rede inteira fora costuma ser internet ou energia; `/acessar` confere se a máquina voltou).
+- **Pelo Telegram, sem estar no computador.** Ligue **Configurações → Celular → Abrir atendimento com avisos do RGConnect** e encaminhe o aviso para o bot do SupAux. Ele abre um atendimento novo no histórico (sem mexer na conversa que estiver aberta), avisa no chat com o `/continuar` pronto e responde no Telegram para qual cliente abriu. Só os chats autorizados são atendidos, e nenhum comando roda pelo Telegram: o bot só reconhece o texto do aviso. Funciona mesmo com as perguntas pelo Telegram desligadas.
+- **Como o SupAux acha o cliente:** uma nota `rede rgconnect: Padaria Centro` com o nome da rede no RGConnect, as máquinas já cadastradas para o `/acessar` (`rgconnect: caixa01`) ou o nome do cliente dentro do nome da rede. Sem nenhum deles, o atendimento abre com o nome da rede e o SupAux mostra a nota para anotar.
+
 ## 0.99.0
 - **Escala de plantão.** `/plantao 24/12 ana` coloca a Ana de plantão no dia 24 (também `hoje`, `amanhã` ou um período: `/plantao 24/12 a 31/12 joao`); `/plantao sábado maria` vale para todo sábado sem escala própria; `/plantao eu` é você hoje; `/plantao remover 24/12` tira. `/plantao` sozinho mostra quem fica hoje e nos próximos 7 dias.
 - **Fora do horário, só quem está de plantão recebe no celular.** Fora do horário de atendimento (padrão **seg-sex 08:00-18:00**, em **Configurações → Celular**; dá para ter mais de uma faixa, como `seg-sex 08:00-18:00; sab 08:00-12:00`), os avisos de monitores, SEFAZ, certificados, prazos e banco de horas e os recados da equipe vão só para o celular de quem está de plantão naquele dia. Lembretes continuam indo para quem criou. Dia sem ninguém na escala: todo mundo recebe, como antes.

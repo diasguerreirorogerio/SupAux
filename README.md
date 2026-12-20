@@ -70,6 +70,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] `/diagnostico`: testa IA, banco, e-mail, pastas e disco
 - [x] 📱 Avisos no celular pelo Telegram e/ou WhatsApp (CallMeBot ou Evolution API): lembretes, monitores e recados da equipe (`/celular`)
 - [x] 🚨 `/plantao`: escala de plantão da equipe; fora do horário, os avisos no celular vão só para quem está de plantão
+- [x] 🔴 Loja caiu no RGConnect: colar ou encaminhar ao bot o aviso de offline abre o atendimento com o cliente das notas (`/loja-caiu`)
 - [x] 💬 Perguntas pelo Telegram: o bot responde usando só a base de conhecimento, para chats autorizados (`/telegram`)
 - [x] 🧾 `/xml`: lê o XML da NF-e/NFC-e (arrastar ou caminho) e aponta o que dá rejeição, sem IA e sem internet
 - [x] 🧾 `/rejeicao`: códigos de rejeição da SEFAZ com a causa e a correção, offline (a equipe completa a tabela)
@@ -218,6 +219,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/cnpj <CNPJ\|cliente>` | Confere o dígito e consulta os dados públicos da empresa: situação cadastral, abertura, atividade, porte, Simples/MEI e endereço (sem sócios). Vai para a BrasilAPI só quando você usa o comando, levando só o CNPJ; guarda por 7 dias. Com o nome do cliente, usa o CNPJ das notas dele. CPF: só o dígito |
 | `/rejeicao [código\|texto]` | O que significa o código de retorno da SEFAZ (NF-e/NFC-e) e a correção mais comum, numa tabela offline; `/rejeicao duplicidade` procura pelo texto. A equipe acrescenta ou corrige códigos no `rejeicoes.txt` da pasta da equipe (`539 \| texto \| correção`) |
 | `/sefaz [vigiar [min]\|parar]` | Situação da NF-e (Portal Nacional) e da NFC-e (servidor da SEFAZ) da UF configurada; `vigiar` avisa no chat e no celular quando cair ou voltar |
+| `/loja-caiu <aviso>` | Abre o atendimento da loja a partir do aviso de máquina ou rede offline do RGConnect (colar o aviso no chat faz o mesmo), com o cliente das notas (`rede rgconnect: <rede>`, as máquinas do `/acessar` ou o nome na rede). Com a opção em Configurações → Celular, encaminhar o aviso ao bot do Telegram abre um atendimento novo no histórico, só dos chats autorizados |
 | `/telegram` | Perguntas pelo Telegram (Configurações → Celular): o bot responde usando só a base de conhecimento, só para os chats autorizados; nenhum comando roda por lá. Mostra se está ligado, quem pode perguntar e quantas respondeu |
 | `/plantao [dia\|dia da semana] [analista]` | Escala de plantão da equipe: `/plantao 24/12 ana`, `/plantao 24/12 a 31/12 joao`, `/plantao sábado maria` (toda semana), `/plantao eu`, `/plantao remover 24/12`; sem nada, mostra os próximos 7 dias. Fora do horário de atendimento (Configurações → Celular, padrão seg-sex 08:00-18:00), os avisos de monitores e da equipe só vão para o celular de quem está de plantão; lembretes vão sempre |
 | `/celular [testar]` | Avisos no celular (Telegram e/ou WhatsApp) de lembretes, monitores e recados da equipe; `testar` manda uma mensagem de teste |

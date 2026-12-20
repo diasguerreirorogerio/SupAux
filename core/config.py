@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.99.0"
+APP_VERSION = "0.100.0"
 
 
 @dataclass
@@ -94,6 +94,7 @@ class AppSettings:
     business_hours: str = "seg-sex 08:00-18:00"  # fora disso, avisos da equipe só para quem está de plantão (/plantao)
     telegram_questions: bool = False  # o bot do Telegram responde perguntas usando só a base de conhecimento
     telegram_allowed_chats: str = ""  # ids que podem perguntar (vazio = só o id dos avisos)
+    telegram_store_down: bool = False  # aviso de offline do RGConnect encaminhado ao bot abre atendimento
     # Fiscal (/sefaz)
     sefaz_uf: str = "GO"             # UF conferida pelo /sefaz
     sefaz_nfce_url: str = ""         # serviço da NFC-e da UF; vazio = endereço conhecido (GO)
@@ -124,7 +125,7 @@ PERSONAL_FIELDS = frozenset({"hotkey", "hotkey_enabled", "clipboard_hotkey", "th
                              "team_defaults_hash", "phone_telegram_chat",
                              "phone_whatsapp_number", "phone_alert_events", "ocr_tesseract_path",
                              "sefaz_watch_minutes", "auto_report_channel", "auto_report_to",
-                             "telegram_questions", "telegram_allowed_chats"})
+                             "telegram_questions", "telegram_allowed_chats", "telegram_store_down"})
 EXPORT_TAG = "SupAux-configuracoes"
 
 
