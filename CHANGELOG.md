@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.98.0
+- **Banco de horas por cliente.** `/horas Padaria Silva 10h` anota as horas contratadas por mês (fica como nota comum do cliente; `/horas Padaria Silva padrão` tira). O SupAux soma o tempo dos atendimentos do mês que citam o cliente, medido como no `/relatorio` (pausas de mais de 30 minutos não contam).
+- **`/horas`** mostra todos os clientes com banco de horas: contratado, usado, quantos atendimentos e quanto falta (`/horas anterior` para o mês passado); `/horas Padaria Silva` mostra só ele. O `/cliente` e o `/relatorio` do mês também mostram o uso.
+- Com o banco do SupAux, a soma é da **equipe toda** (só o tempo: o conteúdo das conversas continua só com quem atendeu); sem ele, dos atendimentos deste computador.
+- **Aviso perto do limite.** O SupAux confere de hora em hora e avisa no chat, na bandeja e no celular quando o cliente passa de **80%** das horas e quando estoura, uma vez cada por mês. A porcentagem fica em **Configurações → Geral** (`não avisar` desliga).
+
 ## 0.97.0
 - **`/cnpj`: a empresa está ativa?** `/cnpj 11.222.333/0001-81` confere o dígito verificador e consulta os dados públicos da Receita: razão social, nome fantasia, **situação cadastral** (com a data e o motivo quando não está ativa), abertura, atividade principal, porte, se é do **Simples Nacional** ou MEI (o que define CSOSN ou CST na nota) e o endereço. Sócios não aparecem.
 - `/cnpj Padaria Silva` usa o CNPJ anotado nas notas do cliente (`/nota Padaria Silva | cnpj: ...`). Com um **CPF**, o SupAux só confere o dígito: CPF nunca é consultado em lugar nenhum.
