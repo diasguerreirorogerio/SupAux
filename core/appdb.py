@@ -411,7 +411,8 @@ class AppDB:
 
     # ------------------------------ estado (chave/valor) ------------------------------ #
     def get_state(self, key: str, default: Any = None, analyst: str | None = None) -> Any:
-        row = self.one("SELECT valor FROM estado WHERE analista = %s AND chave = %s", (analyst or self.analyst, key))
+        who = self.analyst if analyst is None else analyst  # "" = estado da equipe (de nenhum analista)
+        row = self.one("SELECT valor FROM estado WHERE analista = %s AND chave = %s", (who, key))
         return row["valor"] if row else default
 
     def set_state(self, key: str, value: Any, analyst: str | None = None) -> None:
@@ -419,7 +420,7 @@ class AppDB:
 
         self.execute("INSERT INTO estado (analista, chave, valor) VALUES (%s, %s, %s) "
                      "ON CONFLICT (analista, chave) DO UPDATE SET valor = excluded.valor, atualizado = now()",
-                     (analyst or self.analyst, key, Jsonb(value)))
+                     (self.analyst if analyst is None else analyst, key, Jsonb(value)))
 
 
 class Tx:
