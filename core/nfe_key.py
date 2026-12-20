@@ -91,3 +91,53 @@ def parse(text: str) -> AccessKey | None:
         return None
     return AccessKey(key, key[0:2], key[2:6], key[6:20], key[20:22], key[22:25], key[25:34],
                      key[34], key[35:43], key[43])
+
+
+# ------------------------------------ /chave ------------------------------------ #
+USAGE = ("Uso: `/chave 5226 1211 2223 3300 0181 5500 1000 0012 3411 2345 6781` (as 44 posições da chave de "
+         "acesso, com ou sem espaços; dá para colar o texto onde ela aparece).")
+
+
+def _issuer_line(issuer: str) -> str:
+    from core import br_ids
+
+    if issuer.startswith("000") and issuer.isdigit() and not br_ids.cnpj_valid(issuer) \
+            and br_ids.cpf_valid(issuer[3:]):
+        return f"CPF {br_ids.format_cpf(issuer[3:])} ✅"
+    mark = "✅" if br_ids.cnpj_valid(issuer) else "⚠ dígito do CNPJ não confere"
+    kind = "CNPJ alfanumérico" if br_ids.cnpj_is_alphanumeric(issuer) else "CNPJ"
+    return f"{kind} {br_ids.format_cnpj(issuer)} {mark}"
+
+
+def report(text: str) -> str:
+    raw = clean(text)
+    key = parse(raw) or parse(find(text))
+    if key is None:
+        size = len(re.sub(r"[^0-9A-Za-z]", "", clean(text)))
+        if not text.strip():
+            return USAGE
+        hint = f" (veio com {size} posições)" if size and size != 44 else ""
+        return f"⚠ Não achei uma chave de acesso de 44 posições{hint}.\n\n{USAGE}"
+    model = MODELS.get(key.model, "modelo desconhecido")
+    uf = key.uf or "código de UF que não existe"
+    month_ok = 1 <= int(key.year_month[2:]) <= 12
+    rows = ["| Parte | Valor | |", "|---|---|---|",
+            f"| UF | {key.uf_code} | {uf}{'' if key.uf else ' ⚠'} |",
+            f"| Ano e mês | {key.year_month} | {key.month_label if month_ok else 'mês inválido ⚠'} |",
+            f"| Emitente | {key.issuer} | {_issuer_line(key.issuer)} |",
+            f"| Modelo | {key.model} | {model}{'' if key.model in MODELS else ' ⚠'} |",
+            f"| Série | {key.series} | {int(key.series)} |",
+            f"| Número | {key.number} | {int(key.number)} |",
+            f"| Tipo de emissão | {key.emission} | {EMISSION_TYPES.get(key.emission, 'desconhecido ⚠')} |",
+            f"| Código numérico | {key.code} | |",
+            f"| Dígito verificador | {key.digit} | "
+            + ("✅ confere" if key.digit_ok else f"⚠ errado: o certo é **{key.expected_digit}**") + " |"]
+    head = f"🔑 **Chave de acesso de {model}** nº {int(key.number)}, série {int(key.series)}, {uf}, {key.month_label}"
+    lines = [head, "", f"`{key.raw}`", "", *rows, ""]
+    if key.digit_ok:
+        lines.append("A chave está bem formada. Para saber se a nota foi autorizada, consulte a chave no portal da "
+                     "SEFAZ ou abra o XML com `/xml`.")
+    else:
+        lines.append("Com esse dígito a SEFAZ rejeita a nota (**236**). Se a chave foi digitada, confira os números; "
+                     "se veio do sistema emissor, o defeito é dele.")
+    return "\n".join(lines)

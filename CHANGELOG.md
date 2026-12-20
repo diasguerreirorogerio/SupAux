@@ -1,5 +1,9 @@
 # Novidades do SupAux
 
+## 0.96.0
+- **`/chave`: o que a chave de acesso diz.** Cole as 44 posições da chave de uma NF-e, NFC-e, CT-e ou MDF-e (com ou sem espaços, ou o texto onde ela aparece) e o SupAux separa UF, ano e mês, CNPJ do emitente, modelo, série, número, tipo de emissão (normal ou qual contingência) e código numérico.
+- Confere o **dígito verificador** e, se estiver errado, mostra qual seria o certo (é a rejeição 236). Também confere o dígito do CNPJ, reconhece emitente com CPF e já aceita o **CNPJ alfanumérico**.
+
 ## 0.95.0
 - **`/rejeicao 539`: o que a SEFAZ quis dizer.** Uma tabela que funciona sem internet com os códigos de retorno mais comuns da NF-e e da NFC-e (duplicidade, schema, certificado, NCM, totais, troco, QR Code, consumo indevido...), cada um com a causa e a correção que mais resolve no suporte. `/rejeicao duplicidade` procura pelo texto; `/rejeicao` sozinho mostra os mais comuns.
 - **A equipe completa a tabela.** Um arquivo `rejeicoes.txt` na pasta da equipe (uma linha por código: `539 | texto | correção`) acrescenta códigos ou troca a correção para todos; `data\rejeicoes.txt` vale só neste computador.
