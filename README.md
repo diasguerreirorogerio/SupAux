@@ -80,6 +80,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] ⏱ `/prazo`: prazo de atendimento próprio de cada cliente, com aviso quando estiver perto de estourar
 - [x] ⏳ `/horas`: banco de horas por cliente (contratado × tempo de atendimento do mês), com aviso perto do limite
 - [x] 🚗 `/visita`: visitas presenciais com lembrete antes e tempo no local, que entra no `/relatorio` e no banco de horas
+- [x] 🧩 `/implantacao`: lista de passos de implantação com o progresso de cada cliente (a equipe define os passos)
 - [x] 📜 `/certificados`: validade do certificado digital de cada cliente, com aviso 30 e 7 dias antes
 - [x] `/continuar`: retoma uma conversa anterior com o contexto para a IA
 - [x] 📷 Capturar uma área da tela e anexar ao chat
@@ -216,6 +217,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/horas [cliente] [10h\|padrão]` | Banco de horas por cliente: `/horas Padaria Silva 10h` anota as horas contratadas por mês; `/horas` mostra contratado × usado de todos (`/horas anterior`, mês passado). Soma o tempo dos atendimentos que citam o cliente (da equipe toda com o banco do SupAux); avisa no chat e no celular aos 80% e quando estoura; aparece no `/cliente` e no `/relatorio` |
 | `/visita <cliente> <dia> <hora> [motivo]` | Agenda uma visita presencial (`/visita Padaria Silva 22/12 14:00 trocar o servidor`; também `hoje`, `amanhã`) com lembrete 1 h antes; `/visita chegar [cliente]` e `/visita sair [o que foi feito]` medem o tempo no local, anotado nas notas do cliente e somado no `/relatorio` e no banco de horas; `/visita cancelar <nº>` |
 | `/visitas` | Próximas visitas da equipe, quem está num cliente agora e o tempo no local do mês |
+| `/implantacao [cliente] [começar\|feito <nº>\|desfazer <nº>\|remover]` | Implantação por cliente: `/implantacao Padaria Silva começar` abre a lista de passos, `feito 3 4` marca (com quem e quando), sem ação mostra os passos; `/implantacao` lista todos com o progresso e o próximo passo; `/implantacao modelo` mostra os passos (a equipe troca no `implantacao.txt` da pasta da equipe) |
 | `/certificados [dias]` | Validade do certificado digital de cada cliente, anotada em nota (`/nota cliente \| certificado: vence 15/03/2027`); aviso no chat e no celular 30 e 7 dias antes e no dia |
 | `/xml <arquivo>` | Lê o XML de uma NF-e ou NFC-e (ou arraste o .xml para o chat): emitente, destinatário, valores, impostos, pagamento, chave (com o dígito conferido) e protocolo; aponta soma dos itens, pagamento, CNPJ/CPF/GTIN, NCM, CFOP e chave que dariam rejeição. Só lê, nada sai do computador |
 | `/chave <44 dígitos>` | Separa a chave de acesso (NF-e, NFC-e, CT-e, MDF-e) em UF, ano e mês, CNPJ, modelo, série, número, tipo de emissão e código, e confere o dígito verificador (mostra o certo quando está errado); aceita CNPJ alfanumérico |
