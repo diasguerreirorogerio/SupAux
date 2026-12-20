@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.103.0
+- **Acompanhe a versão do NCA ADM de cada cliente.** `/versao Padaria Silva 4.2.15` anota a versão (fica como nota comum do cliente: a nota mais nova vale, e `/nota Padaria Silva | versão: 4.2.15` também serve). `/versao Padaria Silva` mostra a versão dele.
+- **Quem está desatualizado.** `/versao referencia 4.3.0` define a versão que todos deveriam ter (vale para a equipe). `/versao` lista os clientes do mais atrasado ao mais novo, com 🔴 para os que estão abaixo da referência; `/versao desatualizados` mostra só eles. O `/cliente` também mostra a versão e a situação.
+- O nome do sistema acompanhado fica em **Configurações → Geral** (padrão NCA ADM).
+
 ## 0.102.0
 - **Implantação por cliente.** `/implantacao Padaria Silva começar` abre a lista de passos da implantação para o cliente; `/implantacao Padaria Silva feito 3 4` marca passos (com quem fez e quando; `desfazer 3` desmarca) e `/implantacao Padaria Silva` mostra a lista com o progresso. Quando o último passo é marcado, a conclusão fica anotada nas notas do cliente.
 - **`/implantacao`** sozinho mostra todos os clientes em implantação, do mais atrasado ao mais adiantado, com o próximo passo de cada um, e os já concluídos. O `/cliente` também mostra o progresso.

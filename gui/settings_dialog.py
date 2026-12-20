@@ -132,6 +132,10 @@ class SettingsDialog(QDialog):
                                        specialValueText="sem lembrete")
         self.visit_reminder.setToolTip("/visita: lembrete para quem agendou, este tempo antes da visita")
         form.addRow("Lembrete antes da visita:", self.visit_reminder)
+        self.managed_system = QLineEdit(s.managed_system)
+        self.managed_system.setPlaceholderText("NCA ADM")
+        self.managed_system.setToolTip("/versao acompanha a versão deste sistema em cada cliente")
+        form.addRow("Sistema dos clientes (/versao):", self.managed_system)
         self.satisfaction_survey = QCheckBox("Pedir nota de 1 a 5 ao cliente no /encerrar",
                                              checked=s.satisfaction_survey)
         self.satisfaction_survey.setToolTip("O /encerrar monta um texto pronto para mandar ao cliente; "
@@ -644,6 +648,7 @@ class SettingsDialog(QDialog):
             deadline_warn_percent=self.deadline_warn.value(),
             hours_warn_percent=self.hours_warn.value(),
             visit_reminder_minutes=self.visit_reminder.value(),
+            managed_system=self.managed_system.text().strip() or AppSettings.managed_system,
             satisfaction_survey=self.satisfaction_survey.isChecked(),
             satisfaction_link=self.satisfaction_link.text().strip(),
             rgconnect_domain=self.rgconnect_domain.text().strip().strip("."),

@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import (auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, onboarding, sefaz,
+from core import (auto_report, certificates, client_versions, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, onboarding, sefaz,
                   sefaz_rejections, store_down, telegram_bot, visits)
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
@@ -766,6 +766,8 @@ class HybridAgent:
             "/horas": ("Somando o banco de horas", lambda arg: hours_bank.command(
                 arg, self._notebook(), db=self.appdb, history_dir=HISTORY_DIR, extra_for=self._visit_seconds)),
             "/visita": (None, self._visit),
+            "/versao": (None, lambda arg: client_versions.command(
+                arg, self._notebook(), self.version_reference(), team.user_name(), self._system_name())),
             "/implantacao": (None, lambda arg: onboarding.command(
                 arg, self.onboarding_store(), team.user_name(), self._notebook(),
                 [self._team_dir(onboarding.TEMPLATE_NAME), onboarding.LOCAL_TEMPLATE])),
@@ -1489,6 +1491,13 @@ class HybridAgent:
                       "marcadores como [CPF] pelos dados reais antes de enviar.*")
         return reply
 
+    def version_reference(self) -> client_versions.Reference:
+        """Versão de referência do sistema dos clientes (`/versao referencia`), da equipe."""
+        return client_versions.Reference(self.appdb, self._team_dir(""))
+
+    def _system_name(self) -> str:
+        return str(getattr(self.settings, "managed_system", "") or "").strip() or client_versions.DEFAULT_SYSTEM
+
     def onboarding_store(self) -> onboarding.Store:
         """Implantações da equipe: banco do SupAux, pasta da equipe ou data/."""
         return onboarding.Store(self.appdb, self._team_dir(""))
@@ -1786,6 +1795,11 @@ class HybridAgent:
             hours = ""
         if hours:
             text += "\n\n" + hours
+        version_line = client_versions.client_line(self._notebook(), name,
+                                                   self.version_reference().load().get("versao", ""),
+                                                   self._system_name())
+        if version_line:
+            text += "\n\n" + version_line
         setup_line = onboarding.client_line(self.onboarding_store().load(), name)
         if setup_line:
             text += "\n\n" + setup_line
@@ -2049,6 +2063,8 @@ class HybridAgent:
                 "/prazo": clients,
                 "/cnpj": clients,
                 "/horas": clients,
+                "/versao": [("referencia", "a versão que todos deveriam ter"),
+                            ("desatualizados", "só quem está abaixo da referência")] + clients,
                 "/implantacao": [("modelo", "a lista de passos da equipe")] + clients,
                 "/visita": [("chegar", "chegou no cliente"), ("sair", "saiu do cliente"),
                             ("cancelar", "cancela uma visita")] + clients,
