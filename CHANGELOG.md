@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.94.0
+- **`/xml`: o que tem no XML da nota.** Arraste o XML de uma **NF-e** ou **NFC-e** para a janela do chat (ou use `/xml C:\caminho\nota.xml`) e o SupAux mostra emitente, destinatário, valores, impostos, forma de pagamento, a chave de acesso e o protocolo da SEFAZ, em português.
+- Logo abaixo vem o que costuma dar rejeição: soma dos itens diferente do total, pagamento que não fecha, CNPJ, CPF ou código de barras (GTIN) com dígito errado, NCM ou CFOP fora do formato, chave que não bate com os dados da nota (ou com dígito verificador errado), nota de homologação, sem assinatura, sem QR Code (NFC-e) ou sem protocolo. Quando a SEFAZ recusou, o código e o motivo aparecem no topo.
+- Tudo é lido no próprio computador: o XML não vai para a IA nem para a internet. XML que não é de nota (evento de cancelamento, CF-e SAT, CT-e) recebe uma explicação curta; os outros arquivos .xml arrastados continuam indo para a base de conhecimento, como antes.
+
 ## 0.93.0
 - **Perguntas pelo Telegram.** O bot dos avisos (`/celular`) agora também responde: mande uma pergunta em texto pelo celular e o SupAux responde usando a **base de conhecimento**, com as fontes. Ligue em **Configurações → Celular → Responder perguntas pelo Telegram**. O SupAux precisa estar aberto no computador; ele confere as mensagens de minuto em minuto.
 - **Só conversas autorizadas** recebem resposta: os ids em **Chats autorizados** (vazio = só o id dos avisos). Para outra conversa, o bot diz que ela não está autorizada e mostra o id, para quem quiser liberar.
