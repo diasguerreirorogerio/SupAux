@@ -128,6 +128,10 @@ class SettingsDialog(QDialog):
         self.hours_warn.setToolTip("Banco de horas (/horas): avisa (chat, bandeja e celular) quando o cliente passa "
                                    "desta parte das horas contratadas no mês, e quando estoura")
         form.addRow("Avisar banco de horas em:", self.hours_warn)
+        self.visit_reminder = QSpinBox(minimum=0, maximum=1440, value=s.visit_reminder_minutes, suffix=" min",
+                                       specialValueText="sem lembrete")
+        self.visit_reminder.setToolTip("/visita: lembrete para quem agendou, este tempo antes da visita")
+        form.addRow("Lembrete antes da visita:", self.visit_reminder)
         self.satisfaction_survey = QCheckBox("Pedir nota de 1 a 5 ao cliente no /encerrar",
                                              checked=s.satisfaction_survey)
         self.satisfaction_survey.setToolTip("O /encerrar monta um texto pronto para mandar ao cliente; "
@@ -639,6 +643,7 @@ class SettingsDialog(QDialog):
             attendance_goal_minutes=self.goal.value(),
             deadline_warn_percent=self.deadline_warn.value(),
             hours_warn_percent=self.hours_warn.value(),
+            visit_reminder_minutes=self.visit_reminder.value(),
             satisfaction_survey=self.satisfaction_survey.isChecked(),
             satisfaction_link=self.satisfaction_link.text().strip(),
             rgconnect_domain=self.rgconnect_domain.text().strip().strip("."),
