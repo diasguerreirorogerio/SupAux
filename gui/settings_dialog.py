@@ -518,6 +518,11 @@ class SettingsDialog(QDialog):
         form.addRow("Avisar certificado antes (dias):", self.cert_alert_days)
         form.addRow(_hint("Validade anotada numa nota do cliente: /nota Cliente | certificado: vence "
                           "15/03/2027. O /certificados lista todos; o aviso vai para o chat e o celular."))
+        self.cnpj_lookup_url = QLineEdit(s.cnpj_lookup_url)
+        self.cnpj_lookup_url.setPlaceholderText("vazio = só confere o dígito, sem consultar")
+        form.addRow("Consulta de CNPJ:", self.cnpj_lookup_url)
+        form.addRow(_hint("O /cnpj manda só o CNPJ para esse serviço público, e só quando você usa o "
+                          "comando ({cnpj} entra no lugar). CPF nunca é consultado."))
         return w
 
     # ------------------------- testes de conexão ------------------------- #
@@ -673,4 +678,5 @@ class SettingsDialog(QDialog):
             sefaz_watch_minutes=(0 if not self.sefaz_watch.value()
                                  else max(sefaz.MIN_WATCH_MIN, self.sefaz_watch.value())),
             cert_alert_days=",".join(str(d) for d in certificates.thresholds(self.cert_alert_days.text())),
+            cnpj_lookup_url=self.cnpj_lookup_url.text().strip(),
         )

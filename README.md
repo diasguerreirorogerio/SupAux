@@ -73,6 +73,7 @@ e abre um chat com um agente de IA de suporte técnico.
 - [x] 🧾 `/xml`: lê o XML da NF-e/NFC-e (arrastar ou caminho) e aponta o que dá rejeição, sem IA e sem internet
 - [x] 🧾 `/rejeicao`: códigos de rejeição da SEFAZ com a causa e a correção, offline (a equipe completa a tabela)
 - [x] 🔑 `/chave`: separa as partes da chave de acesso e confere o dígito verificador (aceita CNPJ alfanumérico)
+- [x] 🏢 `/cnpj`: dígito e situação cadastral da empresa (BrasilAPI, só quando pedido; CPF só o dígito)
 - [x] 🧾 `/sefaz`: NF-e e NFC-e da SEFAZ (GO) no ar ou não, com vigia que avisa no celular quando cai
 - [x] ⏱ `/prazo`: prazo de atendimento próprio de cada cliente, com aviso quando estiver perto de estourar
 - [x] 📜 `/certificados`: validade do certificado digital de cada cliente, com aviso 30 e 7 dias antes
@@ -211,6 +212,7 @@ O cabeçalho do chat mostra o modo atual.
 | `/certificados [dias]` | Validade do certificado digital de cada cliente, anotada em nota (`/nota cliente \| certificado: vence 15/03/2027`); aviso no chat e no celular 30 e 7 dias antes e no dia |
 | `/xml <arquivo>` | Lê o XML de uma NF-e ou NFC-e (ou arraste o .xml para o chat): emitente, destinatário, valores, impostos, pagamento, chave (com o dígito conferido) e protocolo; aponta soma dos itens, pagamento, CNPJ/CPF/GTIN, NCM, CFOP e chave que dariam rejeição. Só lê, nada sai do computador |
 | `/chave <44 dígitos>` | Separa a chave de acesso (NF-e, NFC-e, CT-e, MDF-e) em UF, ano e mês, CNPJ, modelo, série, número, tipo de emissão e código, e confere o dígito verificador (mostra o certo quando está errado); aceita CNPJ alfanumérico |
+| `/cnpj <CNPJ\|cliente>` | Confere o dígito e consulta os dados públicos da empresa: situação cadastral, abertura, atividade, porte, Simples/MEI e endereço (sem sócios). Vai para a BrasilAPI só quando você usa o comando, levando só o CNPJ; guarda por 7 dias. Com o nome do cliente, usa o CNPJ das notas dele. CPF: só o dígito |
 | `/rejeicao [código\|texto]` | O que significa o código de retorno da SEFAZ (NF-e/NFC-e) e a correção mais comum, numa tabela offline; `/rejeicao duplicidade` procura pelo texto. A equipe acrescenta ou corrige códigos no `rejeicoes.txt` da pasta da equipe (`539 \| texto \| correção`) |
 | `/sefaz [vigiar [min]\|parar]` | Situação da NF-e (Portal Nacional) e da NFC-e (servidor da SEFAZ) da UF configurada; `vigiar` avisa no chat e no celular quando cair ou voltar |
 | `/telegram` | Perguntas pelo Telegram (Configurações → Celular): o bot responde usando só a base de conhecimento, só para os chats autorizados; nenhum comando roda por lá. Mostra se está ligado, quem pode perguntar e quantas respondeu |

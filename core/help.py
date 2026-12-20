@@ -72,6 +72,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("fiscal", "🧾 Fiscal (NF-e e NFC-e)", [
         ("/xml <arquivo>", "Lê o XML de uma NF-e ou NFC-e (ou arraste o .xml para o chat): emitente, destinatário, valores, impostos, chave, protocolo e o que pode dar rejeição"),
         ("/chave <44 dígitos>", "Quebra a chave de acesso em UF, ano e mês, CNPJ, modelo, série, número e tipo de emissão, e confere o dígito verificador"),
+        ("/cnpj <CNPJ|cliente>", "Confere o dígito e consulta a situação cadastral, o endereço e o Simples da empresa (BrasilAPI, só quando você pede; CPF só tem o dígito conferido)"),
         ("/rejeicao [código|texto]", "O que significa o código de rejeição da SEFAZ e a correção mais comum (tabela offline; a equipe completa no `rejeicoes.txt`)"),
     ]),
     ("email", "✉ E-mail e chamados", [
