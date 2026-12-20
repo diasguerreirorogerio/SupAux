@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import auto_report, certificates, deadlines, nfe_xml, sefaz, telegram_bot
+from core import auto_report, certificates, deadlines, nfe_xml, sefaz, sefaz_rejections, telegram_bot
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -671,6 +671,10 @@ class HybridAgent:
         results = self.kb.search(text, k=3)
         kb_usage.record(text, [r.chunk.source for r in results])
         parts = []
+        code = sefaz_rejections.mentioned_code(text)  # "deu rejeição 539": a tabela offline responde primeiro
+        rejection = sefaz_rejections.lookup(code, self._rejection_files()) if code else None
+        if rejection:
+            parts.append(sefaz_rejections.describe(rejection))
         if results:
             parts.append("Encontrei estes trechos na base de conhecimento:\n\n"
                          + _format_for_user(results, text, self._source_path))
@@ -765,6 +769,7 @@ class HybridAgent:
             "/avisar-equipe": (None, self._notify_team),
             "/celular": ("Falando com o celular", lambda arg: phone_alerts.command(arg, self.settings)),
             "/xml": ("Lendo o XML da nota", nfe_xml.command),
+            "/rejeicao": (None, lambda arg: sefaz_rejections.command(arg, self._rejection_files())),
             "/sefaz": ("Conferindo a SEFAZ", lambda arg: sefaz.command(arg, self.settings, self.sefaz_watch)),
             "/encerrar": (None, self._close_attendance),
             "/satisfacao": (None, self._satisfaction),
@@ -1459,6 +1464,10 @@ class HybridAgent:
             reply += ("\n\n*Dados pessoais foram mascarados antes de ir para a IA: troque os "
                       "marcadores como [CPF] pelos dados reais antes de enviar.*")
         return reply
+
+    def _rejection_files(self) -> list[Path | None]:
+        """Códigos de rejeição acrescentados pela equipe (pasta da equipe) e neste computador."""
+        return [self._team_dir("rejeicoes.txt"), sefaz_rejections.LOCAL_FILE]
 
     def _team_dir(self, sub: str) -> Path | None:
         """Subpasta da pasta compartilhada da equipe (None se não configurada)."""
