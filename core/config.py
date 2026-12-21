@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.102.0"
+APP_VERSION = "0.103.0"
 
 
 @dataclass
@@ -30,6 +30,7 @@ class AppSettings:
     save_history: bool = True  # salva as conversas em data/conversas/
     history_retention_days: int = 0  # apaga conversas mais antigas que isso (0 = nunca)
     attendance_goal_minutes: int = 0  # meta de tempo por atendimento no /relatorio (0 = sem meta)
+    managed_system: str = "NCA ADM"  # /versao: o sistema dos clientes cuja versão é acompanhada
     visit_reminder_minutes: int = 60  # /visita: lembrete antes da visita (0 = sem lembrete)
     hours_warn_percent: int = 80  # banco de horas (/horas): avisa quando o cliente passa desse % (0 = não avisa)
     deadline_warn_percent: int = 80  # avisa quando o atendimento passa desse % da meta ou do prazo do cliente (0 = não avisa)

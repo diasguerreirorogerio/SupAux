@@ -55,6 +55,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/visita <cliente> <dia> <hora> [motivo]|chegar|sair|cancelar <nº>", "Visitas presenciais: agenda (`/visita Padaria Silva 22/12 14:00`, com lembrete antes), `chegar` e `sair` medem o tempo no local, que entra no `/relatorio` e no banco de horas"),
         ("/visitas", "Próximas visitas da equipe, quem está num cliente agora e o tempo no local do mês"),
         ("/implantacao [cliente] [começar|feito <nº>|desfazer <nº>|remover]", "Implantação por cliente: lista de passos da equipe (`implantacao.txt`) com o progresso de cada um; `/implantacao` mostra todos"),
+        ("/versao [cliente] [versão]|referencia <versão>|desatualizados", "Versão do NCA ADM de cada cliente (`/versao Padaria Silva 4.2.15`) e quem está abaixo da versão de referência da equipe"),
         ("/certificados [dias]", "Validade do certificado digital de cada cliente (anote com `/nota cliente | certificado: vence 15/03/2027`); avisa no chat e no celular 30 e 7 dias antes"),
         ("/lembrar <quando> <texto>", "Cria um lembrete (ex.: `/lembrar 30m retornar ao cliente`); repetindo: `/lembrar toda segunda 9:00 …`, `todo dia`, `dias úteis`"),
         ("/lembretes [cancelar n]", "Lista ou cancela os lembretes pendentes"),
