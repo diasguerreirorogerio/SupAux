@@ -71,6 +71,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ]),
     ("fiscal", "🧾 Fiscal (NF-e e NFC-e)", [
         ("/xml <arquivo>", "Lê o XML de uma NF-e ou NFC-e (ou arraste o .xml para o chat): emitente, destinatário, valores, impostos, chave, protocolo e o que pode dar rejeição"),
+        ("/rejeicao [código|texto]", "O que significa o código de rejeição da SEFAZ e a correção mais comum (tabela offline; a equipe completa no `rejeicoes.txt`)"),
     ]),
     ("email", "✉ E-mail e chamados", [
         ("/email <dest> | <assunto> | <texto>", "Envia um e-mail (com confirmação)"),

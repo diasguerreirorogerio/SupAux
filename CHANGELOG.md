@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.95.0
+- **`/rejeicao 539`: o que a SEFAZ quis dizer.** Uma tabela que funciona sem internet com os códigos de retorno mais comuns da NF-e e da NFC-e (duplicidade, schema, certificado, NCM, totais, troco, QR Code, consumo indevido...), cada um com a causa e a correção que mais resolve no suporte. `/rejeicao duplicidade` procura pelo texto; `/rejeicao` sozinho mostra os mais comuns.
+- **A equipe completa a tabela.** Um arquivo `rejeicoes.txt` na pasta da equipe (uma linha por código: `539 | texto | correção`) acrescenta códigos ou troca a correção para todos; `data\rejeicoes.txt` vale só neste computador.
+- O `/xml` de uma nota recusada já traz a correção junto do código, e sem IA uma pergunta como "deu rejeição 539" responde primeiro pela tabela.
+
 ## 0.94.0
 - **`/xml`: o que tem no XML da nota.** Arraste o XML de uma **NF-e** ou **NFC-e** para a janela do chat (ou use `/xml C:\caminho\nota.xml`) e o SupAux mostra emitente, destinatário, valores, impostos, forma de pagamento, a chave de acesso e o protocolo da SEFAZ, em português.
 - Logo abaixo vem o que costuma dar rejeição: soma dos itens diferente do total, pagamento que não fecha, CNPJ, CPF ou código de barras (GTIN) com dígito errado, NCM ou CFOP fora do formato, chave que não bate com os dados da nota (ou com dígito verificador errado), nota de homologação, sem assinatura, sem QR Code (NFC-e) ou sem protocolo. Quando a SEFAZ recusou, o código e o motivo aparecem no topo.

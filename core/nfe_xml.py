@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from core import br_ids, nfe_key
+from core import br_ids, nfe_key, sefaz_rejections
 
 MAX_BYTES = 5 * 1024 * 1024
 USAGE = ("Uso: `/xml <caminho do arquivo .xml>`, ou arraste o XML da NF-e ou da NFC-e para a janela do chat. "
@@ -297,7 +297,9 @@ def _check(info: NfeInfo, inf, ide, tot, details) -> list[Finding]:
         out.append(Finding("erro", f"Uso **denegado** ({status} {info.protocol.get('reason', '')}): a nota não pode "
                                    "circular e a numeração fica queimada."))
     elif status not in AUTHORIZED:
-        out.append(Finding("erro", f"A SEFAZ não autorizou: {status} {info.protocol.get('reason', '')}."))
+        known = sefaz_rejections.lookup(status)
+        fix = f" {known.fix}" if known and known.fix else f" Veja `/rejeicao {status}`."
+        out.append(Finding("erro", f"A SEFAZ não autorizou: {status} {info.protocol.get('reason', '')}.{fix}"))
     return out
 
 
