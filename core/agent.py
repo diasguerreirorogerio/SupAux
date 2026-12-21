@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import (auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, sefaz,
+from core import (auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, onboarding, sefaz,
                   sefaz_rejections, store_down, telegram_bot, visits)
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
@@ -766,6 +766,9 @@ class HybridAgent:
             "/horas": ("Somando o banco de horas", lambda arg: hours_bank.command(
                 arg, self._notebook(), db=self.appdb, history_dir=HISTORY_DIR, extra_for=self._visit_seconds)),
             "/visita": (None, self._visit),
+            "/implantacao": (None, lambda arg: onboarding.command(
+                arg, self.onboarding_store(), team.user_name(), self._notebook(),
+                [self._team_dir(onboarding.TEMPLATE_NAME), onboarding.LOCAL_TEMPLATE])),
             "/visitas": (None, lambda arg: self._visit("lista " + arg)),
             "/certificados": (None, lambda arg: certificates.report(
                 certificates.from_notes(self._notebook()), arg, alert_days=self.settings.cert_alert_days)),
@@ -1486,6 +1489,10 @@ class HybridAgent:
                       "marcadores como [CPF] pelos dados reais antes de enviar.*")
         return reply
 
+    def onboarding_store(self) -> onboarding.Store:
+        """Implantações da equipe: banco do SupAux, pasta da equipe ou data/."""
+        return onboarding.Store(self.appdb, self._team_dir(""))
+
     def visit_store(self) -> visits.Store:
         """Visitas presenciais da equipe: banco do SupAux, pasta da equipe ou data/."""
         return visits.Store(self.appdb, self._team_dir(""))
@@ -1779,6 +1786,9 @@ class HybridAgent:
             hours = ""
         if hours:
             text += "\n\n" + hours
+        setup_line = onboarding.client_line(self.onboarding_store().load(), name)
+        if setup_line:
+            text += "\n\n" + setup_line
         visit_line = visits.client_line(self.visit_store().load(), name, datetime.now())
         if visit_line:
             text += "\n\n" + visit_line
@@ -2039,6 +2049,7 @@ class HybridAgent:
                 "/prazo": clients,
                 "/cnpj": clients,
                 "/horas": clients,
+                "/implantacao": [("modelo", "a lista de passos da equipe")] + clients,
                 "/visita": [("chegar", "chegou no cliente"), ("sair", "saiu do cliente"),
                             ("cancelar", "cancela uma visita")] + clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],

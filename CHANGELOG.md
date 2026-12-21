@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.102.0
+- **Implantação por cliente.** `/implantacao Padaria Silva começar` abre a lista de passos da implantação para o cliente; `/implantacao Padaria Silva feito 3 4` marca passos (com quem fez e quando; `desfazer 3` desmarca) e `/implantacao Padaria Silva` mostra a lista com o progresso. Quando o último passo é marcado, a conclusão fica anotada nas notas do cliente.
+- **`/implantacao`** sozinho mostra todos os clientes em implantação, do mais atrasado ao mais adiantado, com o próximo passo de cada um, e os já concluídos. O `/cliente` também mostra o progresso.
+- **A lista de passos é da equipe.** O SupAux traz uma lista padrão (contrato, certificado, banco, instalação, cadastros, tributação, periféricos, homologação, NFC-e em produção, TEF, acesso remoto, treinamento e acompanhamento). Para usar a sua, crie `implantacao.txt` na pasta da equipe com um passo por linha; `/implantacao modelo` mostra a lista em uso. Cada cliente guarda a lista do dia em que começou.
+- O progresso fica no banco do SupAux ou na pasta da equipe, para todos verem.
+
 ## 0.101.0
 - **Visitas presenciais.** `/visita Padaria Silva 22/12 14:00 trocar o servidor` agenda a visita (também `hoje` e `amanhã`) e cria um lembrete **1 hora antes** para quem agendou (o tempo fica em **Configurações → Geral**). `/visita cancelar 3` cancela.
 - **Tempo no local.** Ao chegar no cliente, `/visita chegar` (ou `/visita chegar Padaria Silva`, para uma visita sem agendamento); ao sair, `/visita sair o que foi feito`. O SupAux mede o tempo no local, anota a visita nas notas do cliente e soma esse tempo no **banco de horas** (`/horas`).
