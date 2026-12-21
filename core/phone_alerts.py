@@ -282,6 +282,9 @@ def status(settings, env=None) -> str:
     events = [label for key, label in EVENTS.items() if key in cfg.events]
     lines.append(f"- **O que vai:** {', '.join(events) if events else 'nada (marque em Configurações → Celular)'}")
     lines.append("- **Não perturbe:** nada vai para o celular enquanto estiver ligado.")
+    hours = str(getattr(settings, "business_hours", "") or "").strip()
+    lines.append(f"- **Plantão:** fora do horário de atendimento ({hours or 'sem horário'}), avisos de monitores e "
+                 "da equipe só vão para quem está de plantão no dia (`/plantao`); lembretes vão sempre.")
     if cfg.mask:
         lines.append("- **Dados pessoais:** CPF, e-mail, telefone etc. saem mascarados.")
     for problem in cfg.problems():

@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 ORG_NAME = "SupAux"
 APP_NAME = "SupAux"
 APP_DISPLAY_NAME = "SupAux - Suporte Técnico"
-APP_VERSION = "0.98.0"
+APP_VERSION = "0.99.0"
 
 
 @dataclass
@@ -91,6 +91,7 @@ class AppSettings:
     phone_whatsapp_url: str = ""         # só Evolution API: endereço do servidor
     phone_whatsapp_instance: str = ""    # só Evolution API: instância conectada que envia
     phone_alert_events: str = "lembretes,monitores,equipe"
+    business_hours: str = "seg-sex 08:00-18:00"  # fora disso, avisos da equipe só para quem está de plantão (/plantao)
     telegram_questions: bool = False  # o bot do Telegram responde perguntas usando só a base de conhecimento
     telegram_allowed_chats: str = ""  # ids que podem perguntar (vazio = só o id dos avisos)
     # Fiscal (/sefaz)

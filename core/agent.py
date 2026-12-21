@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, sefaz, sefaz_rejections, telegram_bot
+from core import auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, sefaz, sefaz_rejections, telegram_bot
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -770,6 +770,8 @@ class HybridAgent:
             "/ausente": (None, lambda arg: presence.away_command(self.appdb, arg)),
             "/voltei": (None, lambda arg: presence.back_command(self.appdb)),
             "/avisar-equipe": (None, self._notify_team),
+            "/plantao": (None, lambda arg: on_call.command(arg, self.on_call_store(), team.user_name(),
+                                                           self.settings.business_hours)),
             "/celular": ("Falando com o celular", lambda arg: phone_alerts.command(arg, self.settings)),
             "/xml": ("Lendo o XML da nota", nfe_xml.command),
             "/chave": (None, nfe_key.report),
@@ -1476,6 +1478,10 @@ class HybridAgent:
                       "marcadores como [CPF] pelos dados reais antes de enviar.*")
         return reply
 
+    def on_call_store(self) -> on_call.Store:
+        """Onde a escala de plantão mora: banco do SupAux, pasta da equipe ou data/."""
+        return on_call.Store(self.appdb, self._team_dir(""))
+
     def _rejection_files(self) -> list[Path | None]:
         """Códigos de rejeição acrescentados pela equipe (pasta da equipe) e neste computador."""
         return [self._team_dir("rejeicoes.txt"), sefaz_rejections.LOCAL_FILE]
@@ -1966,6 +1972,7 @@ class HybridAgent:
                 "/sefaz": [("vigiar", "confere sozinho e avisa quando cair"), ("parar", "desliga o vigia")],
                 "/recebidos": [("limpar", "marca tudo como lido")],
                 "/passar": colleagues,
+                "/plantao": [("hoje", "quem fica hoje"), ("eu", "você hoje"), ("remover", "tira um dia")] + colleagues,
                 "/lembrar-para": colleagues,
                 "/painel-equipe": [("hoje", "só hoje"), ("semana", "7 dias"), ("mes", "30 dias")],
                 "/explicar-sql": queries,

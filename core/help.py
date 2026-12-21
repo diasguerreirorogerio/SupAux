@@ -104,6 +104,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/meus-dados", "O que o SupAux guarda sobre você, quem mais vê e por quanto tempo (LGPD)"),
         ("/diagnostico", "Testa IA, banco, e-mail, pastas e disco (quando algo não funciona)"),
         ("/sefaz [vigiar [min]|parar]", "Situação da NF-e e da NFC-e na SEFAZ (padrão GO); `vigiar` confere sozinho e avisa no chat e no celular quando cair ou voltar"),
+        ("/plantao [dia|dia da semana] [analista]", "Escala de plantão da equipe (`/plantao 24/12 ana`, `/plantao sábado joao`, `/plantao eu`); fora do horário de atendimento, os avisos da equipe só vão para o celular de quem está de plantão"),
         ("/celular [testar]", "Avisos no celular (Telegram/WhatsApp) de lembretes, monitores e recados da equipe; `testar` manda uma mensagem de teste"),
         ("/online", "Tenta reconectar à OpenAI agora"),
         ("/novidades", "Mostra o que mudou nas últimas versões do SupAux"),

@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon,
 )
 
-from core import appdb, autostart, handoff, llm_config, manual, phone_alerts, team, updater
+from core import appdb, autostart, handoff, llm_config, manual, on_call, phone_alerts, team, updater
 from core.export import EXPORT_DIR
 from core.recordings import RECORDINGS_DIR
 from core import reminders as reminders_mod
@@ -65,6 +66,24 @@ def _open_folder(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve())))
 
+
+
+def _on_call_allows(owner, event: str) -> bool:
+    """Fora do horário de atendimento, só quem está de plantão recebe (escala lida a cada 5 min)."""
+    now = datetime.now()
+    hours = getattr(owner.settings, "business_hours", "")
+    if event in on_call.PERSONAL_EVENTS or on_call.within_hours(now, hours):
+        return True
+    cached = getattr(owner, "_on_call_cache", None)
+    if cached is None or time.monotonic() - cached[0] > 300:
+        folder = owner.settings.team_folder.strip()
+        try:
+            schedule = on_call.Store(appdb.current(), Path(folder) if folder else None).load()
+        except Exception:  # noqa: BLE001 - escala ilegível: todos recebem, como antes
+            schedule = on_call.Schedule()
+        cached = (time.monotonic(), schedule)
+        owner._on_call_cache = cached
+    return on_call.phone_allowed(event, now, hours, cached[1], team.user_name())
 
 class TrayApp(QObject):
     """Controlador da aplicação em segundo plano."""
@@ -750,6 +769,9 @@ class TrayApp(QObject):
 
         No "Não perturbe" nada sai: quando ele termina, vai um resumo com a quantidade."""
         if not phone_alerts.PhoneConfig.from_settings(self.settings).wants(event):
+            return
+        if not _on_call_allows(self, event):
+            log.info("Aviso no celular não enviado: fora do horário e outra pessoa está de plantão")
             return
         if self.do_not_disturb():
             self._phone_held += 1
