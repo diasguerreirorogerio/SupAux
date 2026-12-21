@@ -1,5 +1,11 @@
 # Novidades do SupAux
 
+## 0.101.0
+- **Visitas presenciais.** `/visita Padaria Silva 22/12 14:00 trocar o servidor` agenda a visita (também `hoje` e `amanhã`) e cria um lembrete **1 hora antes** para quem agendou (o tempo fica em **Configurações → Geral**). `/visita cancelar 3` cancela.
+- **Tempo no local.** Ao chegar no cliente, `/visita chegar` (ou `/visita chegar Padaria Silva`, para uma visita sem agendamento); ao sair, `/visita sair o que foi feito`. O SupAux mede o tempo no local, anota a visita nas notas do cliente e soma esse tempo no **banco de horas** (`/horas`).
+- **`/visitas`** mostra as próximas visitas da equipe, quem está num cliente agora e o tempo no local do mês. O `/relatorio` do mês ganha a linha **Visitas presenciais** e o `/cliente` mostra a próxima e a última visita.
+- As visitas são da equipe: ficam no banco do SupAux ou na pasta da equipe (sem nenhum dos dois, só neste computador).
+
 ## 0.100.0
 - **Loja caiu no RGConnect? O atendimento já abre com o cliente certo.** Cole no chat o aviso do RGConnect de máquina ou rede offline (ou use `/loja-caiu <aviso>`): a conversa vira o atendimento daquela loja, com o cliente encontrado nas notas, as últimas notas dele e os próximos passos (rede inteira fora costuma ser internet ou energia; `/acessar` confere se a máquina voltou).
 - **Pelo Telegram, sem estar no computador.** Ligue **Configurações → Celular → Abrir atendimento com avisos do RGConnect** e encaminhe o aviso para o bot do SupAux. Ele abre um atendimento novo no histórico (sem mexer na conversa que estiver aberta), avisa no chat com o `/continuar` pronto e responde no Telegram para qual cliente abriu. Só os chats autorizados são atendidos, e nenhum comando roda pelo Telegram: o bot só reconhece o texto do aviso. Funciona mesmo com as perguntas pelo Telegram desligadas.

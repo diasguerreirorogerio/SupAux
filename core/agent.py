@@ -28,7 +28,7 @@ from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
 from core import (auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, on_call, sefaz,
-                  sefaz_rejections, store_down, telegram_bot)
+                  sefaz_rejections, store_down, telegram_bot, visits)
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -764,7 +764,9 @@ class HybridAgent:
             "/prazo": (None, lambda arg: deadlines.command(
                 arg, self._notebook(), int(self.settings.attendance_goal_minutes or 0))),
             "/horas": ("Somando o banco de horas", lambda arg: hours_bank.command(
-                arg, self._notebook(), db=self.appdb, history_dir=HISTORY_DIR)),
+                arg, self._notebook(), db=self.appdb, history_dir=HISTORY_DIR, extra_for=self._visit_seconds)),
+            "/visita": (None, self._visit),
+            "/visitas": (None, lambda arg: self._visit("lista " + arg)),
             "/certificados": (None, lambda arg: certificates.report(
                 certificates.from_notes(self._notebook()), arg, alert_days=self.settings.cert_alert_days)),
             "/lembrar": (None, lambda arg: reminders.create(
@@ -1240,8 +1242,9 @@ class HybridAgent:
                                          satisfaction_entries=satisfaction.load(),
                                          client_goals=deadlines.goals_by_client(self._notebook()))
             if not text.startswith("Nada registrado"):
-                hours, _ = hours_bank.usage(self._notebook(), key, db=self.appdb, history_dir=HISTORY_DIR)
-                block = hours_bank.report_lines(hours)
+                hours, _ = hours_bank.usage(self._notebook(), key, db=self.appdb, history_dir=HISTORY_DIR,
+                                            extra=self._visit_seconds(key))
+                block = visits.report_lines(self.visit_store().load(), key) + hours_bank.report_lines(hours)
                 if block:
                     text += "\n" + "\n".join(block)
             hint = "`/relatorio [mês] xlsx`"
@@ -1482,6 +1485,23 @@ class HybridAgent:
             reply += ("\n\n*Dados pessoais foram mascarados antes de ir para a IA: troque os "
                       "marcadores como [CPF] pelos dados reais antes de enviar.*")
         return reply
+
+    def visit_store(self) -> visits.Store:
+        """Visitas presenciais da equipe: banco do SupAux, pasta da equipe ou data/."""
+        return visits.Store(self.appdb, self._team_dir(""))
+
+    def _visit_seconds(self, key: str) -> dict[str, int]:
+        """{cliente: segundos no local} das visitas do mês, para o banco de horas."""
+        try:
+            return visits.month_seconds(self.visit_store().load(), key)
+        except Exception:  # noqa: BLE001 - visitas ilegíveis não derrubam o banco de horas
+            log.warning("Falha ao ler as visitas", exc_info=True)
+            return {}
+
+    def _visit(self, arg: str) -> str:
+        return visits.command(arg, self.visit_store(), team.user_name(), self._notebook(),
+                              reminder_minutes=int(getattr(self.settings, "visit_reminder_minutes", 0) or 0),
+                              add_reminder=lambda at, text: self.reminders.add(at, text))
 
     def on_call_store(self) -> on_call.Store:
         """Onde a escala de plantão mora: banco do SupAux, pasta da equipe ou data/."""
@@ -1751,13 +1771,17 @@ class HybridAgent:
         if cert:
             text += "\n\n" + cert
         try:
-            hours = hours_bank.client_line(self._notebook(), name, f"{datetime.now():%Y-%m}", db=self.appdb,
-                                           history_dir=HISTORY_DIR)
+            key = f"{datetime.now():%Y-%m}"
+            hours = hours_bank.client_line(self._notebook(), name, key, db=self.appdb,
+                                           history_dir=HISTORY_DIR, extra=self._visit_seconds(key))
         except Exception:  # noqa: BLE001 - extra do /cliente: nunca atrapalha
             log.warning("Falha ao somar o banco de horas do cliente", exc_info=True)
             hours = ""
         if hours:
             text += "\n\n" + hours
+        visit_line = visits.client_line(self.visit_store().load(), name, datetime.now())
+        if visit_line:
+            text += "\n\n" + visit_line
         return text + "\n\n" + history
 
     def _remote_access(self, arg: str) -> str:
@@ -1800,7 +1824,7 @@ class HybridAgent:
         alerts += self.cert_watch.run_due(self._notebook(), self.settings)
         alerts += self._deadline_alerts()
         alerts += self.hours_watch.run_due(self._notebook(), int(getattr(self.settings, "hours_warn_percent", 0) or 0),
-                                           db=self.appdb, history_dir=HISTORY_DIR)
+                                           db=self.appdb, history_dir=HISTORY_DIR, extra_for=self._visit_seconds)
         alerts += self._auto_report_due()
         problem = telegram_bot.poll(self.telegram, self.settings, self.telegram_answer,
                                     on_alert=self.telegram_store_down)
@@ -2015,6 +2039,8 @@ class HybridAgent:
                 "/prazo": clients,
                 "/cnpj": clients,
                 "/horas": clients,
+                "/visita": [("chegar", "chegou no cliente"), ("sair", "saiu do cliente"),
+                            ("cancelar", "cancela uma visita")] + clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado"), ("automatico", "o envio sozinho no dia 1")],
                 "/certificados": [("30", "vencem em até 30 dias"), ("60", "vencem em até 60 dias")],
