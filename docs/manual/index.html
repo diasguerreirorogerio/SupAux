@@ -342,6 +342,7 @@ quanto tempo o atendimento levou. Ótimo para registrar no chamado.</p>
   <tr><th>Comando</th><th>O que faz</th></tr>
   <tr><td><code>/xml arquivo</code></td><td>Arraste o XML de uma NF-e ou NFC-e para a janela (ou use <code>/xml C:\notas\nota.xml</code>). O SupAux mostra emitente, destinatário, valores, impostos, pagamento, a chave de acesso e o protocolo da SEFAZ, e logo abaixo o que costuma dar rejeição: soma dos itens diferente do total, pagamento que não fecha, CNPJ, CPF ou GTIN com dígito errado, NCM ou CFOP fora do formato, chave que não bate com os dados da nota, homologação, sem assinatura, sem QR Code ou sem protocolo. Outros arquivos .xml arrastados continuam indo para a base.</td></tr>
   <tr><td><code>/chave 5226…</code></td><td>Cole as 44 posições da chave de acesso (com ou sem espaços, ou o texto onde ela aparece). O SupAux separa UF, ano e mês, CNPJ do emitente, modelo, série, número, tipo de emissão e código numérico, e confere o dígito verificador; se estiver errado, mostra o certo (é a rejeição 236). Aceita o CNPJ alfanumérico.</td></tr>
+  <tr><td><code>/cnpj 11.222.333/0001-81</code></td><td>Confere o dígito e consulta os dados públicos da empresa: situação cadastral (com a data e o motivo quando não está ativa), abertura, atividade principal, porte, Simples Nacional ou MEI e endereço. Sócios não aparecem. <code>/cnpj Cliente</code> usa o CNPJ anotado nas notas do cliente. Com um CPF, só confere o dígito: CPF não é consultado em lugar nenhum. A consulta vai para a BrasilAPI levando só o CNPJ, e só quando você usa o comando; a resposta fica guardada no computador por 7 dias. O serviço pode ser trocado ou desligado em Configurações → Fiscal.</td></tr>
   <tr><td><code>/rejeicao 539</code></td><td>O que significa o código que a SEFAZ devolveu e a correção que mais resolve, numa tabela que funciona sem internet. <code>/rejeicao duplicidade</code> procura pelo texto; <code>/rejeicao</code> sozinho mostra os mais comuns. Para acrescentar ou corrigir códigos para todos, crie o arquivo <code>rejeicoes.txt</code> na pasta da equipe com uma linha por código: <code>539 | texto | correção</code> (<code>data\rejeicoes.txt</code> vale só no seu computador).</td></tr>
 </table>
 
@@ -476,7 +477,7 @@ telefone saem mascarados; dos monitores só vai a primeira linha, nunca os dados
 conhecimento. Em <b>Chats autorizados</b>, os ids que podem perguntar (vazio = só o id acima). Nenhum
 comando roda pelo Telegram.</p>
 <h3>Fiscal</h3>
-<p>A UF que o <code>/sefaz</code> confere (padrão GO), o endereço do serviço da NFC-e (vazio usa o
+<p>O endereço da <b>Consulta de CNPJ</b> do <code>/cnpj</code> (padrão BrasilAPI; vazio desliga a consulta e fica só a conferência do dígito). A UF que o <code>/sefaz</code> confere (padrão GO), o endereço do serviço da NFC-e (vazio usa o
 conhecido de GO) e o intervalo do vigia da SEFAZ (desligado = não confere sozinho). Também os dias
 de antecedência do aviso de vencimento do certificado digital (padrão 30 e 7; vazio = só no dia).</p>
 <h3>Trabalhando em equipe</h3>
@@ -506,6 +507,8 @@ aumentar ou diminuir a letra no chat: <kbd>Ctrl</kbd>+<kbd>+</kbd> e <kbd>Ctrl</
   <li><b>Tudo local</b>: histórico, anotações e planilhas ficam na pasta do SupAux, no seu computador.
       Em <i>Configurações → Geral</i> você pode desligar o histórico ou apagar conversas antigas
       automaticamente.</li>
+  <li><b>Consultas que saem do computador só quando você pede</b>: o <code>/cnpj</code> manda só o CNPJ para
+      a BrasilAPI (desligável em Configurações → Fiscal); CPF nunca é consultado.</li>
 </ul>
 
 <!-- ===================================================================== -->

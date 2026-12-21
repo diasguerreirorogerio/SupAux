@@ -1,5 +1,10 @@
 # Novidades do SupAux
 
+## 0.97.0
+- **`/cnpj`: a empresa está ativa?** `/cnpj 11.222.333/0001-81` confere o dígito verificador e consulta os dados públicos da Receita: razão social, nome fantasia, **situação cadastral** (com a data e o motivo quando não está ativa), abertura, atividade principal, porte, se é do **Simples Nacional** ou MEI (o que define CSOSN ou CST na nota) e o endereço. Sócios não aparecem.
+- `/cnpj Padaria Silva` usa o CNPJ anotado nas notas do cliente (`/nota Padaria Silva | cnpj: ...`). Com um **CPF**, o SupAux só confere o dígito: CPF nunca é consultado em lugar nenhum.
+- A consulta vai para a **BrasilAPI** (pública e gratuita), levando só o CNPJ, e só quando você usa o comando. A resposta fica guardada neste computador por 7 dias; sem internet, o SupAux mostra a última consulta e diz de quando é. Para trocar o serviço ou desligar a consulta (fica só o dígito): **Configurações → Fiscal → Consulta de CNPJ**.
+
 ## 0.96.0
 - **`/chave`: o que a chave de acesso diz.** Cole as 44 posições da chave de uma NF-e, NFC-e, CT-e ou MDF-e (com ou sem espaços, ou o texto onde ela aparece) e o SupAux separa UF, ano e mês, CNPJ do emitente, modelo, série, número, tipo de emissão (normal ou qual contingência) e código numérico.
 - Confere o **dígito verificador** e, se estiver errado, mostra qual seria o certo (é a rejeição 236). Também confere o dígito do CNPJ, reconhece emitente com CPF e já aceita o **CNPJ alfanumérico**.
