@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import auto_report, certificates, cnpj_lookup, deadlines, nfe_key, nfe_xml, sefaz, sefaz_rejections, telegram_bot
+from core import auto_report, certificates, cnpj_lookup, deadlines, hours_bank, nfe_key, nfe_xml, sefaz, sefaz_rejections, telegram_bot
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -209,6 +209,7 @@ class HybridAgent:
         self.monitors = monitors.MonitorStore()
         self.sefaz_watch = sefaz.Watch()  # /sefaz vigiar: última situação conhecida (em memória)
         self.cert_watch = certificates.Watch()  # vencimento dos certificados: confere uma vez por dia
+        self.hours_watch = hours_bank.Watch()  # banco de horas: perto do limite / estourou, uma vez por mês
         self.deadline_warner = deadlines.Warner()  # perto do prazo / estourou, uma vez por atendimento
         self.auto_report = auto_report.State()  # /relatorio do mês que passou, sozinho no dia 1
         self.telegram = telegram_bot.State()  # perguntas pelo Telegram: ponto de leitura
@@ -757,6 +758,8 @@ class HybridAgent:
             "/telegram": (None, lambda arg: telegram_bot.status(self.telegram, self.settings)),
             "/prazo": (None, lambda arg: deadlines.command(
                 arg, self._notebook(), int(self.settings.attendance_goal_minutes or 0))),
+            "/horas": ("Somando o banco de horas", lambda arg: hours_bank.command(
+                arg, self._notebook(), db=self.appdb, history_dir=HISTORY_DIR)),
             "/certificados": (None, lambda arg: certificates.report(
                 certificates.from_notes(self._notebook()), arg, alert_days=self.settings.cert_alert_days)),
             "/lembrar": (None, lambda arg: reminders.create(
@@ -1229,6 +1232,11 @@ class HybridAgent:
                                          goal_minutes=self.settings.attendance_goal_minutes,
                                          satisfaction_entries=satisfaction.load(),
                                          client_goals=deadlines.goals_by_client(self._notebook()))
+            if not text.startswith("Nada registrado"):
+                hours, _ = hours_bank.usage(self._notebook(), key, db=self.appdb, history_dir=HISTORY_DIR)
+                block = hours_bank.report_lines(hours)
+                if block:
+                    text += "\n" + "\n".join(block)
             hint = "`/relatorio [mês] xlsx`"
         if not fmt:
             return (text + f"\n\nPara planilha com um atendimento por linha: {hint} (ou `csv`). "
@@ -1731,6 +1739,14 @@ class HybridAgent:
         cert = certificates.client_line(self._notebook(), name)
         if cert:
             text += "\n\n" + cert
+        try:
+            hours = hours_bank.client_line(self._notebook(), name, f"{datetime.now():%Y-%m}", db=self.appdb,
+                                           history_dir=HISTORY_DIR)
+        except Exception:  # noqa: BLE001 - extra do /cliente: nunca atrapalha
+            log.warning("Falha ao somar o banco de horas do cliente", exc_info=True)
+            hours = ""
+        if hours:
+            text += "\n\n" + hours
         return text + "\n\n" + history
 
     def _remote_access(self, arg: str) -> str:
@@ -1772,6 +1788,8 @@ class HybridAgent:
         alerts += sefaz.run_due(self.sefaz_watch, self.settings)
         alerts += self.cert_watch.run_due(self._notebook(), self.settings)
         alerts += self._deadline_alerts()
+        alerts += self.hours_watch.run_due(self._notebook(), int(getattr(self.settings, "hours_warn_percent", 0) or 0),
+                                           db=self.appdb, history_dir=HISTORY_DIR)
         alerts += self._auto_report_due()
         problem = telegram_bot.poll(self.telegram, self.settings, self.telegram_answer)
         if problem:
@@ -1941,6 +1959,7 @@ class HybridAgent:
                 "/nota": clients,
                 "/prazo": clients,
                 "/cnpj": clients,
+                "/horas": clients,
                 "/exportar": [("xlsx", "planilha Excel"), ("csv", "texto separado por ;")],
                 "/relatorio": [("anterior", "mês passado"), ("automatico", "o envio sozinho no dia 1")],
                 "/certificados": [("30", "vencem em até 30 dias"), ("60", "vencem em até 60 dias")],
