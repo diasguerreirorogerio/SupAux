@@ -497,6 +497,12 @@ class SettingsDialog(QDialog):
         self.telegram_questions.setToolTip("O bot dos avisos responde perguntas usando a base de conhecimento. "
                                            "Nenhum comando roda pelo Telegram e nenhuma conversa é lida.")
         form.addRow(self.telegram_questions)
+        self.telegram_store_down = QCheckBox("Abrir atendimento com avisos do RGConnect encaminhados ao bot",
+                                             checked=s.telegram_store_down)
+        self.telegram_store_down.setToolTip("Encaminhe para o bot o aviso de máquina ou rede offline do RGConnect: o "
+                                            "SupAux abre um atendimento com o cliente das notas. Só dos chats "
+                                            "autorizados; nenhum comando roda pelo Telegram.")
+        form.addRow(self.telegram_store_down)
         self.telegram_allowed_chats = QLineEdit(s.telegram_allowed_chats)
         self.telegram_allowed_chats.setPlaceholderText("vazio = só o id do Telegram acima; ex.: 123456789, 987654321")
         form.addRow("Chats autorizados:", self.telegram_allowed_chats)
@@ -677,6 +683,7 @@ class SettingsDialog(QDialog):
             app_db_sslmode=self.app_db_sslmode.currentData(),
             phone_telegram_chat=self.phone_telegram_chat.text().strip(),
             telegram_questions=self.telegram_questions.isChecked(),
+            telegram_store_down=self.telegram_store_down.isChecked(),
             telegram_allowed_chats=", ".join(c for c in re.split(r"[\s,;]+", self.telegram_allowed_chats.text())
                                              if c),
             phone_whatsapp_provider=self.phone_whatsapp_provider.currentData(),

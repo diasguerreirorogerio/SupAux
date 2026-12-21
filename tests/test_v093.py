@@ -224,7 +224,7 @@ def test_agent_with_llm_gets_no_tools(workdir, no_openai_key, monkeypatch):
 def test_agent_monitor_cycle_polls_telegram(workdir, no_openai_key, monkeypatch):
     agent = agent_mod.build_agent(_settings())
     seen = []
-    monkeypatch.setattr(telegram_bot, "poll", lambda state, settings, answer: seen.append(answer) or "")
+    monkeypatch.setattr(telegram_bot, "poll", lambda state, settings, answer, **kw: seen.append(answer) or "")
     assert agent.run_due_monitors() == []
     assert seen and seen[0] == agent.telegram_answer
     assert "/telegram" in agent.command_names()

@@ -47,6 +47,7 @@ TOPICS: list[tuple[str, str, list[tuple[str, str]]]] = [
         ("/modelo <nome> [campo=valor ...]", "Preenche um modelo (ex.: `/modelo chamado_resolvido cliente=Maria`); `{analista}` e o `{cliente}` da conversa entram sozinhos"),
         ("/nota <cliente> | <texto>", "Registra uma nota sobre o cliente (`/nota desfazer` apaga a sua última)"),
         ("/cliente [nome]", "Notas, assuntos recorrentes (etiquetas) e conversas anteriores do cliente (sem nome: lista os clientes)"),
+        ("/loja-caiu <aviso>", "Abre o atendimento da loja que caiu a partir do aviso de offline do RGConnect (colar o aviso no chat também abre); o cliente vem das notas"),
         ("/acessar [cliente]", "Abre a máquina do cliente pelo RGConnect: confere se responde e dá o link da Área de Trabalho Remota (cadastre com `/nota cliente | rgconnect: caixa01`)"),
         ("/telegram", "Perguntas pelo Telegram: mostra se o bot responde, quem pode perguntar e quantas respondeu (ligue em Configurações → Celular; por lá só a base de conhecimento responde)"),
         ("/prazo [cliente] [tempo|padrão]", "Prazo de atendimento próprio do cliente (`/prazo Padaria Silva 30 min`); o cabeçalho, o `/encerrar` e o `/relatorio` usam ele, e o SupAux avisa perto de estourar"),

@@ -64,6 +64,15 @@ def enabled(settings) -> bool:
     return bool(getattr(settings, "telegram_questions", False))
 
 
+def store_down_enabled(settings) -> bool:
+    """Abrir atendimento com o aviso do RGConnect encaminhado ao bot (Configurações → Celular)."""
+    return bool(getattr(settings, "telegram_store_down", False))
+
+
+ONLY_ALERTS = ("Por aqui eu só recebo os avisos do RGConnect encaminhados (máquina ou rede offline), para abrir o "
+               "atendimento no SupAux. As perguntas pelo Telegram estão desligadas.")
+
+
 def _plain(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", str(text or ""))
     text = text.replace("**", "").replace("`", "")
@@ -141,10 +150,15 @@ class Bot:
 AnswerFn = Callable[[str], str]
 
 
-def poll(state: State, settings, answer: AnswerFn, env=None, opener=None, now: float | None = None) -> str:
+def poll(state: State, settings, answer: AnswerFn, env=None, opener=None, now: float | None = None,
+         on_alert: AnswerFn | None = None) -> str:
     """Lê as mensagens novas e responde as autorizadas. Devolve '' ou o problema (para o log/status).
-    Nunca lança: o Telegram fora do ar não pode atrapalhar o SupAux."""
-    if not enabled(settings):
+    Nunca lança: o Telegram fora do ar não pode atrapalhar o SupAux.
+
+    `on_alert(texto)`: com "abrir atendimento com avisos do RGConnect" ligado, recebe o aviso de
+    offline encaminhado e devolve a resposta do bot (o atendimento é aberto no computador)."""
+    alerts_on = store_down_enabled(settings) and on_alert is not None
+    if not enabled(settings) and not alerts_on:
         return ""
     import os
 
@@ -175,7 +189,8 @@ def poll(state: State, settings, answer: AnswerFn, env=None, opener=None, now: f
             continue
         if first_time and now - float(message.get("date", now)) > FRESH_S:
             continue  # acabou de ligar: não responde o que ficou parado no bot
-        reply = _reply_for(message, chat, allowed, state, answer)
+        reply = _reply_for(message, chat, allowed, state, answer if enabled(settings) else None,
+                           on_alert if alerts_on else None)
         if reply is None:
             continue
         handled += 1
@@ -187,7 +202,8 @@ def poll(state: State, settings, answer: AnswerFn, env=None, opener=None, now: f
     return ""
 
 
-def _reply_for(message: dict, chat: str, allowed: set[str], state: State, answer: AnswerFn) -> str | None:
+def _reply_for(message: dict, chat: str, allowed: set[str], state: State, answer: AnswerFn | None,
+               on_alert: AnswerFn | None = None) -> str | None:
     if chat not in allowed:
         if chat in state.refused:
             return None
@@ -200,7 +216,20 @@ def _reply_for(message: dict, chat: str, allowed: set[str], state: State, answer
         return TEXT_ONLY
     if text.startswith("/"):
         command = text.split()[0].split("@")[0].lower()
+        if answer is None:
+            return ONLY_ALERTS
         return HELP if command in ("/start", "/ajuda", "/help") else NO_COMMANDS
+    if on_alert is not None:
+        from core import store_down
+
+        if store_down.parse(text[:MAX_QUESTION]) is not None:
+            try:
+                return on_alert(text[:MAX_QUESTION])
+            except Exception:  # noqa: BLE001 - um aviso que falha não pode travar as outras mensagens
+                log.warning("Telegram: falha ao abrir o atendimento do aviso do RGConnect", exc_info=True)
+                return "Não consegui abrir o atendimento agora. Cole o aviso no chat do SupAux."
+    if answer is None:
+        return ONLY_ALERTS
     try:
         reply = answer(text[:MAX_QUESTION])
     except Exception:  # noqa: BLE001 - uma pergunta que falha não pode travar as outras
@@ -215,7 +244,16 @@ def status(state: State, settings, env=None) -> str:
 
     env = os.environ if env is None else env
     state.load()
+    if store_down_enabled(settings):
+        alerts_line = ("- Avisos do RGConnect encaminhados ao bot (máquina ou rede offline) abrem um atendimento "
+                       "no computador, com o cliente das notas.")
+    else:
+        alerts_line = ""
     if not enabled(settings):
+        if alerts_line:
+            return ("📱 **Telegram**: as perguntas estão desligadas, mas o bot recebe os avisos do RGConnect "
+                    "encaminhados das conversas autorizadas (" + ", ".join(sorted(allowed_chats(settings))) + ").\n"
+                    + alerts_line)
         return ("As perguntas pelo Telegram estão **desligadas**. Ligue em Configurações → Celular → "
                 "\"Responder perguntas pelo Telegram\": o bot dos avisos passa a responder perguntas usando a "
                 "base de conhecimento (só a base: nenhum comando roda por lá).")
@@ -227,4 +265,6 @@ def status(state: State, settings, env=None) -> str:
                  "- ⚠ Nenhuma conversa autorizada: preencha Configurações → Celular → Chats autorizados.")
     lines.append(f"- Perguntas respondidas: {state.answered}")
     lines.append("- Por lá só a base de conhecimento responde: nenhum comando roda e nenhuma conversa é lida.")
+    if alerts_line:
+        lines.append(alerts_line)
     return "\n".join(lines)

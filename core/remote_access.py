@@ -25,7 +25,8 @@ DEFAULT_DOMAIN = "rgconnect.internal"
 RDP_PORT = 3389
 MAX_MACHINES = 5
 
-_MARK = re.compile(r"\brg\s*connect\b\s*[:=]?\s*(.+)", re.IGNORECASE)
+# "rede rgconnect: Padaria Centro" é o nome da rede (loja caiu), não máquina
+_MARK = re.compile(r"(?<!rede )(?<!rede do )(?<!rede no )\brg\s*connect\b\s*[:=]?\s*(.+)", re.IGNORECASE)
 _LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 
 USAGE = ("Uso: `/acessar <cliente>`. Cadastre a máquina numa nota: "
