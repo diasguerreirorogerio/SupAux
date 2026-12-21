@@ -22,14 +22,16 @@ def _conv(folder, stem, *user_msgs):
 
 def _seed(workdir):
     folder = workdir / "data" / "conversas"
-    _conv(folder, "2026-11-20_090000", "como libero o certificado digital vencido")
-    _conv(folder, "2026-11-21_090000", "certificado digital vencido, como libero")
-    _conv(folder, "2026-11-22_090000", "o certificado digital vencido não libero")
+    # datas relativas a hoje: o /frequentes olha os últimos 30 dias a partir de agora
+    day = datetime.now().replace(hour=9, minute=0, second=0, microsecond=0)
+    _conv(folder, f"{day - timedelta(days=4):%Y-%m-%d_%H%M%S}", "como libero o certificado digital vencido")
+    _conv(folder, f"{day - timedelta(days=3):%Y-%m-%d_%H%M%S}", "certificado digital vencido, como libero")
+    _conv(folder, f"{day - timedelta(days=2):%Y-%m-%d_%H%M%S}", "o certificado digital vencido não libero")
 
 
 def test_frequent_groups_counts_and_variants(workdir):
     _seed(workdir)
-    groups, analyzed = report.frequent_groups(report.HISTORY_DIR, datetime(2026, 11, 24), days=30)
+    groups, analyzed = report.frequent_groups(report.HISTORY_DIR, datetime.now(), days=30)
     assert analyzed == 3 and groups and groups[0]["count"] == 3
     assert len(groups[0]["variants"]) == 3
 
