@@ -27,7 +27,7 @@ from core import whatsnew
 from core import llm_config
 from core import (aliases, conversation_export, db_compare, db_health, handoff, manual,
                   query_log, sql_explain, team, team_panel, tickets, value_search)
-from core import auto_report, certificates, deadlines, nfe_xml, sefaz, sefaz_rejections, telegram_bot
+from core import auto_report, certificates, deadlines, nfe_key, nfe_xml, sefaz, sefaz_rejections, telegram_bot
 from core import (completion, diagnostics, dictation, export, logs, monitors, notes, ocr, phone_alerts, reminders,
                   report, satisfaction, solutions)
 from core.config import APP_VERSION, AppSettings
@@ -769,6 +769,7 @@ class HybridAgent:
             "/avisar-equipe": (None, self._notify_team),
             "/celular": ("Falando com o celular", lambda arg: phone_alerts.command(arg, self.settings)),
             "/xml": ("Lendo o XML da nota", nfe_xml.command),
+            "/chave": (None, nfe_key.report),
             "/rejeicao": (None, lambda arg: sefaz_rejections.command(arg, self._rejection_files())),
             "/sefaz": ("Conferindo a SEFAZ", lambda arg: sefaz.command(arg, self.settings, self.sefaz_watch)),
             "/encerrar": (None, self._close_attendance),
